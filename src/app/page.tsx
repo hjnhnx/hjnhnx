@@ -3,8 +3,8 @@ import Image from "next/image";
 export default function Home() {
 	return (
 		<div className="container">
-			<div className="grid md:grid-cols-4 md:gap-4 grid-cols-2 sm:grid-cols-3 gap-3">
-				{Array.from({ length: 50 }, (_, i) => (
+			<div className="grid lg:grid-cols-5 md:grid-cols-4 md:gap-4 grid-cols-2 sm:grid-cols-3 gap-3">
+				{Array.from({ length: 103 }, (_, i) => (
 					<div
 						key={i}
 						className="

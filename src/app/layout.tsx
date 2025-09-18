@@ -36,7 +36,7 @@ export default function RootLayout({
 				className={`${lunasima.variable} antialiased`}
 			>
 				<div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-					<header className="grid grid-cols-5 items-center text-center fixed md:top-[20px] z-10 top-[10px]">
+					<header className="grid grid-cols-5 items-center text-center fixed md:top-[20px] z-10 top-[10px] bg-[#f5f2f2] p-1 rounded">
 						<Link className="font-bold hover:text-gray-600 transition-colors duration-300" href="">home</Link>
 						<Link className="font-bold hover:text-gray-600 transition-colors duration-300" href="">movies</Link>
 						<Link href="/">
@@ -45,7 +45,7 @@ export default function RootLayout({
 								alt="hjnhnx logo" title="hjnhnx logo"
 								width={100}
 								height={100}
-								className="rounded-[10px] md:w-[80px] md:h-[80px] w-[60px] h-[60px] border border-solid mx-auto"
+								className="rounded-[10px] md:w-[70px] md:h-[70px] w-[60px] h-[60px] border border-solid mx-auto"
 							/>
 						</Link>
 						<Link className="font-bold hover:text-gray-600 transition-colors duration-300" href="">travels</Link>
