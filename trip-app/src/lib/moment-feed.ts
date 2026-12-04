@@ -1,0 +1,40 @@
+import "server-only";
+import { listMoments } from "./db/moments";
+import { listTours } from "./db/tours";
+import { listUsers, type PublicUser } from "./db/users";
+import { fold } from "./format";
+import { shuffle, toMomentViews } from "./moment-view";
+
+export const FEED_PAGE = 20;
+export type FeedQuery = { tag: string; q: string; seed: number; offset: number };
+
+/**
+ * One page of the mixed moments feed. No filter: random order from `seed` (stable across
+ * pages). With a tag or a search: newest first. Search matches the text, the author's
+ * name, the tour's name and its tag, ignoring accents and case.
+ */
+export async function momentFeed({ tag, q, seed, offset }: FeedQuery, viewer: PublicUser | null) {
+  const [moments, tours, users] = await Promise.all([listMoments(), listTours(), listUsers()]);
+  const tourById = new Map(tours.map((t) => [t.id, t]));
+  const nameOf = new Map(users.map((u) => [u.id, u.name]));
+  let pool = moments.filter((m) => tourById.has(m.tourId)); // skip deleted tours
+  const tagsWithMoments = tours.filter((t) => pool.some((m) => m.tourId === t.id)).map((t) => t.tag);
+
+  if (tag) pool = pool.filter((m) => tourById.get(m.tourId)!.tag === tag);
+  const needle = fold(q.trim());
+  if (needle) {
+    pool = pool.filter((m) => {
+      const t = tourById.get(m.tourId)!;
+      return [m.content, nameOf.get(m.authorId) ?? "", t.name, t.tag].some((s) => fold(s).includes(needle));
+    });
+  }
+  if (!tag && !needle) pool = shuffle(pool, seed);
+
+  const page = pool.slice(offset, offset + FEED_PAGE);
+  return {
+    items: toMomentViews(page, viewer && !viewer.isFirstLogin ? viewer : null, users, tourById),
+    total: pool.length,
+    hasMore: offset + FEED_PAGE < pool.length,
+    tags: tagsWithMoments,
+  };
+}
