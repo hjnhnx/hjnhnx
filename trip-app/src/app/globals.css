@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/*
+ * Dark "ember" theme, matched to the Ride or Die logo: near-black surfaces,
+ * fire-orange accent, aged-gold highlights. Change colors here only;
+ * components use these semantic names (bg-surface, text-dim, bg-ember...).
+ */
+@theme inline {
+  --font-sans: var(--font-app), system-ui, sans-serif;
+
+  --color-bg: #09090c; /* page */
+  --color-surface: #131318; /* cards, header, inputs */
+  --color-raised: #1c1c23; /* nested blocks, pressed state */
+  --color-line: #2a2a33; /* borders, dividers */
+  --color-ink: #ece8e1; /* main text (warm off-white) */
+  --color-dim: #a29fab; /* secondary text */
+  --color-faint: #6d6a76; /* hints, chevrons */
+  --color-ember: #f26a21; /* primary accent */
+  --color-ember-deep: #b8410e; /* pressed accent */
+  --color-gold: #d9b77a; /* highlights */
+  --color-danger: #f0525f;
+}
+
+:root {
+  color-scheme: dark; /* native date picker, scrollbars, autofill in dark */
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  background: #050507;
+}
+
+body {
+  /* faint ember glow behind the top of the app */
+  background:
+    radial-gradient(120% 50% at 50% -10%, rgb(242 106 33 / 0.12), transparent 60%),
+    #050507;
+  background-attachment: fixed;
+}
+
+/* iOS zooms into inputs with font-size < 16px; keep form controls at 16px. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+/* Browser autofill paints inputs light; keep them on the dark surface. */
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-surface) inset;
+  caret-color: var(--color-ink);
+}
+
+/*
+ * iOS Safari gives date/time inputs an intrinsic min-width that ignores
+ * width:100% and overflows narrow screens. Dropping the native appearance
+ * lets them size like other inputs; then restore left alignment and height
+ * (iOS centers the value and collapses an empty date input).
+ */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3.125rem;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}

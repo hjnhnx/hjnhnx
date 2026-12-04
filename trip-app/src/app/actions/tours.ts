@@ -1,0 +1,185 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import bcrypt from "bcryptjs";
+import { getCurrentUserRow, requireAdmin } from "@/lib/auth";
+import { destroyAsset } from "@/lib/cloudinary";
+import { listExpenses } from "@/lib/db/expenses";
+import {
+  createTour,
+  findOrCreateGuest,
+  findTourById,
+  listTourMemberIds,
+  setTourMembers,
+  slugTag,
+  uniqueTag,
+  updateTour,
+} from "@/lib/db/tours";
+import { listUsers, updateUser, type UserRow } from "@/lib/db/users";
+import { todayVN } from "@/lib/format";
+import { guestPhone, isValidPhone, normalizePhone } from "@/lib/phone";
+import type { FormState } from "@/lib/profile-input";
+
+const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
+function validCover(url: string, publicId: string) {
+  if (!url && !publicId) return true;
+  return (
+    url.startsWith(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`) &&
+    publicId.startsWith("trip-app/covers/")
+  );
+}
+
+/** Members field posted by TourMemberPicker: chosen user ids + names of new guests. */
+function parseMembers(raw: string) {
+  try {
+    const v = JSON.parse(raw);
+    const ids = Array.isArray(v.ids) ? v.ids.map(String) : [];
+    const newGuests: { name: string; phone: string }[] = Array.isArray(v.newGuests)
+      ? v.newGuests.map((g: { name?: unknown; phone?: unknown }) => ({
+          name: String(g?.name ?? "").trim().replace(/\s+/g, " "),
+          phone: normalizePhone(String(g?.phone ?? "")),
+        }))
+      : [];
+    const guestPhones: Record<string, string> =
+      v.guestPhones && typeof v.guestPhones === "object"
+        ? Object.fromEntries(Object.entries(v.guestPhones).map(([id, p]) => [id, normalizePhone(String(p ?? "").trim())]))
+        : {};
+    return { ids: [...new Set<string>(ids)], newGuests, guestPhones };
+  } catch {
+    return { ids: [], newGuests: [], guestPhones: {} as Record<string, string> };
+  }
+}
+
+/** Create (no id) or update (id) a tour, including its member list. */
+export async function saveTour(_: FormState, form: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const id = str(form, "id");
+  const existing = id ? await findTourById(id) : null;
+  if (id && !existing) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+
+  const name = str(form, "name");
+  const location = str(form, "location");
+  const description = str(form, "description");
+  const startDate = str(form, "startDate");
+  const endDate = str(form, "endDate") || startDate;
+  const coverUrl = str(form, "coverUrl");
+  const coverPublicId = str(form, "coverPublicId");
+  const tagInput = str(form, "tag").toLowerCase().replace(/^#/, "");
+
+  if (!name) return { error: "Vui lòng nhập tên tour" };
+  if (name.length > 80) return { error: "Tên tour tối đa 80 ký tự" };
+  if (location.length > 80) return { error: "Địa điểm tối đa 80 ký tự" };
+  if (description.length > 2000) return { error: "Mô tả tối đa 2000 ký tự" };
+  if (!isDate(startDate)) return { error: "Vui lòng chọn ngày bắt đầu" };
+  if (!isDate(endDate)) return { error: "Ngày kết thúc không hợp lệ" };
+  if (endDate < startDate) return { error: "Ngày kết thúc không được trước ngày bắt đầu" };
+  // No start in the past, except an existing tour keeping the start date it already has.
+  if (startDate < todayVN() && startDate !== existing?.startDate) {
+    return { error: "Ngày bắt đầu không được ở quá khứ" };
+  }
+  if (!coverUrl || !coverPublicId) return { error: "Vui lòng chọn ảnh bìa/poster" };
+  if (!validCover(coverUrl, coverPublicId)) return { error: "Ảnh bìa/poster không hợp lệ" };
+  if (tagInput && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(tagInput)) {
+    return { error: "Tag chỉ gồm chữ thường không dấu, số và dấu gạch ngang, ví dụ dalat-2026" };
+  }
+  if (tagInput.length > 50) return { error: "Tag tối đa 50 ký tự" };
+
+  // A closed tour is final: its member list can no longer change (info still editable).
+  const closed = !!existing?.closedAt;
+  const members = parseMembers(str(form, "members"));
+  for (const g of members.newGuests) {
+    if (!g.name) return { error: "Vui lòng nhập tên khách" };
+    if (g.name.length > 60) return { error: "Tên khách tối đa 60 ký tự" };
+    if (g.phone && !isValidPhone(g.phone)) return { error: `Số điện thoại của khách “${g.name}” không hợp lệ` };
+  }
+
+  // Only people who can be in a tour: active members and guests.
+  const users = await listUsers();
+
+  // Phones added for existing guests that had none (checked before anything is saved).
+  const phoneUpdates: { guest: UserRow; phone: string }[] = [];
+  for (const [gid, phone] of Object.entries(members.guestPhones)) {
+    const guest = users.find((u) => u.id === gid && u.role === "guest" && !u.mergedInto);
+    if (!guest || guestPhone(guest)) continue; // only fills a missing phone
+    if (!isValidPhone(phone)) return { error: `Số điện thoại của khách “${guest.name}” không hợp lệ` };
+    const owner = users.find((u) => u.id !== gid && !u.mergedInto && u.status === "active" && (u.role === "guest" ? guestPhone(u) : u.phone) === phone);
+    if (owner) return { error: `Số ${phone} đã là của “${owner.name}”, không gán cho khách “${guest.name}” được` };
+    phoneUpdates.push({ guest, phone });
+  }
+  const allowed = new Set(
+    users
+      .filter((u) => !u.mergedInto && u.status === "active" && ["admin", "member", "guest"].includes(u.role))
+      .map((u) => u.id),
+  );
+  // Someone removed from the group after being added keeps their place in old tours.
+  const kept = new Set(existing ? await listTourMemberIds(existing.id) : []);
+  const ids = members.ids.filter((uid) => allowed.has(uid) || kept.has(uid));
+  if (!closed && ids.length + members.newGuests.length === 0) return { error: "Tour cần ít nhất 1 người tham gia" };
+
+  // Tag: keep the admin's edit, else keep the current one, else generate from name + year.
+  const tag = await uniqueTag(tagInput || existing?.tag || slugTag(name, startDate), existing?.id);
+  if (tagInput && tag !== tagInput) return { error: `Tag #${tagInput} đã được tour khác dùng` };
+
+  const values = { name, location, description, startDate, endDate, coverUrl, coverPublicId, tag };
+  let tourId: string;
+  if (existing) {
+    await updateTour(existing, values);
+    if (existing.coverPublicId && existing.coverPublicId !== coverPublicId) {
+      await destroyAsset(existing.coverPublicId).catch(() => false);
+    }
+    tourId = existing.id;
+  } else {
+    tourId = (await createTour({ ...values, createdBy: admin.id })).id!;
+  }
+
+  if (!closed) {
+    const guestIds: string[] = [];
+    for (const g of members.newGuests) guestIds.push(await findOrCreateGuest(g, admin.id, users));
+    await setTourMembers(tourId, [...new Set([...ids, ...guestIds])], admin.id);
+  }
+
+  for (const { guest, phone } of phoneUpdates) await updateUser(guest, { phone });
+
+  revalidatePath("/", "layout");
+  redirect(`/tours/${tourId}`);
+}
+
+/** Re-check the acting admin's password (for irreversible actions). */
+async function checkPassword(password: string) {
+  await requireAdmin();
+  const actor = await getCurrentUserRow();
+  if (!actor) return { error: "Phiên đăng nhập đã hết hạn" } as const;
+  if (!password || !(await bcrypt.compare(password, actor.passwordHash))) return { error: "Mật khẩu không đúng" } as const;
+  return { actor } as const;
+}
+
+/**
+ * Close a tour for good: members and expenses freeze, moments can still be posted.
+ * There is no reopen. Requires the admin's password.
+ */
+export async function closeTour(id: string, password: string): Promise<{ error: string } | { ok: true }> {
+  const check = await checkPassword(password);
+  if (check.error !== undefined) return { error: check.error };
+  const tour = await findTourById(id);
+  if (!tour) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+  if (tour.closedAt) return { error: "Tour đã được xác nhận kết thúc trước đó" };
+  const pending = (await listExpenses(id)).filter((e) => e.status === "pending").length;
+  if (pending) return { error: `Còn ${pending} khoản chi chờ duyệt. Hãy duyệt hoặc từ chối trước khi xác nhận kết thúc tour.` };
+  await updateTour(tour, { closedAt: new Date().toISOString(), closedBy: check.actor.id });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Soft delete: the row stays (expenses/moments keep a valid tourId) but it disappears everywhere. */
+export async function deleteTour(id: string, password: string): Promise<{ error: string } | undefined> {
+  const check = await checkPassword(password);
+  if (check.error !== undefined) return { error: check.error };
+  const tour = await findTourById(id);
+  if (!tour) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+  await updateTour(tour, { deletedAt: new Date().toISOString() });
+  revalidatePath("/", "layout");
+  redirect("/");
+}
