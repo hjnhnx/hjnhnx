@@ -8,6 +8,7 @@ import { CostsTab, SummaryTab } from "@/components/expenses/TourCosts";
 import TourMoments from "@/components/moments/TourMoments";
 import CloseTourButton from "@/components/tours/CloseTourButton";
 import Formation from "@/components/tours/Formation";
+import TourPrompts from "@/components/tours/TourPrompts";
 import DeleteTourButton from "@/components/tours/DeleteTourButton";
 import JoinTourButton from "@/components/tours/JoinTourButton";
 import TourStatusBadge from "@/components/tours/TourStatusBadge";
@@ -47,6 +48,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
   const isAdmin = loggedIn && viewer.role === "admin";
   const status = tourStatus(tour);
   const join = (await joinStates(viewer, [found])).get(tour.id);
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
 
   return (
     <>
@@ -110,6 +112,21 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
             })}
           </ul>
         </div>
+        {isAdmin && (
+          <TourPrompts
+            tour={{
+              name: tour.name,
+              dates: formatDateRange(tour.startDate, tour.endDate),
+              location: tour.location,
+              tag: tour.tag,
+              description: tour.description || defaultTourDescription(tour.name, tour.location),
+            }}
+            bikes={fitFormation(
+              parseFormation(tour.formation),
+              people.map((p) => p.id),
+            ).map((b) => ({ rider: nameOf.get(b.rider) ?? "?", pillion: b.pillion ? nameOf.get(b.pillion) : undefined }))}
+          />
+        )}
         {join && <JoinTourButton tourId={tour.id} tourName={tour.name} state={join} loggedIn={loggedIn} />}
         {isAdmin && !tour.closedAt && (
           <div className="pt-2">

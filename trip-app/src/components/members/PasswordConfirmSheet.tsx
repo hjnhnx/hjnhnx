@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import PasswordField from "@/components/forms/PasswordField";
 import Sheet from "@/components/Sheet";
 import { Alert, Button } from "@/components/ui";
+import { focusOnDesktop } from "@/lib/focus";
 
 /** Confirmation that requires the acting user to re-type their own password. */
 export default function PasswordConfirmSheet({
@@ -46,7 +47,7 @@ export default function PasswordConfirmSheet({
           name="confirm-password"
           autoComplete="current-password"
           required
-          autoFocus
+          ref={focusOnDesktop}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

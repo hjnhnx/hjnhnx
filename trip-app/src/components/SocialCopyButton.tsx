@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { copyText } from "@/lib/clipboard";
 
 /** Copies a profile ID/name (when it can't be opened as a link) and says so. */
 export default function SocialCopyButton({
@@ -16,17 +17,7 @@ export default function SocialCopyButton({
 }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Plain http (LAN testing) has no Clipboard API: fall back to a hidden textarea.
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
+    await copyText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
