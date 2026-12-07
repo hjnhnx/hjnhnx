@@ -9,8 +9,12 @@ import { mergeableGuests } from "@/lib/db/merge";
 import { listUsers, toPublicUser } from "@/lib/db/users";
 import { toExpenseViews } from "@/lib/expense-view";
 import { toursWithPeople } from "@/lib/tour-view";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateRange } from "@/lib/format";
+import { pendingJoinQueue } from "@/lib/join-view";
+import { guestPhone } from "@/lib/phone";
 import PendingUserActions from "./PendingUserActions";
+import JoinRequestActions from "./JoinRequestActions";
+import RefreshDataButton from "./RefreshDataButton";
 
 export const metadata = { title: "Duyệt" };
 
@@ -30,6 +34,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     true,
   );
   const guests = await mergeableGuests(users);
+  const joins = await pendingJoinQueue(tours);
+  const userById = new Map(users.map((u) => [u.id, u]));
   const pendingUsers = users
     .filter((u) => u.status === "pending")
     .map(toPublicUser)
@@ -37,18 +43,52 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
   return (
     <>
-      <PageHeader title="Duyệt" />
-      <div className="sticky top-14 z-10 flex gap-1 border-b border-line bg-surface px-4">
+      <PageHeader title="Duyệt" action={<RefreshDataButton />} />
+      <div className="sticky top-14 z-10 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line bg-surface px-4">
         <Tab href="/admin?tab=users" active={tab === "users"} count={pendingUsers.length}>
           Đăng ký thành viên mới
         </Tab>
         <Tab href="/admin?tab=expenses" active={tab === "expenses"} count={pendingExpenses.length}>
           Chi phí
         </Tab>
+        <Tab href="/admin?tab=join" active={tab === "join"} count={joins.length}>
+          Muốn đi
+        </Tab>
       </div>
 
       <div className="space-y-3 p-4">
-        {tab === "users" ? (
+        {tab === "join" ? (
+          joins.length === 0 ? (
+            <Empty>Không có ai đang xin tham gia tour</Empty>
+          ) : (
+            joins.map((r) => {
+              const member = r.userId ? userById.get(r.userId) : undefined;
+              // A visitor whose phone already belongs to a guest: approving reuses that guest.
+              const known = !member
+                ? users.find((u) => u.role === "guest" && u.status === "active" && !u.mergedInto && guestPhone(u) === r.phone)
+                : undefined;
+              return (
+                <Card key={r.id}>
+                  <Link href={`/tours/${r.tourId}`} className="mb-2 block truncate text-xs font-semibold text-gold">
+                    {r.tour.name} · {formatDateRange(r.tour.startDate, r.tour.endDate)} ›
+                  </Link>
+                  <div className="flex items-center gap-3">
+                    <Avatar url={member?.avatarUrl ?? ""} size={44} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{member?.name ?? r.name}</p>
+                      <p className="text-sm text-dim">
+                        {member ? "Thành viên" : <>Khách mới · <a href={`tel:${r.phone}`} className="text-ember">{r.phone}</a></>}
+                      </p>
+                      {known && <p className="text-xs text-gold">Trùng SĐT với khách cũ “{known.name}”: duyệt sẽ dùng lại khách này</p>}
+                      <p className="text-xs text-faint">Xin lúc {new Date(r.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>
+                    </div>
+                  </div>
+                  <JoinRequestActions id={r.id} name={member?.name ?? r.name} tourName={r.tour.name} />
+                </Card>
+              );
+            })
+          )
+        ) : tab === "users" ? (
           pendingUsers.length === 0 ? (
             <Empty>Không có đăng ký nào đang chờ</Empty>
           ) : (

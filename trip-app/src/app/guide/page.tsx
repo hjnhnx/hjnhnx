@@ -10,7 +10,7 @@ export default async function GuidePage() {
   const user = await getCurrentUser();
   const role = !user ? "visitor" : user.role === "admin" ? "admin" : "member";
   const intro = {
-    visitor: "Bạn chưa đăng nhập: có thể xem tour và khoảnh khắc. Đăng ký hoặc đăng nhập để dùng đủ tính năng.",
+    visitor: "Bạn chưa đăng nhập: có thể xem tour, khoảnh khắc, đội hình, những nơi đã ghé qua và xin tham gia tour sắp diễn ra. Đăng ký hoặc đăng nhập để dùng đủ tính năng.",
     member: "Những việc bạn làm được với tài khoản thành viên.",
     admin: "Những việc riêng của admin, và phần dùng app chung với mọi thành viên.",
   }[role];

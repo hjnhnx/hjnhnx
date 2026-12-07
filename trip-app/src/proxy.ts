@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 
 // Optimistic routing only. Real authorization happens in lib/auth (requireUser/requireAdmin).
-const NEEDS_LOGIN = ["/members", "/profile", "/admin", "/onboarding", "/tours/new", "/pending"];
+const NEEDS_LOGIN = ["/members", "/profile", "/admin", "/onboarding", "/tours/new", "/pending", "/places/new"];
 const GUEST_ONLY = ["/login", "/register"];
 
 const matches = (path: string, list: string[]) =>

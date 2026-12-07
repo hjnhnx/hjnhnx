@@ -6,6 +6,34 @@ export type Section = { title: string; topics: Topic[] };
 
 const B = ({ children }: { children: ReactNode }) => <b className="text-ink">{children}</b>;
 
+const STATUS_NOTE = (
+  <>
+    Nhãn trạng thái trên ảnh bìa: <B>🗓 Sắp diễn ra</B>, <B>🏍 Đang diễn ra</B>, <B>⏳ Chờ tổng kết</B> (đã đi xong, chờ admin
+    chốt chi phí) và <B>🏁 Đã kết thúc</B>.
+  </>
+);
+
+const PLACES: Topic = {
+  icon: "📍",
+  title: "Những nơi đã ghé qua",
+  steps: [
+    <>Tab <B>Đã ghé qua</B> ở thanh dưới là dòng thời gian các địa điểm nhóm đã tới, mới nhất ở trên.</>,
+    <>Các nơi ghé cùng một ngày nằm chung một khung. Mỗi nơi có những người đã ghé, kể cả khách.</>,
+    <>Bấm <B>🗺 Mở bản đồ</B> để xem vị trí trên Google Maps, hoặc <B>🏍 Xem tour</B> để mở tour của chuyến đó.</>,
+  ],
+  notes: [<>Chỉ hiện những nơi đã tới (từ hôm nay trở về trước).</>],
+};
+
+const FORMATION_VIEW: Topic = {
+  icon: "🧭",
+  title: "Xem đội hình",
+  steps: [
+    <>Vào tour, tab <B>Đội hình</B>: thứ tự các xe khi chạy, xe trên cùng là <B>🚩 Dẫn đoàn</B>, xe dưới cùng là <B>🔚 Chốt đoàn</B>.</>,
+    <>Mỗi xe có cột <B>Xế</B> (người lái) và <B>Ôm</B> (người ngồi sau); ô trống là đi một mình.</>,
+  ],
+  notes: [<>Đội hình do admin xếp. Nếu thấy dòng “Admin chưa xếp đội hình” thì danh sách đang tạm xếp theo tên.</>],
+};
+
 /* ------------------------------ not logged in ------------------------------ */
 
 export const VISITOR: Section[] = [
@@ -17,9 +45,22 @@ export const VISITOR: Section[] = [
         title: "Xem các tour của nhóm",
         steps: [
           <>Tab <B>Trang chủ</B> liệt kê các tour, mới nhất ở trên, kèm ảnh khoảnh khắc mới nhất.</>,
-          <>Bấm vào một tour để xem ảnh bìa (bấm vào ảnh để phóng to), người tham gia và các khoảnh khắc.</>,
+          <>Bấm vào một tour để xem ảnh bìa (bấm vào ảnh để phóng to), lịch trình, người tham gia, khoảnh khắc và đội hình.</>,
         ],
-        notes: [<>Chi phí và tổng kết của tour chỉ hiện khi đã đăng nhập.</>],
+        notes: [STATUS_NOTE, <>Chi phí và tổng kết của tour chỉ hiện khi đã đăng nhập.</>],
+      },
+      {
+        icon: "🙋",
+        title: "Xin tham gia tour",
+        steps: [
+          <>Tour <B>🗓 Sắp diễn ra</B> có nút <B>🙋 Xin tham gia</B> (ở thẻ tour trên Trang chủ và trong trang tour).</>,
+          <>Bấm nút, nhập <B>tên</B> và <B>số điện thoại</B> của bạn rồi gửi.</>,
+          <>Admin sẽ liên hệ và duyệt. Được duyệt, bạn có tên trong tour với tư cách khách.</>,
+        ],
+        notes: [
+          <>Số điện thoại đã có tài khoản thành viên thì hãy đăng nhập rồi mới bấm xin tham gia.</>,
+          <>Tour đang diễn ra hoặc đã đi xong thì không xin tham gia được nữa.</>,
+        ],
       },
       {
         icon: "📸",
@@ -30,6 +71,8 @@ export const VISITOR: Section[] = [
           <>Bấm vào ảnh để xem toàn màn hình, vuốt để chuyển ảnh.</>,
         ],
       },
+      FORMATION_VIEW,
+      PLACES,
     ],
   },
   {
@@ -70,11 +113,27 @@ export const MEMBER: Section[] = [
         title: "Xem tour",
         steps: [
           <>Tab <B>Trang chủ</B> liệt kê các tour. Bấm vào một tour để xem chi tiết.</>,
-          <>Trong tour có 3 tab: <B>Khoảnh khắc</B>, <B>Chi phí</B> và <B>Tổng kết</B>.</>,
-          <>Bấm vào avatar người tham gia để xem hồ sơ của họ.</>,
+          <>Trong tour có 4 tab: <B>Khoảnh khắc</B>, <B>Đội hình</B>, <B>Chi phí</B> và <B>Tổng kết</B>.</>,
+          <>Tour bạn có tên ghi <B>“Bạn và N người khác tham gia”</B>. Bấm vào avatar người tham gia để xem hồ sơ của họ.</>,
         ],
-        notes: [<>Tour có nhãn <B>🏁 Đã kết thúc</B> đã được admin chốt: chi phí không đổi được nữa, nhưng vẫn đăng khoảnh khắc được.</>],
+        notes: [
+          STATUS_NOTE,
+          <>Tour <B>🏁 Đã kết thúc</B> đã được admin chốt: thông tin, người tham gia, chi phí và đội hình không đổi được nữa, nhưng vẫn đăng khoảnh khắc được.</>,
+        ],
       },
+      {
+        icon: "🙋",
+        title: "Xin tham gia tour",
+        steps: [
+          <>Tour <B>🗓 Sắp diễn ra</B> mà bạn chưa có tên sẽ có nút <B>🙋 Xin tham gia</B> (ở thẻ tour trên Trang chủ và trong trang tour).</>,
+          <>Bấm nút là gửi yêu cầu ngay, nút đổi thành <B>⏳ Đã xin tham gia · chờ admin duyệt</B>.</>,
+          <>Theo dõi trong tab <B>Chờ duyệt</B>, mục <B>Chờ xác nhận tham gia</B>. Đổi ý thì bấm <B>Huỷ</B>.</>,
+          <>Được duyệt, bạn có tên trong tour. Bị từ chối, lý do (nếu có) hiện ở mục đó.</>,
+        ],
+        notes: [<>Chỉ xin tham gia được tour chưa diễn ra.</>],
+      },
+      FORMATION_VIEW,
+      PLACES,
     ],
   },
   {
@@ -123,10 +182,10 @@ export const MEMBER: Section[] = [
       },
       {
         icon: "⏳",
-        title: "Theo dõi khoản chi chờ duyệt",
+        title: "Theo dõi những gì đang chờ duyệt",
         steps: [
-          <>Tab <B>Chờ duyệt</B> ở thanh dưới liệt kê các khoản chi bạn đã thêm mà chưa được duyệt.</>,
-          <>Khoản <B>bị từ chối</B> nằm trên cùng kèm lý do; số đỏ trên tab là số khoản bị từ chối.</>,
+          <>Tab <B>Chờ duyệt</B> ở thanh dưới gom các yêu cầu tham gia tour và các khoản chi bạn đã thêm mà chưa được duyệt.</>,
+          <>Khoản chi <B>bị từ chối</B> nằm trên cùng kèm lý do; số đỏ trên tab là số khoản bị từ chối.</>,
           <>Bấm <B>Sửa</B> để chỉnh rồi lưu, khoản chi được gửi duyệt lại. Hoặc bấm <B>Xoá</B> nếu không cần nữa.</>,
         ],
         notes: [<>Khoản chi đã được duyệt thì chỉ admin sửa được. Thấy sai, hãy báo admin.</>],
@@ -152,6 +211,7 @@ export const MEMBER: Section[] = [
           <>Tab <B>Thành viên</B> liệt kê cả nhóm, có ô tìm kiếm.</>,
           <>Người có sinh nhật trong tháng được nhắc ở đầu danh sách và có 🎂 cạnh tên.</>,
           <>Bấm vào một người để xem số điện thoại, ngày sinh và mạng xã hội.</>,
+          <>Bấm biểu tượng TikTok, Instagram, X hoặc link Facebook để mở trang của họ. Facebook chỉ ghi tên/ID thì app <B>copy</B> lại để bạn dán vào ô tìm kiếm của Facebook.</>,
         ],
       },
       {
@@ -163,6 +223,11 @@ export const MEMBER: Section[] = [
           <><B>Đăng xuất</B> ở cuối trang Hồ sơ.</>,
         ],
         notes: [<>Quên mật khẩu: nhờ admin đặt lại, admin sẽ gửi bạn mật khẩu tạm mới.</>],
+      },
+      {
+        icon: "❓",
+        title: "Mở lại hướng dẫn này",
+        steps: [<>Bấm nút <B>?</B> ở góc trên Trang chủ, hoặc vào tab <B>Hồ sơ</B> → <B>Hướng dẫn sử dụng</B>.</>],
       },
     ],
   },
@@ -179,11 +244,13 @@ export const ADMIN: Section[] = [
         title: "Tạo tour",
         steps: [
           <>Ở <B>Trang chủ</B> bấm <B>+ Tạo tour</B>.</>,
-          <>Bắt buộc có <B>ảnh bìa/poster</B>, tên tour và ngày. Ngày bắt đầu không được ở quá khứ; ngày kết thúc có thể trùng nhưng không trước ngày bắt đầu.</>,
+          <>Bắt buộc có <B>ảnh bìa/poster</B>, tên tour và ngày. Ngày kết thúc có thể trùng nhưng không trước ngày bắt đầu.</>,
           <>Bỏ trống mô tả thì app tự viết một đoạn mô tả ngắn.</>,
           <>Chọn thành viên tham gia, hoặc <B>copy danh sách từ tour trước</B>.</>,
           <>Thêm khách (người ngoài nhóm): nhập tên, số điện thoại không bắt buộc. VD: <i>hinhnx 0123456789</i>.</>,
+          <>Ô <B>Thêm vào nơi đã ghé qua</B> được chọn sẵn: tour sẽ hiện trong trang Đã ghé qua (xem mục bên dưới).</>,
         ],
+        notes: [<>Tạo được cả tour đã đi trong quá khứ, để lưu lại chuyến cũ.</>],
       },
       {
         icon: "🛠️",
@@ -193,6 +260,34 @@ export const ADMIN: Section[] = [
           <>Đổi thông tin, người tham gia, hoặc bổ sung số điện thoại cho khách chưa có.</>,
           <>Xoá tour ở cuối màn sửa, cần nhập mật khẩu của bạn. Không thể hoàn tác.</>,
         ],
+        notes: [
+          <>Tour đã kết thúc thì không còn nút Sửa. Muốn xoá, bấm <B>Xoá tour</B> ở trang tour và nhập mật khẩu.</>,
+        ],
+      },
+      {
+        icon: "🏍",
+        title: "Xếp đội hình",
+        steps: [
+          <>Vào tour, tab <B>Đội hình</B>. Mỗi dòng là một xe: tên bên trái là <B>xế</B>, ô bên phải là <B>người ôm</B>.</>,
+          <>Giữ nút <B>≡</B> ở đầu dòng rồi kéo lên/xuống để đổi thứ tự. Xe trên cùng là <B>🚩 Dẫn đoàn</B>, dưới cùng là <B>🔚 Chốt đoàn</B>.</>,
+          <>Kéo một tên thả vào <B>ô trống bên phải</B> của xe khác để người đó ngồi sau. Không tiện kéo thì <B>chạm vào tên</B> rồi <B>chạm ô trống</B>.</>,
+          <>Bấm <B>✕</B> cạnh người ôm để họ đi xe riêng.</>,
+          <>Xếp xong bấm <B>Lưu đội hình</B> (hoặc <B>Huỷ</B> để bỏ thay đổi).</>,
+        ],
+        notes: [
+          <>Trên điện thoại, chạm và giữ một chút rồi mới kéo; vuốt nhanh vẫn là cuộn trang.</>,
+          <>Người mới thêm vào tour được xếp ở cuối, đi một mình. Tour đã kết thúc thì không sửa đội hình được.</>,
+        ],
+      },
+      {
+        icon: "🙋",
+        title: "Duyệt người xin tham gia",
+        steps: [
+          <>Tab <B>Duyệt</B> → <B>Muốn đi</B> liệt kê người xin tham gia các tour sắp diễn ra.</>,
+          <>Thành viên hiện tên và avatar; người chưa có tài khoản hiện <B>Khách mới</B> kèm số điện thoại để bạn liên hệ.</>,
+          <>Bấm <B>Duyệt</B> để thêm họ vào tour (người ngoài nhóm được thêm làm khách), hoặc <B>Từ chối</B> và ghi lý do nếu muốn.</>,
+        ],
+        notes: [<>Số điện thoại trùng một khách cũ thì app ghi chú, và khi duyệt sẽ dùng lại khách đó chứ không tạo trùng.</>],
       },
       {
         icon: "🏁",
@@ -200,9 +295,27 @@ export const ADMIN: Section[] = [
         steps: [
           <>Duyệt hoặc từ chối hết các khoản chi đang chờ của tour trước.</>,
           <>Vào tour, bấm <B>🏁 Xác nhận đã kết thúc</B> và nhập mật khẩu.</>,
-          <>Từ lúc này không đổi được người tham gia và chi phí; tổng kết hiện <B>✓ Done</B>. Khoảnh khắc vẫn đăng được.</>,
+          <>Từ lúc này không sửa được thông tin tour, người tham gia, chi phí và đội hình; tổng kết hiện <B>✓ Done</B>. Khoảnh khắc vẫn đăng được.</>,
         ],
         notes: [<>Không thể mở lại tour sau khi xác nhận.</>],
+      },
+    ],
+  },
+  {
+    title: "Đã ghé qua",
+    topics: [
+      {
+        icon: "📍",
+        title: "Thêm và sửa nơi đã ghé qua",
+        steps: [
+          <>Tab <B>Đã ghé qua</B> → <B>+ Thêm</B>: tên địa điểm, ngày, link Google Maps (không bắt buộc).</>,
+          <>Chọn những thành viên đã ghé, và gõ thêm tên khách nếu có.</>,
+          <>Bấm <B>Sửa</B> cạnh một địa điểm để đổi thông tin, hoặc xoá ở cuối màn sửa.</>,
+        ],
+        notes: [
+          <>Nơi được tạo từ tour (ô <B>Thêm vào nơi đã ghé qua</B>) tự cập nhật theo tour: tên, ngày kết thúc, người tham gia. Khi bạn sửa nó ở đây, nó giữ đúng như bạn sửa và không theo tour nữa.</>,
+          <>Lấy link bản đồ: trong Google Maps bấm <B>Chia sẻ</B> → <B>Sao chép đường liên kết</B>.</>,
+        ],
       },
     ],
   },
@@ -256,7 +369,8 @@ export const ADMIN: Section[] = [
         title: "Quản lý một thành viên",
         steps: [
           <>Mở hồ sơ thành viên trong tab <B>Thành viên</B>.</>,
-          <>Các thao tác: <B>đặt lại mật khẩu</B> (mật khẩu tạm mới, chỉ hiện một lần), <B>cấp quyền admin</B>, <B>xoá thành viên</B>, sửa <B>Tham gia Ride or Die từ</B>.</>,
+          <>Các thao tác: <B>đặt lại mật khẩu</B> (mật khẩu tạm mới, chỉ hiện một lần), <B>cấp quyền admin</B>, sửa <B>Tham gia Ride or Die từ</B>.</>,
+          <><B>Xoá thành viên</B>: cần nhập mật khẩu của bạn để xác nhận.</>,
         ],
         notes: [<>Chỉ chủ nhóm gỡ được quyền admin của người khác.</>],
       },
@@ -281,20 +395,33 @@ export const ADMIN: Section[] = [
     ],
   },
   {
-    title: "Khoảnh khắc",
+    title: "Khác",
     topics: [
       {
         icon: "🧹",
         title: "Xoá khoảnh khắc không phù hợp",
         steps: [<>Bấm dấu <B>⋯</B> ở bài bất kỳ → <B>Xoá</B>. Chỉ người đăng mới sửa được bài của họ.</>],
       },
+      {
+        icon: "↻",
+        title: "Làm mới dữ liệu",
+        steps: [
+          <>Thay đổi làm trong app hiện ra ngay. Sửa tay trong Google Sheet thì app tự cập nhật sau tối đa <B>5 phút</B>.</>,
+          <>Muốn thấy ngay: tab <B>Duyệt</B> → bấm <B>↻ Làm mới dữ liệu</B> ở góc trên.</>,
+        ],
+        notes: [<>Đừng bấm liên tục: Google giới hạn số lần đọc mỗi phút.</>],
+      },
     ],
   },
 ];
 
 /** Things every logged-in user does; admins get these after their own sections. */
+const MEMBER_ONLY = new Set([
+  "Theo dõi những gì đang chờ duyệt", // admins have no "Chờ duyệt" tab: their entries are approved at once
+  "Thêm khoản chi",
+  "Xin tham gia tour", // admins add themselves when editing the tour
+]);
 export const MEMBER_FOR_ADMIN = MEMBER.map((s) => ({
   ...s,
-  // Admins have no "Chờ duyệt" tab: their entries are approved at once.
-  topics: s.topics.filter((t) => t.title !== "Theo dõi khoản chi chờ duyệt" && t.title !== "Thêm khoản chi"),
+  topics: s.topics.filter((t) => !MEMBER_ONLY.has(t.title)),
 })).filter((s) => s.topics.length > 0);

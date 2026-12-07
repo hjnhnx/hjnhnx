@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { destroyAsset } from "@/lib/cloudinary";
+import { invalidateSheets } from "@/lib/db/sheets";
 import { findUserById, updateUser } from "@/lib/db/users";
 
 export async function approveUser(userId: string) {
@@ -29,6 +30,14 @@ export async function rejectUser(userId: string, reason: string) {
   });
   // A rejected sign-up never becomes a member, so its photo is not kept.
   if (user.avatarPublicId) await destroyAsset(user.avatarPublicId).catch(() => false);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Admin: drop the cached Sheet data, e.g. after editing the Google Sheet by hand. */
+export async function refreshSheetData() {
+  await requireAdmin();
+  invalidateSheets();
   revalidatePath("/", "layout");
   return { ok: true };
 }

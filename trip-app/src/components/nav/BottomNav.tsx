@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { listExpenses, myOpenExpenses } from "@/lib/db/expenses";
+import { listJoinRequests } from "@/lib/db/joins";
 import { listTours } from "@/lib/db/tours";
 import { listUsers } from "@/lib/db/users";
 import BottomNavClient, { type NavItem } from "./BottomNavClient";
@@ -13,6 +14,7 @@ export default async function BottomNav() {
         items={[
           { href: "/", label: "Trang chủ", icon: "home" },
           { href: "/moments", label: "Khoảnh khắc", icon: "moments" },
+          { href: "/places", label: "Đã ghé qua", icon: "places" },
           { href: "/guide", label: "Hướng dẫn", icon: "guide" },
           { href: "/login", label: "Đăng nhập", icon: "login" },
         ]}
@@ -23,8 +25,9 @@ export default async function BottomNav() {
   const items: NavItem[] = [
     { href: "/", label: "Trang chủ", icon: "home" },
     { href: "/moments", label: "Khoảnh khắc", icon: "moments" },
+    { href: "/places", label: "Đã ghé qua", icon: "places" },
     { href: "/members", label: "Thành viên", icon: "members" },
-    { href: "/guide", label: "Hướng dẫn", icon: "guide" },
+    // Hướng dẫn moved to the "?" button on the home header and the Hồ sơ page (6 tabs max).
   ];
   if (user.role !== "admin") {
     // Members: their own entries waiting for review; the badge counts rejected ones to fix.
@@ -32,11 +35,12 @@ export default async function BottomNav() {
     items.push({ href: "/pending", label: "Chờ duyệt", icon: "pending", badge: rejected });
   }
   if (user.role === "admin") {
-    const [users, expenses, tours] = await Promise.all([listUsers(), listExpenses(), listTours()]);
+    const [users, expenses, tours, joins] = await Promise.all([listUsers(), listExpenses(), listTours(), listJoinRequests()]);
     const openTours = new Set(tours.filter((t) => !t.closedAt).map((t) => t.id));
     const pending =
       users.filter((u) => u.status === "pending").length +
-      expenses.filter((e) => e.status === "pending" && openTours.has(e.tourId)).length;
+      expenses.filter((e) => e.status === "pending" && openTours.has(e.tourId)).length +
+      joins.filter((r) => r.status === "pending" && openTours.has(r.tourId)).length;
     items.push({ href: "/admin", label: "Duyệt", icon: "approve", badge: pending });
   }
   items.push({ href: "/profile", label: "Hồ sơ", icon: "profile" });

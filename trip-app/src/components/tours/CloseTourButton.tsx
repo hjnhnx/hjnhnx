@@ -27,7 +27,7 @@ export default function CloseTourButton({ tourId, name }: { tourId: string; name
               Sau khi xác nhận <b className="text-ink">{name}</b>:
             </p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>Không thể sửa người tham gia và chi phí nữa.</li>
+              <li>Không thể sửa thông tin tour, người tham gia và chi phí nữa.</li>
               <li>Vẫn có thể đăng thêm khoảnh khắc.</li>
               <li>Tổng kết chi phí được chốt và đánh dấu Done.</li>
             </ul>
