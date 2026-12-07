@@ -21,6 +21,7 @@ export default async function MembersPage() {
       role: m.role,
       joinedSince: m.joinedSince,
       founder: isFounder(m.id),
+      leader: isTrue(m.leader),
       isFirstLogin: isTrue(m.isFirstLogin),
       birthdayDay: birthdayMonthDay(m.birthday)?.month === month ? birthdayMonthDay(m.birthday)!.day : null,
     }))

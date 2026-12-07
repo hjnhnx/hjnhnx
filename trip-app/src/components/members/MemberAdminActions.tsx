@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteMember, resetMemberPassword, setAdminRole, type Credentials } from "@/app/actions/members";
+import { deleteMember, resetMemberPassword, setAdminRole, setLeader, type Credentials } from "@/app/actions/members";
 import ConfirmSheet from "@/components/ConfirmSheet";
 import { Alert, Card } from "@/components/ui";
 import CredentialsSheet from "./CredentialsSheet";
@@ -17,11 +17,13 @@ type Props = {
   canPromote: boolean;
   /** target is an admin: only the owner may revoke */
   canDemote: boolean;
+  /** has the "Dẫn đoàn" badge (any admin may give or take it back) */
+  isLeader: boolean;
 };
 
-type Pending = "reset" | "delete" | "promote" | "demote" | null;
+type Pending = "reset" | "delete" | "promote" | "demote" | "leader" | null;
 
-export default function MemberAdminActions({ userId, name, canManage, canPromote, canDemote }: Props) {
+export default function MemberAdminActions({ userId, name, canManage, canPromote, canDemote, isLeader }: Props) {
   const router = useRouter();
   const [confirm, setConfirm] = useState<Pending>(null);
   const [credentials, setCredentials] = useState<Credentials | null>(null);
@@ -30,7 +32,6 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  if (!canManage && !canPromote && !canDemote) return null;
 
   const reset = () =>
     start(async () => {
@@ -61,6 +62,17 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
       router.refresh();
     });
 
+  const toggleLeader = (password: string) =>
+    start(async () => {
+      const res = await setLeader(userId, !isLeader, password);
+      if ("error" in res) return setRoleError(res.error);
+      setRoleError(null);
+      setConfirm(null);
+      setError(null);
+      setNotice(isLeader ? `Đã gỡ danh hiệu Dẫn đoàn của ${name}` : `${name} đã được phong Dẫn đoàn 🚩`);
+      router.refresh();
+    });
+
   const closeRole = () => {
     setConfirm(null);
     setRoleError(null);
@@ -86,6 +98,10 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
             <span className="block text-xs font-normal text-dim">Cần nhập mật khẩu của bạn</span>
           </button>
         )}
+        <button type="button" onClick={() => setConfirm("leader")} className={`${item} ${isLeader ? "text-danger" : ""}`}>
+          {isLeader ? "Gỡ danh hiệu Dẫn đoàn" : "🚩 Phong danh hiệu Dẫn đoàn"}
+          <span className="block text-xs font-normal text-dim">Danh hiệu tôn vinh, không thêm quyền. Cần nhập mật khẩu của bạn</span>
+        </button>
         {canManage && (
           <>
             <button type="button" onClick={() => setConfirm("reset")} className={item}>
@@ -126,6 +142,28 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
         pending={pending}
         error={roleError}
         onConfirm={(pw) => changeRole(false, pw)}
+        onCancel={closeRole}
+      />
+      <PasswordConfirmSheet
+        open={confirm === "leader"}
+        title={isLeader ? "Gỡ danh hiệu Dẫn đoàn?" : "Phong danh hiệu Dẫn đoàn?"}
+        message={
+          isLeader ? (
+            <>
+              <b className="text-ink">{name}</b> sẽ không còn huy hiệu Dẫn đoàn.
+            </>
+          ) : (
+            <>
+              <b className="text-ink">{name}</b> sẽ có huy hiệu <b className="text-ember">🚩 Dẫn đoàn</b> cạnh tên, để tôn vinh. Không có thêm
+              quyền gì.
+            </>
+          )
+        }
+        confirmLabel={isLeader ? "Gỡ danh hiệu" : "Phong Dẫn đoàn"}
+        danger={isLeader}
+        pending={pending}
+        error={roleError}
+        onConfirm={toggleLeader}
         onCancel={closeRole}
       />
       <ConfirmSheet
