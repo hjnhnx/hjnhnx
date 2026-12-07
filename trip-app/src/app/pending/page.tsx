@@ -2,7 +2,11 @@ import { redirect } from "next/navigation";
 import ExpenseItem from "@/components/expenses/ExpenseItem";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import MyJoinRequest from "@/components/tours/MyJoinRequest";
 import { myOpenExpenses } from "@/lib/db/expenses";
+import { listJoinRequests } from "@/lib/db/joins";
+import { formatDateRange } from "@/lib/format";
+import { tourStatus } from "@/lib/tour-status";
 import { listUsers } from "@/lib/db/users";
 import { toExpenseViews } from "@/lib/expense-view";
 import { toursWithPeople } from "@/lib/tour-view";
@@ -15,6 +19,13 @@ export default async function PendingPage() {
   if (user.role === "admin") redirect("/admin?tab=expenses");
   const [rows, users, tours] = await Promise.all([myOpenExpenses(user.id), listUsers(), toursWithPeople()]);
   const views = toExpenseViews(rows, user, users, new Map(tours.map((x) => [x.tour.id, x])), true);
+  // My "Xin tham gia" requests for tours that have not started: waiting, or turned down.
+  const myJoins = (await listJoinRequests())
+    .filter((r) => r.userId === user.id && (r.status === "pending" || r.status === "rejected"))
+    .flatMap((r) => {
+      const t = tours.find((x) => x.tour.id === r.tourId)?.tour;
+      return t && tourStatus(t) === "upcoming" ? [{ r, t }] : [];
+    });
   const rejected = views.filter((e) => e.status === "rejected");
   const waiting = views.filter((e) => e.status === "pending");
 
@@ -22,12 +33,29 @@ export default async function PendingPage() {
     <>
       <PageHeader title="Chờ duyệt" />
       <div className="space-y-5 p-4">
+        {myJoins.length > 0 && (
+          <Group title={`Chờ xác nhận tham gia (${myJoins.length})`} hint="Các tour bạn đã bấm “Xin tham gia”.">
+            {myJoins.map(({ r, t }) => (
+              <MyJoinRequest
+                key={r.id}
+                id={r.id}
+                tourId={t.id}
+                tourName={t.name}
+                dates={formatDateRange(t.startDate, t.endDate)}
+                status={r.status as "pending" | "rejected"}
+                reason={r.rejectReason}
+              />
+            ))}
+          </Group>
+        )}
         {views.length === 0 ? (
+          myJoins.length > 0 ? null : (
           <div className="py-12 text-center">
             <div className="text-4xl">✅</div>
-            <p className="mt-3 font-semibold">Không có khoản chi nào đang chờ</p>
-            <p className="mt-1 text-sm text-dim">Khoản chi bạn thêm vào tour sẽ hiện ở đây cho tới khi admin duyệt.</p>
+            <p className="mt-3 font-semibold">Không có khoản chi nào đang chờ duyệt</p>
+            <p className="mt-1 text-sm text-dim">Khoản chi và yêu cầu tham gia tour của bạn sẽ hiện ở đây cho tới khi admin duyệt.</p>
           </div>
+          )
         ) : (
           <>
             {rejected.length > 0 && (

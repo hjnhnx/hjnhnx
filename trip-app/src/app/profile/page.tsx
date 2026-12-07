@@ -40,6 +40,8 @@ export default async function ProfilePage() {
         <Card className="divide-y divide-line p-0">
           <MenuLink href="/profile/edit">Sửa thông tin cá nhân</MenuLink>
           <MenuLink href="/profile/password">Đổi mật khẩu</MenuLink>
+          <MenuLink href="/guide">Hướng dẫn sử dụng</MenuLink>
+          <MenuLink href="/about">Về Ride or Die</MenuLink>
           <LogoutButton className="w-full px-4 py-3.5 text-left font-medium text-danger active:bg-raised" />
         </Card>
       </div>

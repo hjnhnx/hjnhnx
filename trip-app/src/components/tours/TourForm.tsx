@@ -2,11 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { deleteTour, saveTour } from "@/app/actions/tours";
-import Avatar from "@/components/Avatar";
 import PasswordConfirmSheet from "@/components/members/PasswordConfirmSheet";
 import { useFormAction } from "@/components/forms/useFormAction";
 import { Alert, Button, Field, SectionTitle } from "@/components/ui";
-import { todayVN } from "@/lib/format";
 import CoverPicker from "./CoverPicker";
 import TourMemberPicker, { type PastTour, type PickPerson } from "./TourMemberPicker";
 
@@ -21,7 +19,8 @@ export type TourDefaults = {
   coverUrl: string;
   coverPublicId: string;
   memberIds: string[];
-  closed?: boolean;
+  /** a "đã ghé qua" place follows this tour */
+  addPlace?: boolean;
 };
 
 export default function TourForm({
@@ -37,11 +36,7 @@ export default function TourForm({
   const [uploading, setUploading] = useState(false);
   const [start, setStart] = useState(defaults?.startDate ?? "");
   const [end, setEnd] = useState(defaults?.endDate ?? "");
-  // No start date in the past. An existing tour that already began keeps its own date selectable.
-  const [today] = useState(todayVN);
-  const minStart = defaults?.startDate && defaults.startDate < today ? defaults.startDate : today;
-  // Checked as soon as a date is picked (iOS ignores `min` in its picker, so it can't be relied on).
-  const startError = start && start < today && start !== defaults?.startDate ? "Ngày bắt đầu không được ở quá khứ" : null;
+  // Past tours are allowed (logging an old trip). Checked as soon as a date is picked.
   const endError = start && end && end < start ? "Ngày kết thúc không được trước ngày bắt đầu" : null;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, startDelete] = useTransition();
@@ -63,8 +58,6 @@ export default function TourForm({
           name="startDate"
           type="date"
           required
-          min={minStart}
-          error={startError}
           value={start}
           onChange={(e) => {
             const v = e.target.value;
@@ -78,7 +71,7 @@ export default function TourForm({
           name="endDate"
           type="date"
           required
-          min={start || minStart}
+          min={start || undefined}
           error={endError}
           value={end}
           onChange={(e) => setEnd(e.target.value)}
@@ -111,29 +104,26 @@ export default function TourForm({
       )}
 
       <SectionTitle>Người tham gia</SectionTitle>
-      {defaults?.closed ? (
-        <div className="space-y-2">
-          <p className="rounded-xl bg-raised px-3.5 py-2.5 text-sm text-dim ring-1 ring-line">
-            🏁 Tour đã kết thúc, không thể thay đổi người tham gia.
-          </p>
-          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-            {people
-              .filter((p) => defaults.memberIds.includes(p.id))
-              .map((p) => (
-                <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <Avatar url={p.avatarUrl} size={32} />
-                  <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                  {p.guest && <span className="text-xs text-faint">Khách</span>}
-                </li>
-              ))}
-          </ul>
-        </div>
-      ) : (
-        <TourMemberPicker people={people} pastTours={pastTours} defaultIds={defaults?.memberIds ?? []} />
-      )}
+      <TourMemberPicker people={people} pastTours={pastTours} defaultIds={defaults?.memberIds ?? []} />
+
+      <label className="flex items-start gap-3 rounded-xl bg-surface px-3.5 py-3 ring-1 ring-line">
+        <input
+          type="checkbox"
+          name="addPlace"
+          defaultChecked={defaults ? !!defaults.addPlace : true}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-ember"
+        />
+        <span>
+          <span className="block font-medium">Thêm vào nơi đã ghé qua</span>
+          <span className="block text-xs text-dim">
+            Tên tour là điểm đến, ngày ghé là ngày kết thúc, người ghé là mọi người trong tour (kể cả khách). Tự cập
+            nhật theo tour.
+          </span>
+        </span>
+      </label>
 
       {state.error && <Alert>{state.error}</Alert>}
-      <Button type="submit" disabled={pending || uploading || deleting || !!startError || !!endError} className="w-full">
+      <Button type="submit" disabled={pending || uploading || deleting || !!endError} className="w-full">
         {uploading ? "Đang tải ảnh…" : pending ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Tạo tour"}
       </Button>
 

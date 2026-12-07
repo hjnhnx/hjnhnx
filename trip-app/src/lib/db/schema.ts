@@ -45,6 +45,7 @@ export const SCHEMA = {
     "deletedAt",
     "closedAt", // set once by an admin; closed tours are final (no member/expense changes)
     "closedBy",
+    "formation", // JSON [{rider, pillion?}] from lead (first) to sweep (last); see lib/formation.ts
   ],
   TourMembers: ["tourId", "userId", "addedBy", "addedAt"],
   Expenses: [
@@ -91,6 +92,35 @@ export const SCHEMA = {
   ],
   MomentLikes: ["momentId", "userId", "createdAt"],
   MomentComments: ["id", "momentId", "authorId", "content", "createdAt", "deletedAt"],
+  // "Đã ghé qua": places the group has been. A place made from a tour (tourId) follows
+  // the tour's name, end date and people until an admin edits it (detached = TRUE).
+  Places: [
+    "id",
+    "name",
+    "date", // YYYY-MM-DD
+    "memberIds", // JSON array of user ids
+    "guestNames", // JSON array of plain names (not linked to tour guests)
+    "mapUrl",
+    "tourId",
+    "detached", // TRUE once edited by hand: stop following the tour
+    "createdBy",
+    "createdAt",
+    "updatedAt",
+    "deletedAt",
+  ],
+  // "Xin tham gia": a member (userId) or a visitor (name + phone) asking to join an upcoming tour.
+  JoinRequests: [
+    "id",
+    "tourId",
+    "userId", // empty for a visitor who is not logged in
+    "name",
+    "phone",
+    "status", // pending | approved | rejected | cancelled
+    "rejectReason",
+    "createdAt",
+    "reviewedBy",
+    "reviewedAt",
+  ],
   // One row per guest merge, with what it changed so an admin can undo it exactly.
   Merges: [
     "id",

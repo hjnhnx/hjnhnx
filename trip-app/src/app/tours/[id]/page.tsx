@@ -7,17 +7,25 @@ import BackLink from "@/components/BackLink";
 import { CostsTab, SummaryTab } from "@/components/expenses/TourCosts";
 import TourMoments from "@/components/moments/TourMoments";
 import CloseTourButton from "@/components/tours/CloseTourButton";
+import Formation from "@/components/tours/Formation";
+import DeleteTourButton from "@/components/tours/DeleteTourButton";
+import JoinTourButton from "@/components/tours/JoinTourButton";
+import TourStatusBadge from "@/components/tours/TourStatusBadge";
 import CoverFull from "@/components/tours/CoverFull";
 import TourCover from "@/components/tours/TourCover";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { findTourById } from "@/lib/db/tours";
 import { formatDateRange } from "@/lib/format";
+import { fitFormation, parseFormation } from "@/lib/formation";
+import { joinStates } from "@/lib/join-view";
+import { peopleLabel, tourStatus } from "@/lib/tour-status";
 import { defaultTourDescription } from "@/lib/tour-text";
 import { toursWithPeople } from "@/lib/tour-view";
 
 const TABS = [
   { key: "moments", label: "Khoảnh khắc" },
+  { key: "formation", label: "Đội hình" },
   { key: "costs", label: "Chi phí" },
   { key: "summary", label: "Tổng kết" },
 ] as const;
@@ -37,6 +45,8 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
   const { tour, people } = found;
   const loggedIn = !!viewer && !viewer.isFirstLogin;
   const isAdmin = loggedIn && viewer.role === "admin";
+  const status = tourStatus(tour);
+  const join = (await joinStates(viewer, [found])).get(tour.id);
 
   return (
     <>
@@ -44,7 +54,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
         title={tour.name}
         back={<BackLink href="/" />}
         action={
-          isAdmin ? (
+          isAdmin && !tour.closedAt ? (
             <Link href={`/tours/${id}/edit`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ember ring-1 ring-ember/40 active:bg-ember/10">
               Sửa
             </Link>
@@ -58,11 +68,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
           <span className="inline-block rounded-full bg-gold/10 px-2.5 py-0.5 text-xs font-semibold text-gold ring-1 ring-gold/30">
             #{tour.tag}
           </span>
-          {tour.closedAt && (
-            <span className="inline-block rounded-full bg-raised px-2.5 py-0.5 text-xs font-semibold text-dim ring-1 ring-line">
-              🏁 Đã kết thúc
-            </span>
-          )}
+          <TourStatusBadge status={status} />
         </div>
         <h2 className="text-2xl font-bold leading-tight">{tour.name}</h2>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-dim">
@@ -74,7 +80,13 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
         </p>
 
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold">{people.length} người tham gia</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold">
+            {peopleLabel(
+              people.map((p) => p.id),
+              loggedIn ? viewer.id : null,
+            )}{" "}
+            tham gia
+          </p>
           <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
             {people.map((p) => {
               const inner = (
@@ -98,11 +110,13 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
             })}
           </ul>
         </div>
+        {join && <JoinTourButton tourId={tour.id} tourName={tour.name} state={join} loggedIn={loggedIn} />}
         {isAdmin && !tour.closedAt && (
           <div className="pt-2">
             <CloseTourButton tourId={tour.id} name={tour.name} />
           </div>
         )}
+        {isAdmin && tour.closedAt && <DeleteTourButton tourId={tour.id} name={tour.name} />}
       </div>
 
       <nav className="sticky top-14 z-[5] flex border-b border-line bg-bg/95 backdrop-blur">
@@ -112,7 +126,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
             href={t.key === "moments" ? `/tours/${id}` : `/tours/${id}?tab=${t.key}`}
             replace
             scroll={false}
-            className={`flex-1 border-b-2 py-3 text-center text-sm font-semibold ${
+            className={`flex-1 whitespace-nowrap border-b-2 px-1 py-3 text-center text-[13px] font-semibold min-[380px]:text-sm ${
               tab === t.key ? "border-ember text-ember" : "border-transparent text-dim"
             }`}
           >
@@ -124,6 +138,18 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
       <div className="p-4">
         {tab === "moments" ? (
           <TourMoments tour={tour} people={people} viewer={loggedIn ? viewer : null} />
+        ) : tab === "formation" ? (
+          <Formation
+            key={tour.formation}
+            tourId={tour.id}
+            people={people.map(({ id, name, avatarUrl, guest }) => ({ id, name, avatarUrl, guest }))}
+            initial={fitFormation(
+              parseFormation(tour.formation),
+              people.map((p) => p.id),
+            )}
+            editable={isAdmin && !tour.closedAt}
+            arranged={!!tour.formation}
+          />
         ) : !loggedIn ? (
           <Empty
             icon="🔒"

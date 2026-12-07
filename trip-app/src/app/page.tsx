@@ -1,12 +1,16 @@
 import Link from "next/link";
+import JoinTourButton from "@/components/tours/JoinTourButton";
 import TourCard from "@/components/tours/TourCard";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { momentPreviews } from "@/lib/db/moments";
+import { joinStates } from "@/lib/join-view";
 import { toursWithPeople } from "@/lib/tour-view";
 
 export default async function HomePage() {
   const [user, tours, previews] = await Promise.all([getCurrentUser(), toursWithPeople(), momentPreviews()]);
+  const loggedIn = !!user && !user.isFirstLogin;
+  const joins = await joinStates(user, tours);
   const isAdmin = user?.role === "admin";
 
   return (
@@ -15,6 +19,13 @@ export default async function HomePage() {
         title="Chuyến đi"
         action={
           <div className="flex items-center gap-2">
+            <Link
+              href="/guide"
+              aria-label="Hướng dẫn sử dụng"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-base font-bold text-gold ring-1 ring-gold/40 active:bg-gold/10"
+            >
+              ?
+            </Link>
             <Link
               href="/about"
               aria-label="Giới thiệu Ride or Die"
@@ -45,7 +56,19 @@ export default async function HomePage() {
       ) : (
         <div className="space-y-4 p-4">
           {tours.map((t) => (
-            <TourCard key={t.tour.id} {...t} moments={previews.get(t.tour.id)} />
+            <TourCard
+              key={t.tour.id}
+              {...t}
+              moments={previews.get(t.tour.id)}
+              viewerId={loggedIn ? user.id : null}
+              footer={
+                joins.has(t.tour.id) && (
+                  <div className="border-t border-line p-3">
+                    <JoinTourButton tourId={t.tour.id} tourName={t.tour.name} state={joins.get(t.tour.id)!} loggedIn={loggedIn} />
+                  </div>
+                )
+              }
+            />
           ))}
         </div>
       )}

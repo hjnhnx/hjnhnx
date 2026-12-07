@@ -1,0 +1,118 @@
+import Link from "next/link";
+import Avatar from "@/components/Avatar";
+import { PageHeader } from "@/components/ui";
+import { getCurrentUser } from "@/lib/auth";
+import { formatDateRange } from "@/lib/format";
+import { groupByDate, placeViews } from "@/lib/place-view";
+
+export const metadata = { title: "Đã ghé qua" };
+
+const WEEKDAY = new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" });
+
+/** Timeline of places the group has been, newest at the top; same-day places share a box. */
+export default async function PlacesPage() {
+  const [viewer, views] = await Promise.all([getCurrentUser(), placeViews({ upToToday: true })]);
+  const isAdmin = !!viewer && !viewer.isFirstLogin && viewer.role === "admin";
+  const loggedIn = !!viewer && !viewer.isFirstLogin;
+  const days = groupByDate(views);
+
+  return (
+    <>
+      <PageHeader
+        title="Đã ghé qua"
+        action={
+          isAdmin ? (
+            <Link href="/places/new" className="rounded-full bg-ember px-3.5 py-1.5 text-sm font-semibold text-white shadow-lg shadow-ember/25">
+              + Thêm
+            </Link>
+          ) : undefined
+        }
+      />
+      {days.length === 0 ? (
+        <div className="space-y-2 py-16 text-center">
+          <div className="text-4xl">🗺️</div>
+          <p className="text-dim">Chưa có địa điểm nào</p>
+          {isAdmin && (
+            <Link href="/places/new" className="font-semibold text-ember">
+              Thêm địa điểm đầu tiên
+            </Link>
+          )}
+        </div>
+      ) : (
+        <div className="p-4">
+          <p className="mb-4 text-sm text-dim">
+            {views.length} địa điểm · {days.length} ngày
+          </p>
+          <ol className="relative space-y-5 border-l-2 border-line pl-5">
+            {days.map(({ date, places }) => (
+              <li key={date} className="relative">
+                <span className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full bg-ember ring-4 ring-bg" />
+                <p className="mb-2 text-sm font-semibold text-gold">
+                  {formatDateRange(date, date)}{" "}
+                  <span className="font-normal capitalize text-dim">· {WEEKDAY.format(new Date(date + "T00:00:00Z"))}</span>
+                </p>
+                <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+                  {places.map((p) => (
+                    <div key={p.id} className="space-y-2 p-3.5">
+                      <div className="flex items-start gap-2">
+                        <p className="min-w-0 flex-1 font-semibold leading-snug">📍 {p.name}</p>
+                        {isAdmin && (
+                          <Link href={`/places/${p.id}/edit`} className="shrink-0 text-sm font-semibold text-ember">
+                            Sửa
+                          </Link>
+                        )}
+                      </div>
+                      {(p.mapUrl || p.tour) && (
+                        <div className="flex flex-wrap gap-2 text-sm">
+                          {p.mapUrl && (
+                            <a
+                              href={p.mapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-full px-3 py-1 font-semibold text-sky-300 ring-1 ring-sky-300/30 active:bg-sky-300/10"
+                            >
+                              🗺 Mở bản đồ
+                            </a>
+                          )}
+                          {p.tour && (
+                            <Link href={`/tours/${p.tour.id}`} className="rounded-full px-3 py-1 font-semibold text-gold ring-1 ring-gold/30 active:bg-gold/10">
+                              🏍 Xem tour
+                            </Link>
+                          )}
+                        </div>
+                      )}
+                      {p.members.length + p.guests.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {p.members.map((m) => {
+                            const chip = (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-raised py-0.5 pl-0.5 pr-2.5 text-xs ring-1 ring-line">
+                                <Avatar url={m.avatarUrl} size={20} />
+                                {m.name}
+                              </span>
+                            );
+                            return loggedIn ? (
+                              <Link key={m.id} href={`/members/${m.id}`}>
+                                {chip}
+                              </Link>
+                            ) : (
+                              <span key={m.id}>{chip}</span>
+                            );
+                          })}
+                          {p.guests.map((g) => (
+                            <span key={g} className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs text-dim ring-1 ring-line">
+                              {g}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  );
+}

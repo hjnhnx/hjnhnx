@@ -1,14 +1,43 @@
 import "server-only";
+import { unstable_cache, updateTag, revalidateTag } from "next/cache";
 import { cache } from "react";
 import { getSheetsClient } from "./client";
 import { SCHEMA, type Row, type TableName } from "./schema";
 
+/*
+ * Google allows 60 Sheets reads per minute for the whole app (one service account).
+ * So reads go through one shared snapshot:
+ *  - the whole spreadsheet is read with ONE batchGet request (counts as one read);
+ *  - the snapshot is kept in Next's data cache, shared by every user and instance;
+ *  - every write through this module expires it at once (updateTag), so the next
+ *    page shows the change; it also expires on its own after SNAPSHOT_TTL seconds,
+ *    to pick up edits made by hand in the Google Sheet;
+ *  - if Google refuses a read (quota), the last snapshot this instance saw is used.
+ * Writes check the target row against the live sheet first and only write the
+ * changed cells, so a stale snapshot can never overwrite newer data.
+ */
+
 /** A row plus its 1-based sheet row number, needed to update it in place. */
 export type Stored<T extends TableName> = Row<T> & { _row: number };
+type Snapshot = { [T in TableName]: Stored<T>[] };
 
-function toRow<T extends TableName>(table: T, values: string[], rowNumber: number): Stored<T> {
+const TAG = "sheets";
+const SNAPSHOT_TTL = 300; // seconds
+const TABLES = Object.keys(SCHEMA) as TableName[];
+// Outside Next (maintenance scripts) there is no data cache: read directly.
+const inNext = !!process.env.NEXT_RUNTIME;
+
+/** Columns that identify a row, used to check a stored row still sits where we think. */
+const KEY: Partial<Record<TableName, string[]>> = {
+  TourMembers: ["tourId", "userId"],
+  MomentLikes: ["momentId", "userId"],
+};
+const keyCols = (table: TableName) => KEY[table] ?? ["id"];
+const keyOf = (table: TableName, row: Record<string, unknown>) => keyCols(table).map((c) => String(row[c] ?? "")).join("|");
+
+function toRow<T extends TableName>(table: T, values: unknown[], rowNumber: number): Stored<T> {
   const obj = { _row: rowNumber } as Record<string, unknown>;
-  SCHEMA[table].forEach((col, i) => (obj[col] = values[i] ?? ""));
+  SCHEMA[table].forEach((col, i) => (obj[col] = values[i] === undefined || values[i] === null ? "" : String(values[i])));
   return obj as Stored<T>;
 }
 
@@ -16,54 +45,101 @@ function toValues<T extends TableName>(table: T, row: Partial<Row<T>>): string[]
   return SCHEMA[table].map((col) => (row as Record<string, string | undefined>)[col] ?? "");
 }
 
-function lastColumn(table: TableName) {
-  // Tables have < 27 columns, so a single letter is enough.
-  return String.fromCharCode(64 + SCHEMA[table].length);
+const colLetter = (i: number) => String.fromCharCode(65 + i); // tables have < 27 columns
+const lastColumn = (table: TableName) => colLetter(SCHEMA[table].length - 1);
+const rowRange = (table: TableName, n: number) => `${table}!A${n}:${lastColumn(table)}${n}`;
+
+function parseRows<T extends TableName>(table: T, values: unknown[][] | null | undefined): Stored<T>[] {
+  return (values ?? []).flatMap((v, i) =>
+    // Skip blank rows (e.g. cleared link rows) but keep row numbering.
+    v.some((cell) => String(cell ?? "") !== "") ? [toRow(table, v, i + 2)] : [],
+  );
 }
 
-/**
- * Read every row of a table. Wrapped in React `cache` so a single request
- * reads each sheet at most once, however many components ask for it.
- */
-export const readTable = cache(async <T extends TableName>(table: T): Promise<Stored<T>[]> => {
+/** One request for every table. */
+async function fetchAll(): Promise<Snapshot> {
+  const { api, spreadsheetId } = getSheetsClient();
+  const res = await api.spreadsheets.values.batchGet({
+    spreadsheetId,
+    ranges: TABLES.map((t) => `${t}!A2:${lastColumn(t)}`),
+    valueRenderOption: "UNFORMATTED_VALUE",
+  });
+  const ranges = res.data.valueRanges ?? [];
+  return Object.fromEntries(TABLES.map((t, i) => [t, parseRows(t, ranges[i]?.values as unknown[][])])) as unknown as Snapshot;
+}
+
+const cachedSnapshot = unstable_cache(fetchAll, ["sheets-snapshot-v1"], { tags: [TAG], revalidate: SNAPSHOT_TTL });
+let lastGood: Snapshot | null = null;
+
+/** The spreadsheet as of now (shared cache), read at most once per request. */
+const snapshot = cache(async (): Promise<Snapshot> => {
+  try {
+    const s = inNext ? await cachedSnapshot() : await fetchAll();
+    lastGood = s;
+    return s;
+  } catch (e) {
+    if (lastGood) {
+      console.warn("[sheets] read failed, serving last known data:", (e as Error).message);
+      return lastGood;
+    }
+    throw e;
+  }
+});
+
+/** Every row of a table (blank rows skipped). */
+export async function readTable<T extends TableName>(table: T): Promise<Stored<T>[]> {
+  return (await snapshot())[table] as Stored<T>[];
+}
+
+/** Expire the shared snapshot after a write, so the next page sees the change. */
+export function invalidateSheets() {
+  if (!inNext) return;
+  try {
+    updateTag(TAG); // Server Actions: the next request waits for fresh data
+  } catch {
+    try {
+      revalidateTag(TAG, { expire: 0 }); // elsewhere (route handlers)
+    } catch {
+      /* not in a request: nothing cached to expire */
+    }
+  }
+}
+
+/** Read one table straight from Google (one read). Used only before writes. */
+async function readFresh<T extends TableName>(table: T): Promise<Stored<T>[]> {
   const { api, spreadsheetId } = getSheetsClient();
   const res = await api.spreadsheets.values.get({
     spreadsheetId,
     range: `${table}!A2:${lastColumn(table)}`,
     valueRenderOption: "UNFORMATTED_VALUE",
   });
-  return (res.data.values ?? []).flatMap((v, i) =>
-    // Skip blank rows (e.g. a row someone cleared by hand) but keep row numbering.
-    v.some((cell) => String(cell) !== "") ? [toRow(table, v.map(String), i + 2)] : [],
-  );
-});
+  return parseRows(table, res.data.values as unknown[][]);
+}
 
-export async function appendRow<T extends TableName>(table: T, row: Partial<Row<T>>) {
+/**
+ * The live version of stored rows: checks each row number still holds the same
+ * record (by key) and, if anything moved, finds the records again by key.
+ */
+async function locate<T extends TableName>(table: T, rows: Stored<T>[]): Promise<Stored<T>[]> {
   const { api, spreadsheetId } = getSheetsClient();
-  await api.spreadsheets.values.append({
+  const res = await api.spreadsheets.values.batchGet({
     spreadsheetId,
-    range: `${table}!A1`,
-    valueInputOption: "RAW",
-    insertDataOption: "INSERT_ROWS",
-    requestBody: { values: [toValues(table, row)] },
+    ranges: rows.map((r) => rowRange(table, r._row)),
+    valueRenderOption: "UNFORMATTED_VALUE",
+  });
+  const live = rows.map((r, i) => toRow(table, (res.data.valueRanges?.[i]?.values?.[0] ?? []) as unknown[], r._row));
+  if (live.every((l, i) => keyOf(table, l) === keyOf(table, rows[i]))) return live;
+
+  const all = await readFresh(table);
+  return rows.map((r) => {
+    const found = all.find((x) => keyOf(table, x) === keyOf(table, r));
+    if (!found) throw new Error("Dữ liệu vừa thay đổi, vui lòng tải lại trang và thử lại");
+    return found;
   });
 }
 
-/** Overwrite a stored row with merged values. */
-export async function updateRow<T extends TableName>(
-  table: T,
-  current: Stored<T>,
-  patch: Partial<Row<T>>,
-) {
-  const { api, spreadsheetId } = getSheetsClient();
-  const merged = { ...current, ...patch };
-  await api.spreadsheets.values.update({
-    spreadsheetId,
-    range: `${table}!A${current._row}:${lastColumn(table)}${current._row}`,
-    valueInputOption: "RAW",
-    requestBody: { values: [toValues(table, merged)] },
-  });
-  return merged as Stored<T>;
+export async function appendRow<T extends TableName>(table: T, row: Partial<Row<T>>) {
+  await appendRows(table, [row]);
 }
 
 /** Append several rows in one request. */
@@ -77,6 +153,22 @@ export async function appendRows<T extends TableName>(table: T, rows: Partial<Ro
     insertDataOption: "INSERT_ROWS",
     requestBody: { values: rows.map((r) => toValues(table, r)) },
   });
+  invalidateSheets();
+}
+
+/** Write only the changed cells of a row, after checking the row against the live sheet. */
+export async function updateRow<T extends TableName>(table: T, current: Stored<T>, patch: Partial<Row<T>>) {
+  const [target] = await locate(table, [current]);
+  const cols = SCHEMA[table] as readonly string[];
+  const data = Object.entries(patch as Record<string, string | undefined>)
+    .filter(([k]) => cols.includes(k))
+    .map(([k, v]) => ({ range: `${table}!${colLetter(cols.indexOf(k))}${target._row}`, values: [[v ?? ""]] }));
+  if (data.length) {
+    const { api, spreadsheetId } = getSheetsClient();
+    await api.spreadsheets.values.batchUpdate({ spreadsheetId, requestBody: { valueInputOption: "RAW", data } });
+    invalidateSheets();
+  }
+  return { ...target, ...patch } as Stored<T>;
 }
 
 /**
@@ -86,9 +178,11 @@ export async function appendRows<T extends TableName>(table: T, rows: Partial<Ro
  */
 export async function clearRows<T extends TableName>(table: T, rows: Stored<T>[]) {
   if (rows.length === 0) return;
+  const live = await locate(table, rows);
   const { api, spreadsheetId } = getSheetsClient();
   await api.spreadsheets.values.batchClear({
     spreadsheetId,
-    requestBody: { ranges: rows.map((r) => `${table}!A${r._row}:${lastColumn(table)}${r._row}`) },
+    requestBody: { ranges: live.map((r) => rowRange(table, r._row)) },
   });
+  invalidateSheets();
 }

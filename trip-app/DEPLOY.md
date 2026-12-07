@@ -32,9 +32,13 @@ Bạn có thể dán cả khối nội dung `.env.local` vào ô nhập đầu t
   - nhánh production (mặc định `main`) được deploy lên domain chính;
   - các nhánh khác được deploy thành link Preview.
 
-## 5. Sau khi deploy
-- Mở `<domain>/dev/upload` để thử upload. Xoá trang này trước khi phát hành chính thức.
-- Đăng nhập bằng tài khoản admin đầu tiên.
+## 5. Cập nhật phiên bản mới
+- Merge code vào `main` rồi push: Vercel tự build và deploy.
+- Nếu bản mới có thêm bảng hoặc cột trong Google Sheet, chạy `npm run db:init` một lần trên máy (dùng `.env.local`) để tạo tab/tiêu đề cột mới. Lệnh này không đụng tới dữ liệu đang có.
+
+## 6. Sau khi deploy
+- Mở domain trên điện thoại, đăng nhập admin, rồi thử: đăng khoảnh khắc có ảnh, thêm khoản chi.
+- Xoá hoặc đổi mật khẩu các tài khoản test.
 
 ## Khởi tạo DB cho một Sheet mới
 ```bash

@@ -42,13 +42,10 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
       router.refresh();
     });
 
-  const remove = () =>
+  const remove = (password: string) =>
     start(async () => {
-      const res = await deleteMember(userId);
-      if ("error" in res) {
-        setConfirm(null);
-        return setError(res.error);
-      }
+      const res = await deleteMember(userId, password);
+      if ("error" in res) return setRoleError(res.error);
       router.replace("/members");
       router.refresh();
     });
@@ -145,7 +142,7 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
         onConfirm={reset}
         onCancel={() => setConfirm(null)}
       />
-      <ConfirmSheet
+      <PasswordConfirmSheet
         open={confirm === "delete"}
         title="Xoá thành viên?"
         message={
@@ -157,8 +154,9 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
         confirmLabel="Xoá thành viên"
         danger
         pending={pending}
+        error={roleError}
         onConfirm={remove}
-        onCancel={() => setConfirm(null)}
+        onCancel={closeRole}
       />
       <CredentialsSheet title="Mật khẩu mới" credentials={credentials} onClose={() => setCredentials(null)} />
     </>

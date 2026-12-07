@@ -1,5 +1,7 @@
 "use server";
 
+import { syncTourPlace } from "@/lib/db/places";
+import { isValidFormation, parseFormation, type Bike } from "@/lib/formation";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
@@ -17,9 +19,9 @@ import {
   updateTour,
 } from "@/lib/db/tours";
 import { listUsers, updateUser, type UserRow } from "@/lib/db/users";
-import { todayVN } from "@/lib/format";
 import { guestPhone, isValidPhone, normalizePhone } from "@/lib/phone";
 import type { FormState } from "@/lib/profile-input";
+import { toursWithPeople } from "@/lib/tour-view";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -59,6 +61,7 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   const id = str(form, "id");
   const existing = id ? await findTourById(id) : null;
   if (id && !existing) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+  if (existing?.closedAt) return { error: "Tour đã kết thúc, không thể sửa nữa" };
 
   const name = str(form, "name");
   const location = str(form, "location");
@@ -76,10 +79,6 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   if (!isDate(startDate)) return { error: "Vui lòng chọn ngày bắt đầu" };
   if (!isDate(endDate)) return { error: "Ngày kết thúc không hợp lệ" };
   if (endDate < startDate) return { error: "Ngày kết thúc không được trước ngày bắt đầu" };
-  // No start in the past, except an existing tour keeping the start date it already has.
-  if (startDate < todayVN() && startDate !== existing?.startDate) {
-    return { error: "Ngày bắt đầu không được ở quá khứ" };
-  }
   if (!coverUrl || !coverPublicId) return { error: "Vui lòng chọn ảnh bìa/poster" };
   if (!validCover(coverUrl, coverPublicId)) return { error: "Ảnh bìa/poster không hợp lệ" };
   if (tagInput && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(tagInput)) {
@@ -142,6 +141,8 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   }
 
   for (const { guest, phone } of phoneUpdates) await updateUser(guest, { phone });
+  // "Thêm vào nơi đã ghé qua": a place that follows this tour (name, end date, people).
+  await syncTourPlace(tourId, form.get("addPlace") === "on", admin.id);
 
   revalidatePath("/", "layout");
   redirect(`/tours/${tourId}`);
@@ -182,4 +183,19 @@ export async function deleteTour(id: string, password: string): Promise<{ error:
   await updateTour(tour, { deletedAt: new Date().toISOString() });
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+/** Admin: save the riding order and who rides with whom ("Đội hình"). */
+export async function saveFormation(tourId: string, bikes: Bike[]): Promise<{ error: string } | { ok: true }> {
+  await requireAdmin();
+  const tour = await findTourById(tourId);
+  if (!tour) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+  if (tour.closedAt) return { error: "Tour đã kết thúc, không sửa đội hình được nữa" };
+  const clean = parseFormation(JSON.stringify(bikes));
+  const found = (await toursWithPeople()).find((x) => x.tour.id === tourId);
+  const people = (found?.people ?? []).map((p) => p.id); // merged guests resolved, as shown on the page
+  if (!isValidFormation(clean, people)) return { error: "Danh sách tour vừa thay đổi, vui lòng tải lại trang và xếp lại" };
+  await updateTour(tour, { formation: JSON.stringify(clean) });
+  revalidatePath(`/tours/${tourId}`);
+  return { ok: true };
 }

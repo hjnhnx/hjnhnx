@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/auth";
+import { createPlace, findPlaceById, parseList, updatePlace } from "@/lib/db/places";
+import { listUsers } from "@/lib/db/users";
+import type { FormState } from "@/lib/profile-input";
+
+const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+
+function validMapUrl(url: string) {
+  if (!url) return true;
+  try {
+    return new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** Create (no id) or edit a place. Editing a place made from a tour stops it following the tour. */
+export async function savePlace(_: FormState, form: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const id = str(form, "id");
+  const existing = id ? await findPlaceById(id) : null;
+  if (id && !existing) return { error: "Địa điểm không tồn tại hoặc đã bị xoá" };
+
+  const name = str(form, "name");
+  const date = str(form, "date");
+  const mapUrl = str(form, "mapUrl");
+  const memberIds = [...new Set(parseList(str(form, "memberIds")))];
+  const guestNames = [...new Set(parseList(str(form, "guestNames")).map((n) => n.trim()).filter(Boolean))];
+
+  if (!name) return { error: "Vui lòng nhập tên địa điểm" };
+  if (name.length > 80) return { error: "Tên địa điểm tối đa 80 ký tự" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Vui lòng chọn ngày ghé qua" };
+  if (!validMapUrl(mapUrl)) return { error: "Link Google Maps phải bắt đầu bằng https://" };
+  if (guestNames.some((n) => n.length > 60)) return { error: "Tên khách tối đa 60 ký tự" };
+  if (guestNames.length > 50) return { error: "Tối đa 50 khách" };
+  const members = new Set((await listUsers()).filter((u) => u.role !== "guest").map((u) => u.id));
+  if (memberIds.some((m) => !members.has(m))) return { error: "Danh sách thành viên không hợp lệ" };
+
+  const values = {
+    name,
+    date,
+    mapUrl,
+    memberIds: JSON.stringify(memberIds),
+    guestNames: JSON.stringify(guestNames),
+  };
+  if (existing) await updatePlace(existing, { ...values, detached: existing.tourId ? "TRUE" : "" });
+  else await createPlace({ ...values, createdBy: admin.id });
+  revalidatePath("/places");
+  redirect("/places");
+}
+
+export async function deletePlace(id: string): Promise<{ error: string } | { ok: true }> {
+  await requireAdmin();
+  const p = await findPlaceById(id);
+  if (!p) return { error: "Địa điểm không tồn tại hoặc đã bị xoá" };
+  await updatePlace(p, { deletedAt: new Date().toISOString() });
+  revalidatePath("/places");
+  return { ok: true };
+}

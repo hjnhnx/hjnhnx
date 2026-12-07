@@ -79,8 +79,11 @@ export async function resetMemberPassword(userId: string): Promise<Result> {
  * Soft delete: the row stays so past tours/expenses still resolve the name,
  * but the account can no longer log in and its avatar is removed.
  */
-export async function deleteMember(userId: string): Promise<{ error: string } | { ok: true }> {
+export async function deleteMember(userId: string, password: string): Promise<{ error: string } | { ok: true }> {
   const admin = await requireAdmin();
+  const actor = await getCurrentUserRow();
+  if (!actor) return { error: "Phiên đăng nhập đã hết hạn" };
+  if (!password || !(await bcrypt.compare(password, actor.passwordHash))) return { error: "Mật khẩu không đúng" };
   if (userId === admin.id) return { error: "Bạn không thể tự xoá chính mình" };
   const user = await findUserById(userId);
   if (!isMember(user)) return { error: "Không tìm thấy thành viên" };
