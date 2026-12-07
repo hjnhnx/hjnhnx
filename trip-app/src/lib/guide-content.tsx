@@ -322,6 +322,18 @@ export const ADMIN: Section[] = [
         notes: [<>Câu hỏi chỉ hiện khi cuối tuần này chưa có tour nào.</>],
       },
       {
+        icon: "🎨",
+        title: "Tạo poster và thư mời bằng AI",
+        steps: [
+          <>Vào tour, bấm <B>🎨 Lấy prompt tạo poster</B>: app soạn sẵn yêu cầu cho AI gồm thông tin tour, mô tả và <B>đội hình</B> (ai lái, ai ôm, dẫn đoàn, chốt đoàn), phong cách biker, mọi người vẽ dạng <B>người que</B> đơn giản (không vẽ mặt), tên mỗi người hiện trên đầu.</>,
+          <>Hoặc bấm <B>💌 Lấy prompt tạo thư mời</B>, chọn <B>Mời cá nhân</B> (nhập tên người) hoặc <B>Mời nhóm</B> (nhập tên nhóm, có thể thêm tên từng người cách nhau bằng dấu phẩy), rồi bấm <B>Lấy prompt</B>. Thư mời không kèm đội hình.</>,
+          <>Prompt được <B>copy sẵn</B>: mở ChatGPT, Gemini… và dán vào để AI vẽ. Không copy được thì bấm <B>📋 Copy lại</B>.</>,
+        ],
+        notes: [
+          <>Xếp <B>Đội hình</B> trước khi lấy prompt poster để AI vẽ đúng thứ tự xe.</>,
+        ],
+      },
+      {
         icon: "🙋",
         title: "Duyệt người xin tham gia",
         steps: [

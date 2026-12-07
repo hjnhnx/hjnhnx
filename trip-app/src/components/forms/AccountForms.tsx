@@ -7,6 +7,7 @@ import { Alert, Button, Field, SectionTitle } from "@/components/ui";
 import PasswordField from "./PasswordField";
 import ProfileFields, { type ProfileDefaults } from "./ProfileFields";
 import { useFormAction } from "./useFormAction";
+import { focusOnDesktop } from "@/lib/focus";
 
 export function LoginForm({ next }: { next?: string }) {
   const { state, pending, onSubmit } = useFormAction(login);
@@ -14,7 +15,7 @@ export function LoginForm({ next }: { next?: string }) {
     <form onSubmit={onSubmit} className="space-y-4">
       {state.error && <Alert>{state.error}</Alert>}
       <input type="hidden" name="next" value={next ?? ""} />
-      <Field label="Số điện thoại" name="phone" type="tel" inputMode="tel" autoComplete="tel" required autoFocus />
+      <Field label="Số điện thoại" name="phone" type="tel" inputMode="tel" autoComplete="tel" required ref={focusOnDesktop} />
       <PasswordField label="Mật khẩu" name="password" autoComplete="current-password" required />
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Đang đăng nhập…" : "Đăng nhập"}

@@ -7,6 +7,7 @@ import { Alert, Button } from "@/components/ui";
 import { cldUrl } from "@/lib/cld-url";
 import { MAX_MOMENT_IMAGES } from "@/lib/moment-limits";
 import { discardUpload, uploadImage, type UploadedImage } from "@/lib/upload-client";
+import { focusOnDesktop } from "@/lib/focus";
 
 type Item = { key: string; preview: string; progress: number; img?: UploadedImage; error?: string; saved?: boolean };
 
@@ -107,7 +108,7 @@ export default function MomentComposer({
         rows={4}
         maxLength={2000}
         defaultValue={edit?.content}
-        autoFocus={!edit}
+        ref={edit ? undefined : focusOnDesktop}
         placeholder="Kể chút gì về khoảnh khắc này…"
         className="block w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-base outline-none focus:border-ember focus:ring-2 focus:ring-ember/25"
       />
