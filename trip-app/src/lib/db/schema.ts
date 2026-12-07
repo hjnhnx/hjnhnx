@@ -28,6 +28,7 @@ export const SCHEMA = {
     "approvedBy",
     "approvedAt",
     "joinedSince", // YYYY-MM, optional: month they joined Ride or Die
+    "leader", // TRUE = "Dẫn đoàn" badge, an honour only (no extra rights)
   ],
   Tours: [
     "id",

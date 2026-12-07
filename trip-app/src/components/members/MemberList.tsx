@@ -12,6 +12,8 @@ export type MemberItem = {
   role: string;
   joinedSince: string;
   founder: boolean;
+  /** "Dẫn đoàn" honour badge */
+  leader: boolean;
   isFirstLogin: boolean;
   /** Day of month when the birthday falls in the current month, else null. */
   birthdayDay: number | null;
@@ -85,6 +87,7 @@ export default function MemberList({
                   </p>
                   <p className="flex flex-wrap gap-x-2 text-xs text-dim">
                     {m.role === "admin" && <span className="font-semibold text-ember">Admin</span>}
+                    {m.leader && <span className="font-semibold text-ember">🚩 Dẫn đoàn</span>}
                     {m.founder ? (
                       <span className="font-semibold text-gold">Người sáng lập</span>
                     ) : (

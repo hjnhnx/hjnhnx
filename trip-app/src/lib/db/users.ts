@@ -23,6 +23,7 @@ export type PublicUser = {
   status: UserStatus;
   isFirstLogin: boolean;
   joinedSince: string; // "YYYY-MM" or ""
+  leader: boolean; // "Dẫn đoàn" badge (honour, no rights)
   createdAt: string;
 };
 
@@ -44,6 +45,7 @@ export function toPublicUser(u: UserRow): PublicUser {
     status: u.status as UserStatus,
     isFirstLogin: isTrue(u.isFirstLogin),
     joinedSince: u.joinedSince,
+    leader: isTrue(u.leader),
     createdAt: u.createdAt,
   };
 }

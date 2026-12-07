@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { getCurrentUserRow, requireAdmin } from "@/lib/auth";
 import { destroyAsset } from "@/lib/cloudinary";
-import { createUser, findUserById, findUserByPhone, updateUser, type UserRow } from "@/lib/db/users";
+import { createUser, findUserById, findUserByPhone, isTrue, updateUser, type UserRow } from "@/lib/db/users";
 import { generatePassword } from "@/lib/password";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { isFounder, isSuperAdmin } from "@/lib/roles";
@@ -127,6 +127,31 @@ export async function setAdminRole(
     if (user.role !== "admin") return { error: `${user.name} không phải admin` };
     await updateUser(user, { role: "member" });
   }
+  revalidatePath("/members");
+  revalidatePath(`/members/${userId}`);
+  return { ok: true };
+}
+
+/**
+ * Any admin gives or takes back the "Dẫn đoàn" badge: an honour shown next to the
+ * name, with no extra rights. Asks for the acting admin's password, like admin rights.
+ */
+export async function setLeader(
+  userId: string,
+  leader: boolean,
+  password: string,
+): Promise<{ error: string } | { ok: true }> {
+  await requireAdmin();
+  const actor = await getCurrentUserRow();
+  if (!actor) return { error: "Phiên đăng nhập đã hết hạn" };
+  if (!password || !(await bcrypt.compare(password, actor.passwordHash))) return { error: "Mật khẩu không đúng" };
+
+  const user = await findUserById(userId);
+  if (!isMember(user) || user.id === actor.id) return { error: "Không tìm thấy thành viên" };
+  if (isTrue(user.leader) === leader) {
+    return { error: leader ? `${user.name} đã là Dẫn đoàn` : `${user.name} không có danh hiệu Dẫn đoàn` };
+  }
+  await updateUser(user, { leader: leader ? "TRUE" : "" });
   revalidatePath("/members");
   revalidatePath(`/members/${userId}`);
   return { ok: true };
