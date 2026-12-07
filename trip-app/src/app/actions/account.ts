@@ -1,4 +1,5 @@
 "use server";
+import { notify } from "@/lib/push";
 
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
@@ -69,6 +70,12 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
     status: "pending",
     isFirstLogin: "FALSE",
     createdBy: "self",
+  });
+  notify("admins", {
+    title: "📋 Đăng ký thành viên mới",
+    body: `${profile.values.name} vừa đăng ký, đang chờ duyệt.`,
+    url: "/admin?tab=users",
+    tag: "pending-users",
   });
   revalidatePath("/admin");
   return { ok: true };

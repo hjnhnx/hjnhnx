@@ -8,6 +8,10 @@ import { listUsers } from "@/lib/db/users";
 import { guestPhone, isValidPhone, normalizePhone } from "@/lib/phone";
 import { tourStatus } from "@/lib/tour-status";
 import { toursWithPeople } from "@/lib/tour-view";
+import { notify } from "@/lib/push";
+
+const askedAdmins = (who: string, tourName: string) =>
+  notify("admins", { title: `🙋 Có người muốn đi ${tourName}`, body: `${who} xin tham gia tour.`, url: "/admin?tab=join", tag: "join-requests" });
 
 type Result = { error: string } | { ok: true };
 
@@ -33,6 +37,7 @@ export async function requestJoin(tourId: string, visitor?: { name: string; phon
     if (inTour.has(viewer.id)) return { error: "Bạn đã có trong tour này" };
     if (requests.some((r) => r.userId === viewer.id)) return { error: "Bạn đã xin tham gia, đang chờ admin duyệt" };
     await createJoinRequest({ tourId, userId: viewer.id, name: viewer.name, phone: viewer.phone });
+    askedAdmins(viewer.name, found.tour.name);
     refresh(tourId);
     return { ok: true };
   }
@@ -52,6 +57,7 @@ export async function requestJoin(tourId: string, visitor?: { name: string; phon
   }
   if (requests.some((r) => r.phone === phone)) return { error: "Số điện thoại này đã xin tham gia, đang chờ admin duyệt" };
   await createJoinRequest({ tourId, name, phone });
+  askedAdmins(`${name} (khách)`, found.tour.name);
   refresh(tourId);
   return { ok: true };
 }
@@ -86,6 +92,14 @@ export async function reviewJoin(id: string, approve: boolean, reason = ""): Pro
     reviewedBy: admin.id,
     reviewedAt: new Date().toISOString(),
   });
+  if (r.userId) {
+    notify(
+      [r.userId],
+      approve
+        ? { title: "🎉 Bạn đã có tên trong tour", body: `${tour.name}: hẹn gặp trên đường nhé!`, url: `/tours/${r.tourId}` }
+        : { title: `Chưa được duyệt tham gia ${tour.name}`, body: reason.trim() || "Admin chưa thể thêm bạn vào tour này.", url: "/pending" },
+    );
+  }
   refresh(r.tourId);
   return { ok: true };
 }

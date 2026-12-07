@@ -23,6 +23,9 @@ Copy từng dòng trong `trip-app/.env.local` sang mục **Settings → Environm
 | `CLOUDINARY_CLOUD_NAME` | |
 | `CLOUDINARY_API_KEY` | |
 | `CLOUDINARY_API_SECRET` | |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Khoá công khai cho thông báo đẩy |
+| `VAPID_PRIVATE_KEY` | Khoá bí mật cho thông báo đẩy. Nếu đổi cặp khoá, mọi người phải bật lại thông báo |
+| `CRON_SECRET` | Chuỗi ngẫu nhiên; Vercel dùng nó để gọi việc chạy hằng ngày (`/api/cron/daily`) |
 
 Bạn có thể dán cả khối nội dung `.env.local` vào ô nhập đầu tiên, Vercel sẽ tự tách thành từng biến.
 
@@ -31,6 +34,12 @@ Bạn có thể dán cả khối nội dung `.env.local` vào ô nhập đầu t
 - Từ lần sau, mỗi lần push lên GitHub, Vercel sẽ tự deploy:
   - nhánh production (mặc định `main`) được deploy lên domain chính;
   - các nhánh khác được deploy thành link Preview.
+
+## Thông báo đẩy (push notification)
+- Không cần đăng ký dịch vụ ngoài: trình duyệt tự dùng máy chủ push của Apple/Google, app ký bằng cặp khoá VAPID ở trên.
+- Tạo cặp khoá mới (chỉ khi cần): `npx web-push generate-vapid-keys`.
+- File `vercel.json` khai báo cron chạy 1 lần/ngày lúc 01:00 UTC (8h sáng giờ Việt Nam): nhắc sinh nhật, và thứ 5 nhắc "cuối tuần này đi đâu" nếu chưa có tour. Gói Hobby có thể chạy lệch trong vòng 1 tiếng. Xem lịch sử chạy ở **Settings → Cron Jobs**.
+- Thông báo chỉ hoạt động trên địa chỉ https (bản Vercel), không dùng được qua địa chỉ dev trong mạng LAN.
 
 ## 5. Cập nhật phiên bản mới
 - Merge code vào `main` rồi push: Vercel tự build và deploy.

@@ -1,4 +1,6 @@
 "use server";
+import { formatVND } from "@/lib/format";
+import { notify } from "@/lib/push";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -110,6 +112,14 @@ export async function saveExpense(_: FormState, form: FormData): Promise<FormSta
   } else {
     await createExpense({ ...values, ...review, tourId, createdBy: user.id });
   }
+  if (!isAdmin) {
+    notify("admins", {
+      title: "💸 Khoản chi chờ duyệt",
+      body: `${user.name}: ${title} · ${formatVND(amount)} (${t.tour.name})`,
+      url: "/admin?tab=expenses",
+      tag: "pending-expenses",
+    });
+  }
   revalidateTour(tourId);
   redirect(str(form, "back") === "pending" ? "/pending" : `/tours/${tourId}?tab=costs`);
 }
@@ -146,6 +156,13 @@ export async function reviewExpense(id: string, approve: boolean, reason = ""): 
     reviewedBy: admin.id,
     reviewedAt: new Date().toISOString(),
   });
+  notify(
+    [e.createdBy],
+    approve
+      ? { title: "✅ Khoản chi đã được duyệt", body: `${e.title} · ${formatVND(Number(e.amount))} (${t.tour.name})`, url: `/tours/${e.tourId}?tab=costs` }
+      : { title: "❌ Khoản chi bị từ chối", body: `${e.title}: ${reason.trim().slice(0, 120)}. Sửa lại trong tab Chờ duyệt nhé.`, url: "/pending" },
+    { except: admin.id },
+  );
   // Counted from the rows read before this update, minus the one just reviewed.
   const openIds = new Set((await toursWithPeople()).filter((x) => !x.tour.closedAt).map((x) => x.tour.id));
   const stillPending = (await listExpenses()).filter((x) => x.status === "pending" && x.id !== e.id && openIds.has(x.tourId));

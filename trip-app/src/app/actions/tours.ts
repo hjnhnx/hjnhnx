@@ -23,6 +23,8 @@ import { listUsers, updateUser, type UserRow } from "@/lib/db/users";
 import { guestPhone, isValidPhone, normalizePhone } from "@/lib/phone";
 import type { FormState } from "@/lib/profile-input";
 import { toursWithPeople } from "@/lib/tour-view";
+import { formatDateRange, todayVN } from "@/lib/format";
+import { notify } from "@/lib/push";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -147,6 +149,20 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   // "Thêm vào nơi đã ghé qua": a place that follows this tour (name, end date, people).
   await syncTourPlace(tourId, form.get("addPlace") === "on", admin.id);
 
+  // A new tour that has not ended yet: tell everyone.
+  if (!existing && endDate >= todayVN()) {
+    notify(
+      "everyone",
+      {
+        title: `🏍️ Tour mới: ${name}`,
+        body: [formatDateRange(startDate, endDate), location].filter(Boolean).join(" · ") + ". Vào xem ngay nhé!",
+        url: `/tours/${tourId}`,
+        tag: `tour-${tourId}`,
+      },
+      { except: admin.id },
+    );
+  }
+
   revalidatePath("/", "layout");
   redirect(`/tours/${tourId}`);
 }
@@ -173,6 +189,12 @@ export async function closeTour(id: string, password: string): Promise<{ error: 
   const pending = (await listExpenses(id)).filter((e) => e.status === "pending").length;
   if (pending) return { error: `Còn ${pending} khoản chi chờ duyệt. Hãy duyệt hoặc từ chối trước khi xác nhận kết thúc tour.` };
   await updateTour(tour, { closedAt: new Date().toISOString(), closedBy: check.actor.id });
+  const people = (await toursWithPeople()).find((x) => x.tour.id === id)?.people ?? [];
+  notify(
+    people.filter((p) => p.member).map((p) => p.id),
+    { title: `🏁 ${tour.name} đã chốt tổng kết`, body: "Vào xem bạn cần chuyển hoặc nhận bao nhiêu nhé.", url: `/tours/${id}?tab=summary`, tag: `close-${id}` },
+    { except: check.actor.id },
+  );
   revalidatePath("/", "layout");
   return { ok: true };
 }

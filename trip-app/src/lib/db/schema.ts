@@ -108,6 +108,17 @@ export const SCHEMA = {
     "updatedAt",
     "deletedAt",
   ],
+  // Web Push: one row per device that turned notifications on.
+  PushSubscriptions: [
+    "id",
+    "userId",
+    "endpoint", // the push service address given by the browser (Apple/Google/Mozilla)
+    "p256dh",
+    "auth",
+    "device", // short user-agent hint, for humans
+    "createdAt",
+    "deletedAt", // turned off, or the push service said it is gone
+  ],
   // "Cuối tuần này cậu muốn đi đâu?": one row per person per place; kept across weeks.
   Wishes: [
     "id",
