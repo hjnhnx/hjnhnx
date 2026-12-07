@@ -10,9 +10,9 @@ const font = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "Chuyến đi",
+  title: "Ride or Die",
   description: "Lưu lại các chuyến đi, chia tiền và khoảnh khắc cùng nhau",
-  appleWebApp: { capable: true, title: "Chuyến đi", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Ride or Die", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

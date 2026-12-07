@@ -142,9 +142,9 @@ export const MEMBER: Section[] = [
         steps: [
           <>Khi cuối tuần này (thứ 7, chủ nhật) chưa có tour, đầu <B>Trang chủ</B> hỏi: <i>“tên bạn ơi, cuối tuần này cậu muốn đi đâu?”</i></>,
           <>Bấm <B>Trả lời</B>, gõ tên địa điểm rồi bấm <B>Gửi</B>.</>,
-          <>Chỉ muốn xem, bấm <B>👀 Xem mọi người muốn đi đâu</B> ngay dưới nút Trả lời. Trong đó bấm chữ <B>Trả lời</B> màu cam để chuyển sang nhập địa điểm.</>,
+          <>Ngay dưới nút Trả lời là danh sách <B>Mọi người muốn đi</B>; nhiều gợi ý thì cuộn trong khung đó.</>,
           <>Trong lúc gõ, nếu ai đó đã gợi ý nơi tương tự, app báo <i>“… có vẻ cũng muốn đi …”</i>: bấm <B>Đồng ý</B> để đi cùng thay vì tạo gợi ý mới.</>,
-          <>Mỗi gợi ý ghi <i>“Cuối tuần này A, B muốn đi …”</i>, nơi nhiều người muốn nhất ở trên. Bấm <B>Đồng ý</B> để thêm tên mình; bấm <B>✓ Đã đồng ý</B> lần nữa để rút lại.</>,
+          <>Mỗi gợi ý ghi <i>“A, B muốn đi …”</i>, nơi nhiều người muốn nhất ở trên. Bấm <B>Đồng ý</B> để thêm tên mình; bấm <B>✓ Đã đồng ý</B> lần nữa để rút lại.</>,
         ],
         notes: [
           <>Gợi ý được giữ sang các tuần sau, cho tới khi admin tạo tour từ gợi ý đó.</>,
@@ -244,6 +244,19 @@ export const MEMBER: Section[] = [
         notes: [<>Quên mật khẩu: nhờ admin đặt lại, admin sẽ gửi bạn mật khẩu tạm mới.</>],
       },
       {
+        icon: "🔔",
+        title: "Bật thông báo",
+        steps: [
+          <>Vào tab <B>Hồ sơ</B>, mục <B>🔔 Thông báo</B>, bấm <B>Bật</B> rồi cho phép khi điện thoại hỏi.</>,
+          <>Bấm <B>Gửi thử một thông báo</B> để kiểm tra. Mỗi máy (điện thoại, máy tính) bật riêng.</>,
+          <>Bạn sẽ được báo khi: có tour mới; được duyệt (hoặc chưa được duyệt) tham gia tour; khoản chi được duyệt hoặc bị từ chối; tour chốt tổng kết; có người cũng muốn đi nơi bạn gợi ý; sinh nhật đồng đội; và thứ 5 nếu cuối tuần chưa có tour.</>,
+        ],
+        notes: [
+          <><B>iPhone</B> (iOS 16.4 trở lên): phải cài app trước. Mở app bằng Safari → nút <B>Chia sẻ</B> → <B>Thêm vào MH chính</B>, rồi mở app <B>Ride or Die</B> từ màn hình chính và bật thông báo trong đó.</>,
+          <>Không muốn nhận nữa thì bấm <B>Tắt</B> ở cùng chỗ.</>,
+        ],
+      },
+      {
         icon: "❓",
         title: "Mở lại hướng dẫn này",
         steps: [<>Bấm nút <B>?</B> ở góc trên Trang chủ, hoặc vào tab <B>Hồ sơ</B> → <B>Hướng dẫn sử dụng</B>.</>],
@@ -302,8 +315,8 @@ export const ADMIN: Section[] = [
         icon: "🗺️",
         title: "Tạo tour từ gợi ý cuối tuần",
         steps: [
-          <>Ở Trang chủ, bấm <B>👀 Xem mọi người muốn đi đâu</B> dưới câu hỏi <i>“cuối tuần này cậu muốn đi đâu?”</i> để xem các nơi mọi người muốn đi.</>,
-          <>Bấm <B>+ Tạo tour</B> ở một gợi ý: form tạo tour điền sẵn tên và địa điểm, ngày thứ 7 – chủ nhật tuần này, và những người đã đồng ý.</>,
+          <>Ở Trang chủ, dưới câu hỏi <i>“cuối tuần này cậu muốn đi đâu?”</i> có danh sách <B>Mọi người muốn đi</B>.</>,
+          <>Bấm <B>+ Tour</B> ở một gợi ý: form tạo tour điền sẵn tên và địa điểm, ngày thứ 7 – chủ nhật tuần này, và những người đã đồng ý.</>,
           <>Thêm ảnh bìa, chỉnh lại nếu cần rồi lưu. Gợi ý đó sẽ ẩn khỏi danh sách.</>,
         ],
         notes: [<>Câu hỏi chỉ hiện khi cuối tuần này chưa có tour nào.</>],
@@ -427,6 +440,14 @@ export const ADMIN: Section[] = [
   {
     title: "Khác",
     topics: [
+      {
+        icon: "🔔",
+        title: "Thông báo cho admin",
+        steps: [
+          <>Bật thông báo ở tab <B>Hồ sơ</B> như mọi thành viên.</>,
+          <>Ngoài thông báo chung, admin còn được báo khi: có <B>đăng ký thành viên mới</B>, có <B>khoản chi chờ duyệt</B>, và có <B>người xin tham gia tour</B>. Bấm vào thông báo để mở đúng tab trong <B>Duyệt</B>.</>,
+        ],
+      },
       {
         icon: "🧹",
         title: "Xoá khoảnh khắc không phù hợp",

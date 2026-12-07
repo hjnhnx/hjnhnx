@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AvatarZoom from "@/components/AvatarZoom";
 import LogoutButton from "@/components/LogoutButton";
+import PushToggle from "@/components/PushToggle";
 import SocialLinks from "@/components/SocialLinks";
 import { Card, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -36,6 +37,8 @@ export default async function ProfilePage() {
             user.joinedSince && <Row label="Tham gia Ride or Die từ" value={formatMonth(user.joinedSince)} />
           )}
         </Card>
+
+        <PushToggle />
 
         <Card className="divide-y divide-line p-0">
           <MenuLink href="/profile/edit">Sửa thông tin cá nhân</MenuLink>

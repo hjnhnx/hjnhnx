@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Lets Android/Chrome "Add to Home screen" install the app with the logo.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Chuyến đi",
-    short_name: "Chuyến đi",
+    name: "Ride or Die",
+    short_name: "Ride or Die",
     description: "Lưu lại các chuyến đi, chia tiền và khoảnh khắc cùng nhau",
     start_url: "/",
     display: "standalone",
