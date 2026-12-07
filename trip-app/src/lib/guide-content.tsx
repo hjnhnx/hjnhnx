@@ -20,8 +20,12 @@ const PLACES: Topic = {
     <>Tab <B>Đã ghé qua</B> ở thanh dưới là dòng thời gian các địa điểm nhóm đã tới, mới nhất ở trên.</>,
     <>Các nơi ghé cùng một ngày nằm chung một khung. Mỗi nơi có những người đã ghé, kể cả khách.</>,
     <>Bấm <B>🗺 Mở bản đồ</B> để xem vị trí trên Google Maps, hoặc <B>🏍 Xem tour</B> để mở tour của chuyến đó.</>,
+    <>Đầu dòng thời gian là hành trình vẫn đang tiếp tục; cuối cùng là lúc mọi người <i>“còn là những biker solo”</i>.</>,
   ],
-  notes: [<>Chỉ hiện những nơi đã tới (từ hôm nay trở về trước).</>],
+  notes: [
+    <>Chỉ hiện những nơi đã tới (từ hôm nay trở về trước).</>,
+    <>Danh sách người ở mỗi nơi có thể chưa đủ. Bạn có đi mà chưa thấy tên thì nhắn admin thêm vào nhé.</>,
+  ],
 };
 
 const FORMATION_VIEW: Topic = {
@@ -131,6 +135,21 @@ export const MEMBER: Section[] = [
           <>Được duyệt, bạn có tên trong tour. Bị từ chối, lý do (nếu có) hiện ở mục đó.</>,
         ],
         notes: [<>Chỉ xin tham gia được tour chưa diễn ra.</>],
+      },
+      {
+        icon: "🗺️",
+        title: "Cuối tuần này đi đâu?",
+        steps: [
+          <>Khi cuối tuần này (thứ 7, chủ nhật) chưa có tour, đầu <B>Trang chủ</B> hỏi: <i>“tên bạn ơi, cuối tuần này cậu muốn đi đâu?”</i></>,
+          <>Bấm <B>Trả lời</B>, gõ tên địa điểm rồi bấm <B>Gửi</B>.</>,
+          <>Chỉ muốn xem, bấm <B>👀 Xem mọi người muốn đi đâu</B> ngay dưới nút Trả lời. Trong đó bấm chữ <B>Trả lời</B> màu cam để chuyển sang nhập địa điểm.</>,
+          <>Trong lúc gõ, nếu ai đó đã gợi ý nơi tương tự, app báo <i>“… có vẻ cũng muốn đi …”</i>: bấm <B>Đồng ý</B> để đi cùng thay vì tạo gợi ý mới.</>,
+          <>Mỗi gợi ý ghi <i>“Cuối tuần này A, B muốn đi …”</i>, nơi nhiều người muốn nhất ở trên. Bấm <B>Đồng ý</B> để thêm tên mình; bấm <B>✓ Đã đồng ý</B> lần nữa để rút lại.</>,
+        ],
+        notes: [
+          <>Gợi ý được giữ sang các tuần sau, cho tới khi admin tạo tour từ gợi ý đó.</>,
+          <>Câu hỏi để rủ nhau đi chơi, nên những câu trả lời kiểu “bận”, “ở nhà”, “không đi”… sẽ không gửi được.</>,
+        ],
       },
       FORMATION_VIEW,
       PLACES,
@@ -280,6 +299,16 @@ export const ADMIN: Section[] = [
         ],
       },
       {
+        icon: "🗺️",
+        title: "Tạo tour từ gợi ý cuối tuần",
+        steps: [
+          <>Ở Trang chủ, bấm <B>👀 Xem mọi người muốn đi đâu</B> dưới câu hỏi <i>“cuối tuần này cậu muốn đi đâu?”</i> để xem các nơi mọi người muốn đi.</>,
+          <>Bấm <B>+ Tạo tour</B> ở một gợi ý: form tạo tour điền sẵn tên và địa điểm, ngày thứ 7 – chủ nhật tuần này, và những người đã đồng ý.</>,
+          <>Thêm ảnh bìa, chỉnh lại nếu cần rồi lưu. Gợi ý đó sẽ ẩn khỏi danh sách.</>,
+        ],
+        notes: [<>Câu hỏi chỉ hiện khi cuối tuần này chưa có tour nào.</>],
+      },
+      {
         icon: "🙋",
         title: "Duyệt người xin tham gia",
         steps: [
@@ -315,6 +344,7 @@ export const ADMIN: Section[] = [
         notes: [
           <>Nơi được tạo từ tour (ô <B>Thêm vào nơi đã ghé qua</B>) tự cập nhật theo tour: tên, ngày kết thúc, người tham gia. Khi bạn sửa nó ở đây, nó giữ đúng như bạn sửa và không theo tour nữa.</>,
           <>Lấy link bản đồ: trong Google Maps bấm <B>Chia sẻ</B> → <B>Sao chép đường liên kết</B>.</>,
+          <>Nơi chưa chọn ai sẽ hiện <i>“Quá đông người tham gia, viết không hết được”</i>; nơi có người hiện một câu vui rằng danh sách có thể chưa đủ. Nhớ ra ai thì bấm <B>Sửa</B> để thêm.</>,
         ],
       },
     ],

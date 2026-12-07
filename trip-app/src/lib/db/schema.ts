@@ -108,6 +108,16 @@ export const SCHEMA = {
     "updatedAt",
     "deletedAt",
   ],
+  // "Cuối tuần này cậu muốn đi đâu?": one row per person per place; kept across weeks.
+  Wishes: [
+    "id",
+    "place", // as typed
+    "placeKey", // folded, for matching ("Ba Vì" = "ba vi")
+    "userId",
+    "createdAt",
+    "tourId", // set when an admin made a tour from this wish (then hidden)
+    "deletedAt", // the person withdrew
+  ],
   // "Xin tham gia": a member (userId) or a visitor (name + phone) asking to join an upcoming tour.
   JoinRequests: [
     "id",

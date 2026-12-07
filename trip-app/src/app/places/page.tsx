@@ -9,12 +9,33 @@ export const metadata = { title: "Đã ghé qua" };
 
 const WEEKDAY = new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" });
 
+/** Shown under each place's people, taking turns so neighbouring places never repeat one. */
+const FORGOT = [
+  "Còn có 1 vài thành viên khác nữa nhưng mình không nhớ được hết 😅",
+  "Hình như còn vài anh em nữa, mà trí nhớ có hạn quá 🤭",
+  "Ai đi cùng mà chưa thấy tên thì nhận vơ giúp mình nhé 😆",
+  "Danh sách chưa đủ đâu, chỉ là mình quên mất vài cái tên thôi 🙈",
+  "Còn mấy gương mặt quen nữa, mình sẽ nhớ ra sớm thôi 😁",
+  "Đi đông vui lắm, chỉ tiếc là não không lưu được hết tên 🤯",
+  "Nếu bạn có mặt mà không thấy tên, đừng giận nha, mình xin lỗi trước, mình không nhớ được hết 🙏",
+  "Thêm vài chiến hữu nữa mà ký ức đã bị gió đèo thổi bay mất 🌬️",
+  "Ảnh thì còn, tên thì quên, mong mọi người thông cảm 😂",
+  "Vẫn còn vài người nữa, ai nhớ thì nhắc admin thêm vào giúp nhé 😉",
+];
+
 /** Timeline of places the group has been, newest at the top; same-day places share a box. */
 export default async function PlacesPage() {
   const [viewer, views] = await Promise.all([getCurrentUser(), placeViews({ upToToday: true })]);
   const isAdmin = !!viewer && !viewer.isFirstLogin && viewer.role === "admin";
   const loggedIn = !!viewer && !viewer.isFirstLogin;
   const days = groupByDate(views);
+  // Turn order over the places that show the line, top to bottom.
+  const forgotIndex = new Map(
+    days
+      .flatMap((d) => d.places)
+      .filter((p) => p.members.length + p.guests.length > 0)
+      .map((p, i) => [p.id, i % FORGOT.length]),
+  );
 
   return (
     <>
@@ -44,6 +65,11 @@ export default async function PlacesPage() {
             {views.length} địa điểm · {days.length} ngày
           </p>
           <ol className="relative space-y-5 border-l-2 border-line pl-5">
+            {/* The top of the timeline: the journey goes on. */}
+            <li className="relative">
+              <span className="absolute -left-[29px] top-1 h-4 w-4 animate-pulse rounded-full bg-gold ring-4 ring-bg" />
+              <p className="text-sm font-semibold italic text-gold">🧭 Chúng mình vẫn đang cùng nhau khám phá thêm nhiều địa điểm mới lạ…</p>
+            </li>
             {days.map(({ date, places }) => (
               <li key={date} className="relative">
                 <span className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full bg-ember ring-4 ring-bg" />
@@ -105,11 +131,21 @@ export default async function PlacesPage() {
                           ))}
                         </div>
                       )}
+                      <p className="text-xs italic text-dim">
+                        {p.members.length + p.guests.length > 0
+                          ? FORGOT[forgotIndex.get(p.id) ?? 0]
+                          : "Quá đông người tham gia, viết không hết được 😆"}
+                      </p>
                     </div>
                   ))}
                 </div>
               </li>
             ))}
+            {/* The very start of the timeline. */}
+            <li className="relative pt-1">
+              <span className="absolute -left-[29px] top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-line ring-4 ring-bg" />
+              <p className="text-sm italic text-dim">🏍️ Trước đó, họ là những biker solo…</p>
+            </li>
           </ol>
         </div>
       )}

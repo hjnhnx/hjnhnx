@@ -1,6 +1,7 @@
 "use server";
 
 import { syncTourPlace } from "@/lib/db/places";
+import { markWishUsed } from "@/lib/db/wishes";
 import { isValidFormation, parseFormation, type Bike } from "@/lib/formation";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -132,6 +133,8 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
     tourId = existing.id;
   } else {
     tourId = (await createTour({ ...values, createdBy: admin.id })).id!;
+    const wishKey = str(form, "wishKey");
+    if (wishKey) await markWishUsed(wishKey, tourId);
   }
 
   if (!closed) {
