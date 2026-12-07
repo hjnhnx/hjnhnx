@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache, updateTag, revalidateTag } from "next/cache";
+import { createHash } from "node:crypto";
 import { cache } from "react";
 import { getSheetsClient } from "./client";
 import { SCHEMA, type Row, type TableName } from "./schema";
@@ -68,7 +69,10 @@ async function fetchAll(): Promise<Snapshot> {
   return Object.fromEntries(TABLES.map((t, i) => [t, parseRows(t, ranges[i]?.values as unknown[][])])) as unknown as Snapshot;
 }
 
-const cachedSnapshot = unstable_cache(fetchAll, ["sheets-snapshot-v1"], { tags: [TAG], revalidate: SNAPSHOT_TTL });
+// The cache key includes the table layout: after a column or table is added, a snapshot
+// cached by the previous code (without that column) is never served to the new code.
+const SCHEMA_KEY = createHash("sha1").update(JSON.stringify(SCHEMA)).digest("hex").slice(0, 12);
+const cachedSnapshot = unstable_cache(fetchAll, ["sheets-snapshot", SCHEMA_KEY], { tags: [TAG], revalidate: SNAPSHOT_TTL });
 let lastGood: Snapshot | null = null;
 
 /** The spreadsheet as of now (shared cache), read at most once per request. */

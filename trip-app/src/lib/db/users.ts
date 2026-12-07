@@ -27,7 +27,7 @@ export type PublicUser = {
   createdAt: string;
 };
 
-export const isTrue = (v: string) => v.toUpperCase() === "TRUE";
+export const isTrue = (v: string | undefined) => (v ?? "").toUpperCase() === "TRUE";
 
 export function toPublicUser(u: UserRow): PublicUser {
   return {
