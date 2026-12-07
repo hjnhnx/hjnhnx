@@ -1,17 +1,21 @@
 import Link from "next/link";
 import JoinTourButton from "@/components/tours/JoinTourButton";
 import TourCard from "@/components/tours/TourCard";
+import WeekendWish from "@/components/tours/WeekendWish";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { momentPreviews } from "@/lib/db/moments";
 import { joinStates } from "@/lib/join-view";
 import { toursWithPeople } from "@/lib/tour-view";
+import { weekendIsFree, wishGroups } from "@/lib/weekend";
 
 export default async function HomePage() {
   const [user, tours, previews] = await Promise.all([getCurrentUser(), toursWithPeople(), momentPreviews()]);
   const loggedIn = !!user && !user.isFirstLogin;
   const joins = await joinStates(user, tours);
   const isAdmin = user?.role === "admin";
+  // No tour this Saturday or Sunday: ask where people want to go.
+  const wishes = loggedIn && weekendIsFree(tours) ? await wishGroups() : null;
 
   return (
     <>
@@ -44,6 +48,11 @@ export default async function HomePage() {
           </div>
         }
       />
+      {wishes && user && (
+        <div className="px-4 pt-4">
+          <WeekendWish viewer={{ id: user.id, name: user.name }} isAdmin={isAdmin} groups={wishes} />
+        </div>
+      )}
       {tours.length === 0 ? (
         <div className="space-y-2 py-16 text-center">
           <p className="text-dim">Chưa có chuyến đi nào</p>

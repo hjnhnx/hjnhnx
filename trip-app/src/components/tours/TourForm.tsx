@@ -21,6 +21,8 @@ export type TourDefaults = {
   memberIds: string[];
   /** a "đã ghé qua" place follows this tour */
   addPlace?: boolean;
+  /** made from a weekend wish: hide that wish once the tour is saved */
+  wishKey?: string;
 };
 
 export default function TourForm({
@@ -47,6 +49,7 @@ export default function TourForm({
     <>
     <form onSubmit={onSubmit} className="space-y-4 p-4">
       {editing && <input type="hidden" name="id" value={defaults.id} />}
+      {!editing && defaults?.wishKey && <input type="hidden" name="wishKey" value={defaults.wishKey} />}
       <CoverPicker
         defaultValue={defaults?.coverUrl ? { url: defaults.coverUrl, publicId: defaults.coverPublicId } : null}
         onUploadingChange={setUploading}
