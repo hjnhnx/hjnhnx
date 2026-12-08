@@ -1,5 +1,5 @@
 import "server-only";
-import { listPlaces, parseList, type PlaceRow } from "./db/places";
+import { listPlaces, parseList } from "./db/places";
 import { listUsers } from "./db/users";
 import { todayVN } from "./format";
 import { toursWithPeople } from "./tour-view";
@@ -65,15 +65,3 @@ export async function placeViews(opts: { upToToday?: boolean } = {}) {
   return views;
 }
 
-/** Newest day first; places of the same day share one box. */
-export function groupByDate(views: PlaceView[]) {
-  const groups = new Map<string, PlaceView[]>();
-  for (const v of [...views].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name))) {
-    groups.set(v.date, [...(groups.get(v.date) ?? []), v]);
-  }
-  return [...groups.entries()].map(([date, places]) => ({ date, places }));
-}
-
-export function placeOfTour(places: PlaceRow[], tourId: string) {
-  return places.find((p) => p.tourId === tourId) ?? null;
-}

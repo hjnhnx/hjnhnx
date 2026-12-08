@@ -22,7 +22,7 @@ const PLACES: Topic = {
     <>Bấm <B>🗺 Mở bản đồ</B> để xem vị trí trên Google Maps, hoặc <B>🏍 Xem tour</B> để mở tour của chuyến đó.</>,
     <>Đầu dòng thời gian là hành trình vẫn đang tiếp tục; cuối cùng là lúc mọi người <i>“còn là những biker solo”</i>.</>,
     <>Mỗi địa điểm có nút <B>📷 Album</B>: ai cũng xem được, bấm vào ảnh để xem to và vuốt qua lại.</>,
-    <>Địa điểm thuộc một tour: album tự có <B>ảnh khoảnh khắc của tour</B>, đăng khoảnh khắc là ảnh vào album ngay. Các điểm cùng tour dùng chung một album nên chỉ hiện một nút <B>📷 Album tour</B>.</>,
+    <>Địa điểm thuộc một tour: album tự có <B>ảnh khoảnh khắc của tour</B>, đăng khoảnh khắc là ảnh vào album ngay. Các điểm cùng tour nằm chung một khung: tên tour và nút <B>Xem tour</B>, rồi danh sách địa điểm, danh sách thành viên của cả tour, cuối cùng là nút <B>📷 Album tour</B>.</>,
     <>Admin, người có tên ở địa điểm và người tham gia tour (đã đăng nhập) bấm <B>📷 Thêm ảnh</B> để đăng thêm, chọn nhiều ảnh một lúc, ảnh lên album ngay không cần duyệt.</>,
     <>Ảnh mình đăng có dấu <B>×</B> ở góc để tự xoá. Ảnh khoảnh khắc thì xoá trong bài khoảnh khắc.</>,
   ],

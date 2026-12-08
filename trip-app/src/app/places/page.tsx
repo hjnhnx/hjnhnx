@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { albumKey, allAlbums } from "@/lib/album";
 import { formatDateRange } from "@/lib/format";
-import { groupByDate, placeViews, type PlaceView } from "@/lib/place-view";
+import { placeViews, type PlaceView } from "@/lib/place-view";
 
 export const metadata = { title: "Đã ghé qua" };
 
@@ -27,47 +27,81 @@ const FORGOT = [
   "Vẫn còn vài người nữa, ai nhớ thì nhắc admin thêm vào giúp nhé 😉",
 ];
 
-/** Timeline of places the group has been, newest at the top; same-day places share a box. */
+/** One timeline item: the places of one tour together, or the other places of one day. */
+type Entry = { key: string; first: string; last: string; tour?: { id: string; name: string }; places: PlaceView[] };
+
+/** Timeline of places the group has been, newest at the top; a tour's places share one box, other places one box per day. */
 export default async function PlacesPage() {
   const [viewer, views] = await Promise.all([getCurrentUser(), placeViews({ upToToday: true })]);
   const albums = await allAlbums(views);
   const isAdmin = !!viewer && !viewer.isFirstLogin && viewer.role === "admin";
   const loggedIn = !!viewer && !viewer.isFirstLogin;
-  const days = groupByDate(views);
-  // Places of one tour share an album: its button shows once, on the topmost of them.
-  const albumShownAt = new Map<string, string>();
-  for (const p of days.flatMap((d) => d.places)) if (!albumShownAt.has(albumKey(p))) albumShownAt.set(albumKey(p), p.id);
-  // Places of one tour: each person is listed once, on the topmost place they are at.
-  const people = new Map<string, { members: PlaceView["members"]; guests: string[]; repeated: boolean }>();
-  const listed = new Map<string, Set<string>>(); // tour → member ids and "guest:name" already shown
-  for (const p of days.flatMap((d) => d.places)) {
-    if (!p.tour) {
-      people.set(p.id, {
-        members: p.members,
-        guests: p.guests,
-        repeated: false,
-      });
-      continue;
-    }
-    const seen = listed.get(p.tour.id) ?? new Set<string>();
-    listed.set(p.tour.id, seen);
-    const members = p.members.filter((m) => !seen.has(m.id));
-    const guests = p.guests.filter((g) => !seen.has(`guest:${g}`));
-    members.forEach((m) => seen.add(m.id));
-    guests.forEach((g) => seen.add(`guest:${g}`));
-    const had = p.members.length + p.guests.length > 0;
-    people.set(p.id, {
-      members,
-      guests,
-      repeated: had && members.length + guests.length === 0,
-    });
+
+  const byKey = new Map<string, Entry>();
+  for (const v of views) {
+    const key = v.tour ? `tour:${v.tour.id}` : `day:${v.date}`;
+    const e = byKey.get(key) ?? { key, first: v.date, last: v.date, tour: v.tour, places: [] };
+    e.places.push(v);
+    if (v.date < e.first) e.first = v.date;
+    if (v.date > e.last) e.last = v.date;
+    byKey.set(key, e);
   }
-  // Turn order over the places that show the line, top to bottom.
+  const entries = [...byKey.values()].sort((a, b) => b.last.localeCompare(a.last) || a.key.localeCompare(b.key));
+  // In a tour box places go in the order they were visited; a day box sorts by name.
+  for (const e of entries) e.places.sort((a, b) => (e.tour ? a.date.localeCompare(b.date) : 0) || a.name.localeCompare(b.name));
+  const days = new Set(views.map((v) => v.date)).size;
+
+  // Who was there: per place, or once for a whole tour box (everyone at any of its places).
+  const peopleOf = (places: PlaceView[]) => {
+    const members = new Map(places.flatMap((p) => p.members).map((m) => [m.id, m]));
+    const guests = [...new Set(places.flatMap((p) => p.guests))];
+    return { members: [...members.values()], guests };
+  };
+  // The "chưa nhớ hết tên" line takes turns over the lists shown, top to bottom.
+  const lists = entries.flatMap((e) => (e.tour ? [{ id: e.key, ...peopleOf(e.places) }] : e.places.map((p) => ({ id: p.id, ...peopleOf([p]) }))));
   const forgotIndex = new Map(
-    days
-      .flatMap((d) => d.places)
-      .filter((p) => people.get(p.id)!.members.length + people.get(p.id)!.guests.length > 0)
-      .map((p, i) => [p.id, i % FORGOT.length]),
+    lists.filter((l) => l.members.length + l.guests.length > 0).map((l, i) => [l.id, i % FORGOT.length]),
+  );
+  const peopleBlock = (id: string, { members, guests }: { members: PlaceView["members"]; guests: string[] }) => (
+    <>
+      {members.length + guests.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {members.map((m) => {
+            const chip = (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-raised py-0.5 pl-0.5 pr-2.5 text-xs ring-1 ring-line">
+                <Avatar url={m.avatarUrl} size={20} />
+                {m.name}
+              </span>
+            );
+            return loggedIn ? (
+              <Link key={m.id} href={`/members/${m.id}`}>
+                {chip}
+              </Link>
+            ) : (
+              <span key={m.id}>{chip}</span>
+            );
+          })}
+          {guests.map((g) => (
+            <span key={g} className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs text-dim ring-1 ring-line">
+              {g}
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="text-xs italic text-dim">
+        {members.length + guests.length > 0 ? FORGOT[forgotIndex.get(id) ?? 0] : "Quá đông người tham gia, viết không hết được 😆"}
+      </p>
+    </>
+  );
+
+  const albumButton = (p: PlaceView) => (
+    <Link
+      href={`/places/${p.id}/album`}
+      className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-ember ring-1 ring-ember/30 active:bg-ember/10"
+    >
+      📷 Album{p.tour ? " tour" : ""}
+      {albums.get(albumKey(p))?.length ? ` · ${albums.get(albumKey(p))!.length} ảnh` : ""}
+    </Link>
   );
 
   return (
@@ -85,7 +119,7 @@ export default async function PlacesPage() {
           ) : undefined
         }
       />
-      {days.length === 0 ? (
+      {entries.length === 0 ? (
         <div className="space-y-2 py-16 text-center">
           <div className="text-4xl">🗺️</div>
           <p className="text-dim">Chưa có địa điểm nào</p>
@@ -98,7 +132,7 @@ export default async function PlacesPage() {
       ) : (
         <div className="p-4">
           <p className="mb-4 text-sm text-dim">
-            {views.length} địa điểm · {days.length} ngày
+            {views.length} địa điểm · {days} ngày
           </p>
           <ol className="relative space-y-5 border-l-2 border-line pl-5">
             {/* The top of the timeline: the journey goes on. */}
@@ -108,27 +142,43 @@ export default async function PlacesPage() {
                 🧭 Chúng mình vẫn đang cùng nhau khám phá thêm nhiều địa điểm mới lạ…
               </p>
             </li>
-            {days.map(({ date, places }) => (
-              <li key={date} className="relative">
-                <span className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full bg-ember ring-4 ring-bg" />
-                <p className="mb-2 text-sm font-semibold text-gold">
-                  {formatDateRange(date, date)}{" "}
-                  <span className="font-normal capitalize text-dim">· {WEEKDAY.format(new Date(date + "T00:00:00Z"))}</span>
-                </p>
-                <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-                  {places.map((p) => {
-                    const { members, guests, repeated } = people.get(p.id)!;
-                    return (
+            {entries.map((e) => {
+              const multiDay = e.first !== e.last;
+              return (
+                <li key={e.key} className="relative">
+                  <span className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full bg-ember ring-4 ring-bg" />
+                  <p className="mb-2 text-sm font-semibold text-gold">
+                    {formatDateRange(e.first, e.last)}
+                    {!multiDay && (
+                      <span className="font-normal capitalize text-dim"> · {WEEKDAY.format(new Date(e.first + "T00:00:00Z"))}</span>
+                    )}
+                  </p>
+                  <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+                    {e.tour && (
+                      <div className="flex items-center gap-2 bg-gold/5 px-3.5 py-2.5">
+                        <p className="min-w-0 flex-1 truncate font-bold text-gold">🏍 {e.tour.name}</p>
+                        <Link
+                          href={`/tours/${e.tour.id}`}
+                          className="shrink-0 rounded-full px-3 py-1 text-sm font-semibold text-gold ring-1 ring-gold/30 active:bg-gold/10"
+                        >
+                          Xem tour
+                        </Link>
+                      </div>
+                    )}
+                    {e.places.map((p) => (
                       <div key={p.id} className="space-y-2 p-3.5">
                         <div className="flex items-start gap-2">
-                          <p className="min-w-0 flex-1 font-semibold leading-snug">📍 {p.name}</p>
+                          <p className="min-w-0 flex-1 font-semibold leading-snug">
+                            📍 {p.name}
+                            {e.tour && multiDay && <span className="font-normal text-dim"> · {formatDateRange(p.date, p.date)}</span>}
+                          </p>
                           {isAdmin && (
                             <Link href={`/places/${p.id}/edit`} className="shrink-0 text-sm font-semibold text-ember">
                               Sửa
                             </Link>
                           )}
                         </div>
-                        {(p.mapUrl || p.tour || isAdmin) && (
+                        {(p.mapUrl || (!p.tour && isAdmin)) && (
                           <div className="flex flex-wrap gap-2 text-sm">
                             {p.mapUrl && (
                               <a
@@ -140,74 +190,36 @@ export default async function PlacesPage() {
                                 🗺 Mở bản đồ
                               </a>
                             )}
-                            {p.tour ? (
+                            {!p.tour && isAdmin && (
                               <Link
-                                href={`/tours/${p.tour.id}`}
-                                className="rounded-full px-3 py-1 font-semibold text-gold ring-1 ring-gold/30 active:bg-gold/10"
+                                href={`/tours/new?place=${p.id}`}
+                                className="rounded-full px-3 py-1 font-semibold text-gold ring-1 ring-gold/40 active:bg-gold/10"
                               >
-                                🏍 Xem tour
+                                + Tạo tour
                               </Link>
-                            ) : (
-                              isAdmin && (
-                                <Link
-                                  href={`/tours/new?place=${p.id}`}
-                                  className="rounded-full px-3 py-1 font-semibold text-gold ring-1 ring-gold/40 active:bg-gold/10"
-                                >
-                                  + Tạo tour
-                                </Link>
-                              )
                             )}
                           </div>
                         )}
-                        {members.length + guests.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {members.map((m) => {
-                              const chip = (
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-raised py-0.5 pl-0.5 pr-2.5 text-xs ring-1 ring-line">
-                                  <Avatar url={m.avatarUrl} size={20} />
-                                  {m.name}
-                                </span>
-                              );
-                              return loggedIn ? (
-                                <Link key={m.id} href={`/members/${m.id}`}>
-                                  {chip}
-                                </Link>
-                              ) : (
-                                <span key={m.id}>{chip}</span>
-                              );
-                            })}
-                            {guests.map((g) => (
-                              <span
-                                key={g}
-                                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs text-dim ring-1 ring-line"
-                              >
-                                {g}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        <p className="text-xs italic text-dim">
-                          {members.length + guests.length > 0
-                            ? FORGOT[forgotIndex.get(p.id) ?? 0]
-                            : repeated
-                              ? "👥 Vẫn là cả đoàn ở trên, không thiếu một ai"
-                              : "Quá đông người tham gia, viết không hết được 😆"}
-                        </p>
-                        {albumShownAt.get(albumKey(p)) === p.id && (
-                          <Link
-                            href={`/places/${p.id}/album`}
-                            className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-ember ring-1 ring-ember/30 active:bg-ember/10"
-                          >
-                            📷 Album{p.tour ? " tour" : ""}
-                            {albums.get(albumKey(p))?.length ? ` · ${albums.get(albumKey(p))!.length} ảnh` : ""}
-                          </Link>
+                        {/* A place on its own lists its people and album; a tour box does that once, below its places. */}
+                        {!e.tour && (
+                          <>
+                            {peopleBlock(p.id, peopleOf([p]))}
+                            {albumButton(p)}
+                          </>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              </li>
-            ))}
+                    ))}
+                    {e.tour && (
+                      <div className="space-y-2 p-3.5">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-dim">👥 Thành viên</p>
+                        {peopleBlock(e.key, peopleOf(e.places))}
+                      </div>
+                    )}
+                    {e.tour && <div className="p-3.5">{albumButton(e.places[0])}</div>}
+                  </div>
+                </li>
+              );
+            })}
             {/* The very start of the timeline. */}
             <li className="relative pt-1">
               <span className="absolute -left-[29px] top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-line ring-4 ring-bg" />
