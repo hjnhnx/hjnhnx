@@ -1,11 +1,13 @@
 import Link from "next/link";
+import ClaimTourButton from "@/components/tours/ClaimTourButton";
 import JoinTourButton from "@/components/tours/JoinTourButton";
 import TourCard from "@/components/tours/TourCard";
 import WeekendWish from "@/components/tours/WeekendWish";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { momentPreviews } from "@/lib/db/moments";
-import { joinStates } from "@/lib/join-view";
+import { formatDateRange } from "@/lib/format";
+import { joinStates, type JoinState } from "@/lib/join-view";
 import { toursWithPeople } from "@/lib/tour-view";
 import { weekendIsFree, wishGroups } from "@/lib/weekend";
 
@@ -64,23 +66,41 @@ export default async function HomePage() {
         </div>
       ) : (
         <div className="space-y-4 p-4">
-          {tours.map((t) => (
-            <TourCard
-              key={t.tour.id}
-              {...t}
-              moments={previews.get(t.tour.id)}
-              viewerId={loggedIn ? user.id : null}
-              footer={
-                joins.has(t.tour.id) && (
-                  <div className="border-t border-line p-3">
-                    <JoinTourButton tourId={t.tour.id} tourName={t.tour.name} state={joins.get(t.tour.id)!} loggedIn={loggedIn} />
-                  </div>
-                )
-              }
-            />
-          ))}
+          {tours.map((t) => {
+            const join = joins.get(t.tour.id);
+            const claim = join && (join.kind === "claim" || (join.kind === "pending" && join.claim));
+            return (
+              <TourCard
+                key={t.tour.id}
+                {...t}
+                moments={previews.get(t.tour.id)}
+                viewerId={loggedIn ? user.id : null}
+                claim={claim && <Claim tour={t.tour} state={join} />}
+                footer={
+                  join &&
+                  !claim && (
+                    <div className="border-t border-line p-3">
+                      <JoinTourButton tourId={t.tour.id} tourName={t.tour.name} state={join} loggedIn={loggedIn} />
+                    </div>
+                  )
+                }
+              />
+            );
+          })}
         </div>
       )}
     </>
+  );
+}
+
+/** "Điểm danh" for a tour that has started or ended, or the viewer's waiting request. */
+function Claim({ tour, state }: { tour: { id: string; name: string; startDate: string; endDate: string }; state: JoinState }) {
+  return (
+    <ClaimTourButton
+      tourId={tour.id}
+      tourName={tour.name}
+      dates={formatDateRange(tour.startDate, tour.endDate)}
+      requestId={state.kind === "pending" ? state.requestId : undefined}
+    />
   );
 }

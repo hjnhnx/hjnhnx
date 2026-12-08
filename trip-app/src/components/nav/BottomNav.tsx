@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { listExpenses, myOpenExpenses } from "@/lib/db/expenses";
 import { listJoinRequests } from "@/lib/db/joins";
+import { reviewableTours } from "@/lib/join-view";
 import { listTours } from "@/lib/db/tours";
 import { listUsers } from "@/lib/db/users";
 import BottomNavClient, { type NavItem } from "./BottomNavClient";
@@ -37,10 +38,11 @@ export default async function BottomNav() {
   if (user.role === "admin") {
     const [users, expenses, tours, joins] = await Promise.all([listUsers(), listExpenses(), listTours(), listJoinRequests()]);
     const openTours = new Set(tours.filter((t) => !t.closedAt).map((t) => t.id));
+    const joinable = reviewableTours(tours, expenses); // closed tours without expenses still take people
     const pending =
       users.filter((u) => u.status === "pending").length +
       expenses.filter((e) => e.status === "pending" && openTours.has(e.tourId)).length +
-      joins.filter((r) => r.status === "pending" && openTours.has(r.tourId)).length;
+      joins.filter((r) => r.status === "pending" && joinable.has(r.tourId)).length;
     items.push({ href: "/admin", label: "Duyệt", icon: "approve", badge: pending });
   }
   items.push({ href: "/profile", label: "Hồ sơ", icon: "profile" });

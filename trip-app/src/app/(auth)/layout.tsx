@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import logo from "../../../public/logo.jpg";
+import DesignCredit from "@/components/DesignCredit";
 
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
@@ -25,6 +26,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         />
       </Link>
       {children}
+      <DesignCredit className="mt-10" />
     </main>
   );
 }

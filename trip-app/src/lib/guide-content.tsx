@@ -134,7 +134,17 @@ export const MEMBER: Section[] = [
           <>Theo dõi trong tab <B>Chờ duyệt</B>, mục <B>Chờ xác nhận tham gia</B>. Đổi ý thì bấm <B>Huỷ</B>.</>,
           <>Được duyệt, bạn có tên trong tour. Bị từ chối, lý do (nếu có) hiện ở mục đó.</>,
         ],
-        notes: [<>Chỉ xin tham gia được tour chưa diễn ra.</>],
+        notes: [<>Chỉ xin tham gia được tour chưa diễn ra. Tour đã đi rồi thì dùng <B>Điểm danh</B> bên dưới.</>],
+      },
+      {
+        icon: "🙋",
+        title: "Điểm danh tour đã đi",
+        steps: [
+          <>Bạn đã đi một tour mà danh sách chưa có tên? Tour đang diễn ra hoặc đã đi xong, chưa có khoản chi nào, sẽ có nút <B>🙋 Điểm danh</B> cạnh nút <B>Chia sẻ</B> ở Trang chủ (và trong trang tour).</>,
+          <>Bấm nút, xác nhận <B>Gửi yêu cầu</B>. Nút đổi thành <B>⏳ Chờ bổ sung</B>, bấm <B>Huỷ</B> nếu đổi ý.</>,
+          <>Admin duyệt xong, bạn có tên trong tour.</>,
+        ],
+        notes: [<>Nút chỉ hiện khi bạn đã đăng nhập, và không hiện với tour đã có khoản chi.</>],
       },
       {
         icon: "🗺️",
@@ -145,6 +155,7 @@ export const MEMBER: Section[] = [
           <>Ngay dưới nút Trả lời là danh sách <B>Mọi người muốn đi</B>; nhiều gợi ý thì cuộn trong khung đó.</>,
           <>Trong lúc gõ, nếu ai đó đã gợi ý nơi tương tự, app báo <i>“… có vẻ cũng muốn đi …”</i>: bấm <B>Đồng ý</B> để đi cùng thay vì tạo gợi ý mới.</>,
           <>Mỗi gợi ý ghi <i>“A, B muốn đi …”</i>, nơi nhiều người muốn nhất ở trên. Bấm <B>Đồng ý</B> để thêm tên mình; bấm <B>✓ Đã đồng ý</B> lần nữa để rút lại.</>,
+          <>Chưa chọn nơi nào mà đã có từ 2 gợi ý? Bấm <B>🤔 Tôi phân vân</B> để quay <B>vòng quay</B> các địa điểm, rồi bấm <B>Xác nhận đi</B> (giống bấm Đồng ý) hoặc <B>Quay lại</B>.</>,
         ],
         notes: [
           <>Gợi ý được giữ sang các tuần sau, cho tới khi admin tạo tour từ gợi ý đó.</>,
@@ -337,7 +348,7 @@ export const ADMIN: Section[] = [
         icon: "🙋",
         title: "Duyệt người xin tham gia",
         steps: [
-          <>Tab <B>Duyệt</B> → <B>Muốn đi</B> liệt kê người xin tham gia các tour sắp diễn ra.</>,
+          <>Tab <B>Duyệt</B> → <B>Muốn đi / Bổ sung</B> liệt kê người xin tham gia tour sắp diễn ra (nhãn <B>Muốn đi</B>) và người điểm danh ở tour đã đi (nhãn <B>Bổ sung</B>).</>,
           <>Thành viên hiện tên và avatar; người chưa có tài khoản hiện <B>Khách mới</B> kèm số điện thoại để bạn liên hệ.</>,
           <>Bấm <B>Duyệt</B> để thêm họ vào tour (người ngoài nhóm được thêm làm khách), hoặc <B>Từ chối</B> và ghi lý do nếu muốn.</>,
         ],
@@ -351,7 +362,10 @@ export const ADMIN: Section[] = [
           <>Vào tour, bấm <B>🏁 Xác nhận đã kết thúc</B> và nhập mật khẩu.</>,
           <>Từ lúc này không sửa được thông tin tour, người tham gia, chi phí và đội hình; tổng kết hiện <B>✓ Done</B>. Khoảnh khắc vẫn đăng được.</>,
         ],
-        notes: [<>Không thể mở lại tour sau khi xác nhận.</>],
+        notes: [
+          <>Không thể mở lại tour sau khi xác nhận.</>,
+          <>Riêng tour <B>không có khoản chi nào</B> vẫn bấm <B>Sửa</B> được, để thêm người còn thiếu hoặc sửa thông tin.</>,
+        ],
       },
     ],
   },
@@ -492,6 +506,7 @@ const MEMBER_ONLY = new Set([
   "Theo dõi những gì đang chờ duyệt", // admins have no "Chờ duyệt" tab: their entries are approved at once
   "Thêm khoản chi",
   "Xin tham gia tour", // admins add themselves when editing the tour
+  "Điểm danh tour đã đi",
 ]);
 export const MEMBER_FOR_ADMIN = MEMBER.map((s) => ({
   ...s,

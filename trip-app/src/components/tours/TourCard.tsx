@@ -5,6 +5,7 @@ import type { TourMomentPreview } from "@/lib/db/moments";
 import { formatDateRange } from "@/lib/format";
 import type { TourWithPeople } from "@/lib/tour-view";
 import AvatarStack from "./AvatarStack";
+import ShareTourButton from "./ShareTourButton";
 import TourCover from "./TourCover";
 import TourStatusBadge from "./TourStatusBadge";
 import { peopleLabel, tourStatus } from "@/lib/tour-status";
@@ -15,10 +16,12 @@ export default function TourCard({
   moments,
   viewerId,
   footer,
+  claim,
 }: TourWithPeople & {
   moments?: TourMomentPreview;
   viewerId?: string | null;
   footer?: ReactNode;
+  claim?: ReactNode; // "Điểm danh", left of the share button
 }) {
   const more = moments ? moments.photos - moments.thumbs.length : 0;
   return (
@@ -83,6 +86,10 @@ export default function TourCard({
           )}
         </div>
       </Link>
+      <div className="flex items-center justify-end gap-2 border-t border-line px-3 py-2">
+        {claim}
+        <ShareTourButton tourId={tour.id} name={tour.name} />
+      </div>
       {footer}
     </article>
   );

@@ -55,14 +55,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           Chi phí
         </Tab>
         <Tab href="/admin?tab=join" active={tab === "join"} count={joins.length}>
-          Muốn đi
+          Muốn đi / Bổ sung
         </Tab>
       </div>
 
       <div className="space-y-3 p-4">
         {tab === "join" ? (
           joins.length === 0 ? (
-            <Empty>Không có ai đang xin tham gia tour</Empty>
+            <Empty>Không có ai đang xin tham gia hay bổ sung tên</Empty>
           ) : (
             joins.map((r) => {
               const member = r.userId ? userById.get(r.userId) : undefined;
@@ -78,7 +78,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   <div className="flex items-center gap-3">
                     <Avatar url={member?.avatarUrl ?? ""} size={44} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{member?.name ?? r.name}</p>
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <span className="truncate">{member?.name ?? r.name}</span>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${r.claim ? "bg-gold/15 text-gold" : "bg-ember/15 text-ember"}`}
+                        >
+                          {r.claim ? "Bổ sung" : "Muốn đi"}
+                        </span>
+                      </p>
                       <p className="text-sm text-dim">
                         {member ? "Thành viên" : <>Khách mới · <a href={`tel:${r.phone}`} className="text-ember">{r.phone}</a></>}
                       </p>

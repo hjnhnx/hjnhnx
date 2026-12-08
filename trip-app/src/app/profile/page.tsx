@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AvatarZoom from "@/components/AvatarZoom";
+import DesignCredit from "@/components/DesignCredit";
 import LogoutButton from "@/components/LogoutButton";
 import PushToggle from "@/components/PushToggle";
 import SocialLinks from "@/components/SocialLinks";
@@ -47,6 +48,8 @@ export default async function ProfilePage() {
           <MenuLink href="/about">Về Ride or Die</MenuLink>
           <LogoutButton className="w-full px-4 py-3.5 text-left font-medium text-danger active:bg-raised" />
         </Card>
+
+        <DesignCredit className="pt-2" />
       </div>
     </>
   );

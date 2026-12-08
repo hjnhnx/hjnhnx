@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { notGoing, wantToGo } from "@/app/actions/wishes";
 import Sheet from "@/components/Sheet";
+import WishWheel from "@/components/tours/WishWheel";
 import { Alert, Button } from "@/components/ui";
 import {
   NEGATIVE_HINT,
@@ -43,6 +44,7 @@ export default function WeekendWish({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [wheel, setWheel] = useState(false);
   const [place, setPlace] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null); // key being saved
@@ -80,6 +82,9 @@ export default function WeekendWish({
       () => setPlace(""),
     );
 
+  // "Tôi phân vân": only with 2+ places to pick from, for someone who has not picked any.
+  const undecided = groups.length >= 2 && !groups.some((g) => g.people.some((p) => p.id === viewer.id));
+
   const listProps = {
     viewerId: viewer.id,
     isAdmin,
@@ -95,9 +100,14 @@ export default function WeekendWish({
           {viewer.name} ơi, cuối tuần này cậu muốn đi đâu?{" "}
           <span aria-hidden>🏍️</span>
         </p>
-        <Button className="mt-3 w-full" onClick={() => setOpen(true)}>
-          Trả lời
-        </Button>
+        <div className={`mt-3 grid gap-2 ${undecided ? "grid-cols-2" : ""}`}>
+          <Button onClick={() => setOpen(true)}>Trả lời</Button>
+          {undecided && (
+            <Button variant="secondary" onClick={() => setWheel(true)}>
+              🤔 Tôi phân vân
+            </Button>
+          )}
+        </div>
 
         <div className="mt-4 space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-dim">
@@ -106,12 +116,25 @@ export default function WeekendWish({
           {/* About 4–5 rows tall; the rest scrolls inside, so the tours below stay in view. */}
           <WishList groups={groups} className="max-h-64" {...listProps} />
         </div>
-        {!open && error && (
+        {!open && !wheel && error && (
           <div className="mt-2">
             <Alert>{error}</Alert>
           </div>
         )}
       </section>
+
+      <Sheet open={wheel} onClose={() => setWheel(false)} title="Phân vân thì để vòng quay chọn" locked={!!busy}>
+        <WishWheel
+          options={groups.map((g) => ({ key: g.key, place: g.place }))}
+          busy={!!busy}
+          onConfirm={(o) => run(o.key, () => wantToGo(o.place), () => setWheel(false))}
+        />
+        {wheel && error && (
+          <div className="mt-3">
+            <Alert>{error}</Alert>
+          </div>
+        )}
+      </Sheet>
 
       <Sheet
         open={open}

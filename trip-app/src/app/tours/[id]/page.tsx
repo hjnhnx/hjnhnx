@@ -10,13 +10,16 @@ import CloseTourButton from "@/components/tours/CloseTourButton";
 import Formation from "@/components/tours/Formation";
 import TourPrompts from "@/components/tours/TourPrompts";
 import DeleteTourButton from "@/components/tours/DeleteTourButton";
+import ClaimTourButton from "@/components/tours/ClaimTourButton";
 import JoinTourButton from "@/components/tours/JoinTourButton";
 import TourStatusBadge from "@/components/tours/TourStatusBadge";
 import CoverFull from "@/components/tours/CoverFull";
 import TourCover from "@/components/tours/TourCover";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { tourHasExpenses } from "@/lib/db/expenses";
 import { findTourById } from "@/lib/db/tours";
+import { cldUrl } from "@/lib/cld-url";
 import { formatDateRange } from "@/lib/format";
 import { fitFormation, parseFormation } from "@/lib/formation";
 import { joinStates } from "@/lib/join-view";
@@ -33,7 +36,20 @@ const TABS = [
 
 export async function generateMetadata({ params }: PageProps<"/tours/[id]">): Promise<Metadata> {
   const tour = await findTourById((await params).id);
-  return { title: tour?.name ?? "Tour" };
+  if (!tour) return { title: "Tour" };
+  // Link preview when the tour is shared (Zalo, Messenger…).
+  const description = [`📅 ${formatDateRange(tour.startDate, tour.endDate)}`, tour.location && `📍 ${tour.location}`]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    title: tour.name,
+    description,
+    openGraph: {
+      title: `${tour.name} · Ride or Die`,
+      description,
+      images: [(tour.coverUrl && cldUrl(tour.coverUrl, "c_fill,g_auto,w_1200,h_630")) || "/logo.jpg"],
+    },
+  };
 }
 
 export default async function TourPage({ params, searchParams }: PageProps<"/tours/[id]">) {
@@ -49,6 +65,8 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
   const status = tourStatus(tour);
   const join = (await joinStates(viewer, [found])).get(tour.id);
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  // Closed tours stay editable until they have expenses (to add forgotten members).
+  const canEdit = isAdmin && (!tour.closedAt || !(await tourHasExpenses(id)));
 
   return (
     <>
@@ -56,7 +74,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
         title={tour.name}
         back={<BackLink href="/" />}
         action={
-          isAdmin && !tour.closedAt ? (
+          canEdit ? (
             <Link href={`/tours/${id}/edit`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ember ring-1 ring-ember/40 active:bg-ember/10">
               Sửa
             </Link>
@@ -127,7 +145,19 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
             ).map((b) => ({ rider: nameOf.get(b.rider) ?? "?", pillion: b.pillion ? nameOf.get(b.pillion) : undefined }))}
           />
         )}
-        {join && <JoinTourButton tourId={tour.id} tourName={tour.name} state={join} loggedIn={loggedIn} />}
+        {join &&
+          (join.kind === "claim" || (join.kind === "pending" && join.claim) ? (
+            <div className="flex justify-end">
+              <ClaimTourButton
+                tourId={tour.id}
+                tourName={tour.name}
+                dates={formatDateRange(tour.startDate, tour.endDate)}
+                requestId={join.kind === "pending" ? join.requestId : undefined}
+              />
+            </div>
+          ) : (
+            <JoinTourButton tourId={tour.id} tourName={tour.name} state={join} loggedIn={loggedIn} />
+          ))}
         {isAdmin && !tour.closedAt && (
           <div className="pt-2">
             <CloseTourButton tourId={tour.id} name={tour.name} />

@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { getCurrentUserRow, requireAdmin } from "@/lib/auth";
 import { destroyAsset } from "@/lib/cloudinary";
-import { listExpenses } from "@/lib/db/expenses";
+import { listExpenses, tourHasExpenses } from "@/lib/db/expenses";
 import {
   createTour,
   findOrCreateGuest,
@@ -64,7 +64,10 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   const id = str(form, "id");
   const existing = id ? await findTourById(id) : null;
   if (id && !existing) return { error: "Tour không tồn tại hoặc đã bị xoá" };
-  if (existing?.closedAt) return { error: "Tour đã kết thúc, không thể sửa nữa" };
+  // A closed tour stays editable (e.g. to add forgotten members) until it has expenses.
+  if (existing?.closedAt && (await tourHasExpenses(existing.id))) {
+    return { error: "Tour đã kết thúc và có khoản chi, không thể sửa nữa" };
+  }
 
   const name = str(form, "name");
   const location = str(form, "location");
@@ -89,8 +92,6 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   }
   if (tagInput.length > 50) return { error: "Tag tối đa 50 ký tự" };
 
-  // A closed tour is final: its member list can no longer change (info still editable).
-  const closed = !!existing?.closedAt;
   const members = parseMembers(str(form, "members"));
   for (const g of members.newGuests) {
     if (!g.name) return { error: "Vui lòng nhập tên khách" };
@@ -119,7 +120,7 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   // Someone removed from the group after being added keeps their place in old tours.
   const kept = new Set(existing ? await listTourMemberIds(existing.id) : []);
   const ids = members.ids.filter((uid) => allowed.has(uid) || kept.has(uid));
-  if (!closed && ids.length + members.newGuests.length === 0) return { error: "Tour cần ít nhất 1 người tham gia" };
+  if (ids.length + members.newGuests.length === 0) return { error: "Tour cần ít nhất 1 người tham gia" };
 
   // Tag: keep the admin's edit, else keep the current one, else generate from name + year.
   const tag = await uniqueTag(tagInput || existing?.tag || slugTag(name, startDate), existing?.id);
@@ -139,11 +140,9 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
     if (wishKey) await markWishUsed(wishKey, tourId);
   }
 
-  if (!closed) {
-    const guestIds: string[] = [];
-    for (const g of members.newGuests) guestIds.push(await findOrCreateGuest(g, admin.id, users));
-    await setTourMembers(tourId, [...new Set([...ids, ...guestIds])], admin.id);
-  }
+  const guestIds: string[] = [];
+  for (const g of members.newGuests) guestIds.push(await findOrCreateGuest(g, admin.id, users));
+  await setTourMembers(tourId, [...new Set([...ids, ...guestIds])], admin.id);
 
   for (const { guest, phone } of phoneUpdates) await updateUser(guest, { phone });
   // "Thêm vào nơi đã ghé qua": a place that follows this tour (name, end date, people).

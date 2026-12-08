@@ -14,6 +14,16 @@ export async function listExpenses(tourId?: string) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
 }
 
+/** Tours that have any expense (rejected ones aside), from an already loaded list. */
+export function tourIdsWithExpenses(expenses: ExpenseRow[]) {
+  return new Set(expenses.filter((e) => e.status !== "rejected").map((e) => e.tourId));
+}
+
+/** A tour with any expense (rejected ones aside) is final once closed: its member list backs the summary. */
+export async function tourHasExpenses(tourId: string) {
+  return (await listExpenses(tourId)).some((e) => e.status !== "rejected");
+}
+
 export async function findExpenseById(id: string) {
   return (await readTable("Expenses")).find((e) => e.id === id && !e.deletedAt) ?? null;
 }

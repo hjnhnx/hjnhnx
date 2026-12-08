@@ -3,6 +3,7 @@ import BackLink from "@/components/BackLink";
 import TourForm from "@/components/tours/TourForm";
 import { PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
+import { tourHasExpenses } from "@/lib/db/expenses";
 import { listPlaces } from "@/lib/db/places";
 import { tourFormData } from "@/lib/tour-view";
 
@@ -14,7 +15,8 @@ export default async function EditTourPage({ params }: PageProps<"/tours/[id]/ed
   const { people, pastTours, current } = await tourFormData(id);
   if (!current) notFound();
   const t = current.tour;
-  if (t.closedAt) redirect(`/tours/${id}`); // a finished tour is final
+  // A closed tour with expenses is final; without, it can still get forgotten members.
+  if (t.closedAt && (await tourHasExpenses(id))) redirect(`/tours/${id}`);
   return (
     <>
       <PageHeader title="Sửa tour" back={<BackLink href={`/tours/${id}`} />} />
