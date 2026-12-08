@@ -123,6 +123,20 @@ export const SCHEMA = {
     "deletedAt",
     "sourceTourId", // unused (old album sync)
   ],
+  // SOS from someone on an ongoing tour: kind, where they were, who is coming to help.
+  SosAlerts: [
+    "id",
+    "tourId",
+    "userId",
+    "kind", // car | crash | lost | fuel
+    "lat",
+    "lng",
+    "accuracy", // metres
+    "helpers", // JSON array of user ids who tapped "Tôi đang tới"
+    "createdAt",
+    "resolvedAt",
+    "resolvedBy",
+  ],
   // Web Push: one row per device that turned notifications on.
   PushSubscriptions: [
     "id",

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import PushNudge from "@/components/PushNudge";
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: number };
 
@@ -19,7 +21,11 @@ const ICONS = {
   login: "M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3",
 };
 
-export default function BottomNavClient({ items }: { items: NavItem[] }) {
+/**
+ * `center`: something put between the two halves of the tabs (the SOS button).
+ * `nudge`: logged in, so show the "install the app / turn on notifications" line above the menu.
+ */
+export default function BottomNavClient({ items, center, nudge = false }: { items: NavItem[]; center?: ReactNode; nudge?: boolean }) {
   const path = usePathname();
   if (HIDDEN_ON.some((p) => path.startsWith(p))) return null;
   // 6 items (admin) don't fit equal-width cells on a 360px phone ("Khoảnh khắc" alone
@@ -27,34 +33,49 @@ export default function BottomNavClient({ items }: { items: NavItem[] }) {
   const crowded = items.length > 5;
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <ul className="mx-auto flex max-w-md">
-        {items.map((it) => {
-          const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
-          return (
-            <li key={it.href} className={crowded ? "flex-auto" : "flex-1"}>
-              <Link
-                href={it.href}
-                className={`relative flex flex-col items-center gap-0.5 whitespace-nowrap px-0.5 py-2 font-medium ${
-                  crowded ? "text-[10px] tracking-tight" : "text-[11px]"
-                } ${
-                  active ? "text-ember" : "text-dim"
-                }`}
-              >
-                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round">
-                  <path d={ICONS[it.icon]} />
-                </svg>
-                {it.label}
-                {!!it.badge && (
-                  <span className="absolute right-1/2 top-1 translate-x-4 rounded-full bg-danger px-1.5 text-[10px] font-bold leading-4 text-white">
-                    {it.badge > 99 ? "99+" : it.badge}
-                  </span>
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <>
+      {nudge && <PushNudge />}
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <ul className="mx-auto flex max-w-md">
+          {items.map((it, i) => {
+            const middle = center && i === Math.ceil(items.length / 2) && (
+              <li key="center" className="relative w-16 shrink-0">
+                {center}
+              </li>
+            );
+            const active = it.href === "/" ? path === "/" : path.startsWith(it.href);
+            return [
+              middle,
+              <li key={it.href} className={crowded ? "flex-auto" : "flex-1"}>
+                <Link
+                  href={it.href}
+                  className={`relative flex flex-col items-center gap-0.5 whitespace-nowrap px-0.5 py-2 font-medium ${
+                    crowded ? "text-[10px] tracking-tight" : "text-[11px]"
+                  } ${active ? "text-ember" : "text-dim"}`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-6 w-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={active ? 2.2 : 1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={ICONS[it.icon]} />
+                  </svg>
+                  {it.label}
+                  {!!it.badge && (
+                    <span className="absolute right-1/2 top-1 translate-x-4 rounded-full bg-danger px-1.5 text-[10px] font-bold leading-4 text-white">
+                      {it.badge > 99 ? "99+" : it.badge}
+                    </span>
+                  )}
+                </Link>
+              </li>,
+            ];
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }

@@ -16,6 +16,10 @@ self.addEventListener("push", (event) => {
       badge: "/icon-192.png",
       tag: data.tag || undefined,
       data: { url: data.url || "/" },
+      // SOS: stay on screen until tapped, vibrate, and alert again even with the same tag.
+      requireInteraction: !!data.urgent,
+      renotify: !!(data.urgent && data.tag),
+      vibrate: data.urgent ? [400, 150, 400, 150, 400] : undefined,
     }),
   );
 });

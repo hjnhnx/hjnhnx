@@ -11,7 +11,7 @@ import { listUsers } from "./db/users";
  * Sending never blocks or breaks the action that triggered it (runs after the response).
  */
 
-export type PushMessage = { title: string; body: string; url: string; tag?: string };
+export type PushMessage = { title: string; body: string; url: string; tag?: string; urgent?: boolean }; // urgent: stays on screen, vibrates
 /** Who gets it: user ids, every admin, or every active member (admins included). */
 export type Recipients = string[] | "admins" | "everyone";
 

@@ -273,6 +273,21 @@ export const MEMBER: Section[] = [
         ],
       },
       {
+        icon: "🆘",
+        title: "SOS khi gặp sự cố trên đường",
+        steps: [
+          <>Khi bạn đang trong một tour <B>🏍 Đang diễn ra</B>, giữa thanh menu dưới cùng có nút tròn đỏ <B>SOS</B>.</>,
+          <>Bấm nút, chọn sự cố: <B>🔧 Sự cố xe</B>, <B>🤕 Ngã xe</B>, <B>🧭 Bị lạc</B> hoặc <B>⛽ Hết xăng</B>. App tự lấy vị trí hiện tại (lần đầu điện thoại hỏi quyền vị trí, bấm cho phép).</>,
+          <>Bấm <B>🆘 Gửi SOS cho cả đoàn</B>: người trong tour và admin nhận thông báo khẩn, bấm vào là thấy bản đồ và nút <B>🧭 Chỉ đường</B> tới chỗ bạn.</>,
+          <>Người tới giúp bấm <B>🏍 Tôi đang tới</B>, bạn sẽ được báo. Xong việc bấm <B>✅ Đã ổn, kết thúc SOS</B>.</>,
+        ],
+        notes: [
+          <>Mất sóng không gửi được: bấm <B>✉️ Gửi SMS</B> (tin nhắn soạn sẵn kèm link vị trí gửi admin và dẫn đoàn) hoặc <B>📞 Gọi 115</B>.</>,
+          <>Chỉ người đã <B>bật thông báo</B> mới nhận được SOS, nên hãy bật trước mỗi chuyến.</>,
+          <>Các SOS đang mở hiện ngay trong nút SOS (nút nhấp nháy kèm số). Admin không đi tour vẫn có nút để theo dõi và hỗ trợ, nhưng không báo sự cố được.</>,
+        ],
+      },
+      {
         icon: "❓",
         title: "Mở lại hướng dẫn này",
         steps: [<>Bấm nút <B>?</B> ở góc trên Trang chủ, hoặc vào tab <B>Hồ sơ</B> → <B>Hướng dẫn sử dụng</B>.</>],

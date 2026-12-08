@@ -4,6 +4,8 @@ import { listJoinRequests } from "@/lib/db/joins";
 import { reviewableTours } from "@/lib/join-view";
 import { listTours } from "@/lib/db/tours";
 import { listUsers } from "@/lib/db/users";
+import SosButton from "@/components/sos/SosButton";
+import { sosButtonProps } from "@/components/sos/SosLauncher";
 import BottomNavClient, { type NavItem } from "./BottomNavClient";
 
 export default async function BottomNav() {
@@ -47,5 +49,6 @@ export default async function BottomNav() {
   }
   items.push({ href: "/profile", label: "Hồ sơ", icon: "profile" });
 
-  return <BottomNavClient items={items} />;
+  const sos = await sosButtonProps(user);
+  return <BottomNavClient items={items} center={sos && <SosButton {...sos} />} nudge={!user.isFirstLogin} />;
 }

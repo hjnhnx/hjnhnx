@@ -3,36 +3,17 @@
 import { useEffect, useState } from "react";
 import { subscribePush, testPush, unsubscribePush } from "@/app/actions/push";
 import { Alert, Button } from "@/components/ui";
+import { currentSubscription, enablePush, isInstalled, isIOS, pushSupported } from "@/lib/push-client";
 
 type State = "loading" | "insecure" | "unsupported" | "ios-install" | "denied" | "off" | "on";
-
-const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
-
-function keyBytes(base64: string) {
-  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
-}
-
-function isIOS() {
-  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-}
-
-function isInstalled() {
-  return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-}
-
-async function currentSubscription() {
-  const reg = await navigator.serviceWorker.getRegistration("/");
-  return (await reg?.pushManager.getSubscription()) ?? null;
-}
 
 async function detect(): Promise<State> {
   // Push needs https (or localhost): the LAN dev address (http://192.168…) can't use it.
   if (!window.isSecureContext) return "insecure";
-  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const supported = pushSupported();
   // iPhone: push only works in the app added to the Home Screen (iOS 16.4+).
   if (isIOS() && !isInstalled()) return "ios-install";
-  if (!supported || !KEY) return "unsupported";
+  if (!supported) return "unsupported";
   if (Notification.permission === "denied") return "denied";
   const sub = await currentSubscription();
   if (sub) {
@@ -56,22 +37,11 @@ export default function PushToggle() {
     setBusy(true);
     setMsg(null);
     try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") {
-        setState(perm === "denied" ? "denied" : "off");
-        return;
-      }
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      await navigator.serviceWorker.ready;
-      const sub =
-        (await reg.pushManager.getSubscription()) ??
-        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY) }));
-      const r = await subscribePush(sub.toJSON());
+      const r = await enablePush();
+      if ("denied" in r) return setState("denied");
       if ("error" in r) return setMsg({ kind: "error", text: r.error });
       setState("on");
       setMsg({ kind: "success", text: "Đã bật thông báo trên máy này" });
-    } catch {
-      setMsg({ kind: "error", text: "Không bật được thông báo trên trình duyệt này" });
     } finally {
       setBusy(false);
     }
