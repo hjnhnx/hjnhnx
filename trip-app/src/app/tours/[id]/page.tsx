@@ -226,7 +226,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
               parseFormation(tour.formation),
               people.map((p) => p.id),
             )}
-            editable={isAdmin && !tour.closedAt}
+            editable={isAdmin} // also after the tour is closed: the formation is only a record
             arranged={!!tour.formation}
           />
         ) : !loggedIn ? (

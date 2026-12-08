@@ -223,7 +223,6 @@ export async function saveFormation(tourId: string, bikes: Bike[]): Promise<{ er
   await requireAdmin();
   const tour = await findTourById(tourId);
   if (!tour) return { error: "Tour không tồn tại hoặc đã bị xoá" };
-  if (tour.closedAt) return { error: "Tour đã kết thúc, không sửa đội hình được nữa" };
   const clean = parseFormation(JSON.stringify(bikes));
   const found = (await toursWithPeople()).find((x) => x.tour.id === tourId);
   const people = (found?.people ?? []).map((p) => p.id); // merged guests resolved, as shown on the page

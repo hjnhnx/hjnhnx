@@ -127,7 +127,7 @@ export const MEMBER: Section[] = [
         ],
         notes: [
           STATUS_NOTE,
-          <>Tour <B>🏁 Đã kết thúc</B> đã được admin chốt: thông tin, người tham gia, chi phí và đội hình không đổi được nữa, nhưng vẫn đăng khoảnh khắc được.</>,
+          <>Tour <B>🏁 Đã kết thúc</B> đã được admin chốt: chi phí không đổi được nữa, nhưng vẫn đăng khoảnh khắc được.</>,
         ],
       },
       {
@@ -324,7 +324,7 @@ export const ADMIN: Section[] = [
         ],
         notes: [
           <>Trên điện thoại, chạm và giữ một chút rồi mới kéo; vuốt nhanh vẫn là cuộn trang.</>,
-          <>Người mới thêm vào tour được xếp ở cuối, đi một mình. Tour đã kết thúc thì không sửa đội hình được.</>,
+          <>Người mới thêm vào tour được xếp ở cuối, đi một mình. Tour đã kết thúc vẫn sửa đội hình được.</>,
         ],
       },
       {
@@ -365,7 +365,7 @@ export const ADMIN: Section[] = [
         steps: [
           <>Duyệt hoặc từ chối hết các khoản chi đang chờ của tour trước.</>,
           <>Vào tour, bấm <B>🏁 Xác nhận đã kết thúc</B> và nhập mật khẩu.</>,
-          <>Từ lúc này không sửa được thông tin tour, người tham gia, chi phí và đội hình; tổng kết hiện <B>✓ Done</B>. Khoảnh khắc vẫn đăng được.</>,
+          <>Từ lúc này không sửa được thông tin tour, người tham gia và chi phí (đội hình vẫn sửa được); tổng kết hiện <B>✓ Done</B>. Khoảnh khắc vẫn đăng được.</>,
         ],
         notes: [
           <>Không thể mở lại tour sau khi xác nhận.</>,
