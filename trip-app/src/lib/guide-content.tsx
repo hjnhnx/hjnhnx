@@ -474,6 +474,15 @@ export const ADMIN: Section[] = [
         ],
         notes: [<>Đừng bấm liên tục: Google giới hạn số lần đọc mỗi phút.</>],
       },
+      {
+        icon: "💾",
+        title: "Sao lưu dữ liệu",
+        steps: [
+          <>App tự sao lưu toàn bộ dữ liệu mỗi sáng và giữ <B>3 bản mới nhất</B>.</>,
+          <>Đầu tab <B>Duyệt</B> hiện giờ sao lưu gần nhất. Trước khi sửa nhiều thứ, bấm <B>Sao lưu ngay</B> cho chắc.</>,
+        ],
+        notes: [<>Cần lấy lại dữ liệu cũ thì nhờ người quản lý kỹ thuật khôi phục từ bản sao lưu.</>],
+      },
     ],
   },
 ];

@@ -14,7 +14,9 @@ import { pendingJoinQueue } from "@/lib/join-view";
 import { guestPhone } from "@/lib/phone";
 import PendingUserActions from "./PendingUserActions";
 import JoinRequestActions from "./JoinRequestActions";
+import BackupStatus from "./BackupStatus";
 import RefreshDataButton from "./RefreshDataButton";
+import { backupConfigured, lastBackup } from "@/lib/backup";
 
 export const metadata = { title: "Duyệt" };
 
@@ -44,6 +46,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <>
       <PageHeader title="Duyệt" action={<RefreshDataButton />} />
+      {backupConfigured() && <BackupStatus last={await lastBackup().catch(() => null)} />}
       <div className="sticky top-14 z-10 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line bg-surface px-4">
         <Tab href="/admin?tab=users" active={tab === "users"} count={pendingUsers.length}>
           Đăng ký thành viên mới
