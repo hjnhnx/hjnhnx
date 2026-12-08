@@ -175,6 +175,22 @@ export async function updateRow<T extends TableName>(table: T, current: Stored<T
   return { ...target, ...patch } as Stored<T>;
 }
 
+/** The same patch on several rows, in one request (rows checked against the live sheet first). */
+export async function updateRows<T extends TableName>(table: T, rows: Stored<T>[], patch: Partial<Row<T>>) {
+  if (rows.length === 0) return;
+  const live = await locate(table, rows);
+  const cols = SCHEMA[table] as readonly string[];
+  const cells = Object.entries(patch as Record<string, string | undefined>).filter(([k]) => cols.includes(k));
+  const data = live.flatMap((r) =>
+    cells.map(([k, v]) => ({ range: `${table}!${colLetter(cols.indexOf(k))}${r._row}`, values: [[v ?? ""]] })),
+  );
+  if (data.length) {
+    const { api, spreadsheetId } = getSheetsClient();
+    await api.spreadsheets.values.batchUpdate({ spreadsheetId, requestBody: { valueInputOption: "RAW", data } });
+    invalidateSheets();
+  }
+}
+
 /**
  * Blank out rows in place (for link tables without a deletedAt column).
  * Rows are not removed, so the row numbers of everything else stay valid;

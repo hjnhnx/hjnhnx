@@ -2,7 +2,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { isUploadKind, signUpload } from "@/lib/cloudinary";
 
 /**
- * POST { kind: "avatar" | "cover" | "moment" | "receipt" }
+ * POST { kind: "avatar" | "cover" | "moment" | "receipt" | "place" }
  * Returns the fields the browser sends straight to Cloudinary.
  * "avatar" stays open because the sign-up form uploads before an account exists;
  * every other kind needs a logged-in user.

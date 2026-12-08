@@ -11,6 +11,7 @@ export const UPLOAD_KINDS = {
   cover: { folder: "trip-app/covers", transformation: "c_limit,w_1600,h_1600" },
   moment: { folder: "trip-app/moments", transformation: "c_limit,w_2048,h_2048" },
   receipt: { folder: "trip-app/receipts", transformation: "c_limit,w_1600,h_1600" },
+  place: { folder: "trip-app/places", transformation: "c_limit,w_2048,h_2048" },
 } as const;
 
 export type UploadKind = keyof typeof UPLOAD_KINDS;

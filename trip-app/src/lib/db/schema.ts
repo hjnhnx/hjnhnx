@@ -108,6 +108,20 @@ export const SCHEMA = {
     "createdAt",
     "updatedAt",
     "deletedAt",
+    "albumTourId", // tour whose moment photos were last synced into the album (next sync reuses it)
+  ],
+  // Album of a "đã ghé qua" place: photos added by admins or the place's members, no review.
+  PlacePhotos: [
+    "id",
+    "placeId",
+    "url",
+    "publicId",
+    "w",
+    "h",
+    "userId",
+    "createdAt",
+    "deletedAt",
+    "sourceTourId", // synced from this tour's moments (blank: uploaded straight into the album)
   ],
   // Web Push: one row per device that turned notifications on.
   PushSubscriptions: [

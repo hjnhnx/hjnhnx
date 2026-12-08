@@ -2,6 +2,7 @@ import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { listPlacePhotos } from "@/lib/db/place-photos";
 import { formatDateRange } from "@/lib/format";
 import { groupByDate, placeViews } from "@/lib/place-view";
 
@@ -25,7 +26,9 @@ const FORGOT = [
 
 /** Timeline of places the group has been, newest at the top; same-day places share a box. */
 export default async function PlacesPage() {
-  const [viewer, views] = await Promise.all([getCurrentUser(), placeViews({ upToToday: true })]);
+  const [viewer, views, photos] = await Promise.all([getCurrentUser(), placeViews({ upToToday: true }), listPlacePhotos()]);
+  const photoCount = new Map<string, number>();
+  for (const p of photos) photoCount.set(p.placeId, (photoCount.get(p.placeId) ?? 0) + 1);
   const isAdmin = !!viewer && !viewer.isFirstLogin && viewer.role === "admin";
   const loggedIn = !!viewer && !viewer.isFirstLogin;
   const days = groupByDate(views);
@@ -136,6 +139,12 @@ export default async function PlacesPage() {
                           ? FORGOT[forgotIndex.get(p.id) ?? 0]
                           : "Quá đông người tham gia, viết không hết được 😆"}
                       </p>
+                      <Link
+                        href={`/places/${p.id}/album`}
+                        className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-ember ring-1 ring-ember/30 active:bg-ember/10"
+                      >
+                        📷 Album{photoCount.get(p.id) ? ` · ${photoCount.get(p.id)} ảnh` : ""}
+                      </Link>
                     </div>
                   ))}
                 </div>
