@@ -35,7 +35,8 @@ export async function placeViews(opts: { upToToday?: boolean } = {}) {
   const views: PlaceView[] = [];
   for (const p of places) {
     const t = p.tourId ? tourById.get(p.tourId) : undefined;
-    if (p.tourId && !t) continue; // its tour was deleted
+    // Tour deleted: a place that followed it goes too; one with its own details stays, unlinked.
+    if (p.tourId && !t && (p.detached !== "TRUE" || !p.name)) continue;
     const follows = !!t && p.detached !== "TRUE";
     const v: PlaceView = follows
       ? {

@@ -1,6 +1,6 @@
 "use server";
 
-import { syncTourPlace } from "@/lib/db/places";
+import { createPlace, findPlaceById, updatePlace } from "@/lib/db/places";
 import { markWishUsed } from "@/lib/db/wishes";
 import { isValidFormation, parseFormation, type Bike } from "@/lib/formation";
 import { revalidatePath } from "next/cache";
@@ -85,7 +85,13 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   if (!isDate(startDate)) return { error: "Vui lòng chọn ngày bắt đầu" };
   if (!isDate(endDate)) return { error: "Ngày kết thúc không hợp lệ" };
   if (endDate < startDate) return { error: "Ngày kết thúc không được trước ngày bắt đầu" };
-  if (!coverUrl || !coverPublicId) return { error: "Vui lòng chọn ảnh bìa/poster" };
+  // Made from a "đã ghé qua" place (not linked to a tour yet): that place becomes the tour's place.
+  const fromPlaceId = existing ? "" : str(form, "fromPlace");
+  const fromPlace = fromPlaceId ? await findPlaceById(fromPlaceId) : null;
+  if (fromPlaceId && (!fromPlace || fromPlace.tourId)) return { error: "Địa điểm không còn hoặc đã có tour" };
+  // Cover: required, except a tour made from a place (logo) and a tour that still has none.
+  const coverOptional = existing ? !existing.coverUrl : !!fromPlace;
+  if ((!coverUrl || !coverPublicId) && !coverOptional) return { error: "Vui lòng chọn ảnh bìa/poster" };
   if (!validCover(coverUrl, coverPublicId)) return { error: "Ảnh bìa/poster không hợp lệ" };
   if (tagInput && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(tagInput)) {
     return { error: "Tag chỉ gồm chữ thường không dấu, số và dấu gạch ngang, ví dụ dalat-2026" };
@@ -145,8 +151,11 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   await setTourMembers(tourId, [...new Set([...ids, ...guestIds])], admin.id);
 
   for (const { guest, phone } of phoneUpdates) await updateUser(guest, { phone });
-  // "Thêm vào nơi đã ghé qua": a place that follows this tour (name, end date, people).
-  await syncTourPlace(tourId, form.get("addPlace") === "on", admin.id);
+  // Every new tour gets its "đã ghé qua" place, which follows the tour (name, end date, people).
+  if (!existing) {
+    if (fromPlace) await updatePlace(fromPlace, { tourId, detached: "" });
+    else await createPlace({ tourId, createdBy: admin.id });
+  }
 
   // A new tour that has not ended yet: tell everyone.
   if (!existing && endDate >= todayVN()) {

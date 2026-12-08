@@ -18,6 +18,7 @@ import TourCover from "@/components/tours/TourCover";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { tourHasExpenses } from "@/lib/db/expenses";
+import { placeViews } from "@/lib/place-view";
 import { findTourById } from "@/lib/db/tours";
 import { cldUrl } from "@/lib/cld-url";
 import { formatDateRange } from "@/lib/format";
@@ -65,6 +66,8 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
   const status = tourStatus(tour);
   const join = (await joinStates(viewer, [found])).get(tour.id);
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  // "Đã ghé qua" places of this tour: they share one album with the tour's moment photos.
+  const places = (await placeViews()).filter((p) => p.tour?.id === id).sort((a, b) => a.date.localeCompare(b.date));
   // Closed tours stay editable until they have expenses (to add forgotten members).
   const canEdit = isAdmin && (!tour.closedAt || !(await tourHasExpenses(id)));
 
@@ -130,6 +133,35 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
             })}
           </ul>
         </div>
+        {(places.length > 0 || isAdmin) && (
+          <div className="space-y-2 rounded-2xl bg-surface p-3.5 ring-1 ring-line">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gold">📍 Các điểm đã ghé ({places.length})</p>
+              {isAdmin && (
+                <Link href={`/places/new?tour=${id}`} className="shrink-0 text-sm font-semibold text-ember">
+                  + Thêm điểm
+                </Link>
+              )}
+            </div>
+            {places.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5">
+                {places.map((p) => (
+                  <li key={p.id} className="rounded-full bg-raised px-2.5 py-1 text-sm ring-1 ring-line">
+                    {p.name} <span className="text-xs text-dim">· {formatDateRange(p.date, p.date)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {places.length > 0 && (
+              <Link
+                href={`/places/${places[0].id}/album`}
+                className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-ember ring-1 ring-ember/30 active:bg-ember/10"
+              >
+                📷 Xem album tour
+              </Link>
+            )}
+          </div>
+        )}
         {isAdmin && (
           <TourPrompts
             tour={{

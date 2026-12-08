@@ -19,8 +19,10 @@ export type TourDefaults = {
   coverUrl: string;
   coverPublicId: string;
   memberIds: string[];
-  /** a "đã ghé qua" place follows this tour */
-  addPlace?: boolean;
+  /** new guests to add (names only), e.g. the guests of the place a tour is made from */
+  newGuests?: { name: string; phone: string }[];
+  /** made from a "đã ghé qua" place: link that place instead of making a new one; cover may stay empty (logo) */
+  fromPlace?: string;
   /** made from a weekend wish: hide that wish once the tour is saved */
   wishKey?: string;
 };
@@ -44,15 +46,19 @@ export default function TourForm({
   const [deleting, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const editing = !!defaults?.id;
+  // A tour made from a place starts with the logo as cover, and may keep it.
+  const coverOptional = editing ? !defaults.coverUrl : !!defaults?.fromPlace;
 
   return (
     <>
     <form onSubmit={onSubmit} className="space-y-4 p-4">
       {editing && <input type="hidden" name="id" value={defaults.id} />}
       {!editing && defaults?.wishKey && <input type="hidden" name="wishKey" value={defaults.wishKey} />}
+      {!editing && defaults?.fromPlace && <input type="hidden" name="fromPlace" value={defaults.fromPlace} />}
       <CoverPicker
         defaultValue={defaults?.coverUrl ? { url: defaults.coverUrl, publicId: defaults.coverPublicId } : null}
         onUploadingChange={setUploading}
+        {...(coverOptional && { required: false, hint: "Không bắt buộc · để trống sẽ dùng logo Ride or Die" })}
       />
       <Field label="Tên tour" name="name" required maxLength={80} defaultValue={defaults?.name} placeholder="VD: Đà Lạt mùa hoa" />
       <div className="grid grid-cols-2 gap-3">
@@ -107,23 +113,12 @@ export default function TourForm({
       )}
 
       <SectionTitle>Người tham gia</SectionTitle>
-      <TourMemberPicker people={people} pastTours={pastTours} defaultIds={defaults?.memberIds ?? []} />
-
-      <label className="flex items-start gap-3 rounded-xl bg-surface px-3.5 py-3 ring-1 ring-line">
-        <input
-          type="checkbox"
-          name="addPlace"
-          defaultChecked={defaults ? !!defaults.addPlace : true}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-ember"
-        />
-        <span>
-          <span className="block font-medium">Thêm vào nơi đã ghé qua</span>
-          <span className="block text-xs text-dim">
-            Tên tour là điểm đến, ngày ghé là ngày kết thúc, người ghé là mọi người trong tour (kể cả khách). Tự cập
-            nhật theo tour.
-          </span>
-        </span>
-      </label>
+      <TourMemberPicker
+        people={people}
+        pastTours={pastTours}
+        defaultIds={defaults?.memberIds ?? []}
+        defaultNewGuests={defaults?.newGuests}
+      />
 
       {state.error && <Alert>{state.error}</Alert>}
       <Button type="submit" disabled={pending || uploading || deleting || !!endError} className="w-full">

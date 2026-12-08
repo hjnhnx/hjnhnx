@@ -18,13 +18,15 @@ export default function TourMemberPicker({
   people,
   pastTours,
   defaultIds,
+  defaultNewGuests = [],
 }: {
   people: PickPerson[];
   pastTours: PastTour[];
   defaultIds: string[];
+  defaultNewGuests?: NewGuest[]; // e.g. guest names of the place a tour is made from
 }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(defaultIds));
-  const [newGuests, setNewGuests] = useState<NewGuest[]>([]);
+  const [newGuests, setNewGuests] = useState<NewGuest[]>(defaultNewGuests);
   const [q, setQ] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestPhoneInput, setGuestPhoneInput] = useState("");

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { createPlace, findPlaceById, parseList, updatePlace } from "@/lib/db/places";
+import { findTourById } from "@/lib/db/tours";
 import { listUsers } from "@/lib/db/users";
 import type { FormState } from "@/lib/profile-input";
 
@@ -18,7 +19,10 @@ function validMapUrl(url: string) {
   }
 }
 
-/** Create (no id) or edit a place. Editing a place made from a tour stops it following the tour. */
+/**
+ * Create (no id) or edit a place, optionally linked to a tour (one tour can have many places).
+ * A saved place keeps what was typed here: a place that followed its tour stops following.
+ */
 export async function savePlace(_: FormState, form: FormData): Promise<FormState> {
   const admin = await requireAdmin();
   const id = str(form, "id");
@@ -37,6 +41,8 @@ export async function savePlace(_: FormState, form: FormData): Promise<FormState
   if (!validMapUrl(mapUrl)) return { error: "Link Google Maps phải bắt đầu bằng https://" };
   if (guestNames.some((n) => n.length > 60)) return { error: "Tên khách tối đa 60 ký tự" };
   if (guestNames.length > 50) return { error: "Tối đa 50 khách" };
+  const tourId = str(form, "tourId");
+  if (tourId && !(await findTourById(tourId))) return { error: "Tour không tồn tại hoặc đã bị xoá" };
   const members = new Set((await listUsers()).filter((u) => u.role !== "guest").map((u) => u.id));
   if (memberIds.some((m) => !members.has(m))) return { error: "Danh sách thành viên không hợp lệ" };
 
@@ -46,8 +52,10 @@ export async function savePlace(_: FormState, form: FormData): Promise<FormState
     mapUrl,
     memberIds: JSON.stringify(memberIds),
     guestNames: JSON.stringify(guestNames),
+    tourId,
+    detached: tourId ? "TRUE" : "", // linked, with its own name, day and people
   };
-  if (existing) await updatePlace(existing, { ...values, detached: existing.tourId ? "TRUE" : "" });
+  if (existing) await updatePlace(existing, values);
   else await createPlace({ ...values, createdBy: admin.id });
   revalidatePath("/places");
   redirect("/places");

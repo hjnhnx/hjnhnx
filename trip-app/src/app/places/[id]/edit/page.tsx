@@ -3,7 +3,7 @@ import BackLink from "@/components/BackLink";
 import PlaceForm from "@/components/places/PlaceForm";
 import { PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { placeMembers } from "@/lib/place-members";
+import { placeMembers, placeTourOptions } from "@/lib/place-members";
 import { placeViews } from "@/lib/place-view";
 
 export const metadata = { title: "Sửa địa điểm" };
@@ -18,6 +18,7 @@ export default async function EditPlacePage({ params }: PageProps<"/places/[id]/
       <PageHeader title="Sửa địa điểm" back={<BackLink href="/places" />} />
       <PlaceForm
         members={await placeMembers(p.members.map((m) => m.id))}
+        tours={await placeTourOptions()}
         defaults={{
           id: p.id,
           name: p.name,
@@ -26,6 +27,7 @@ export default async function EditPlacePage({ params }: PageProps<"/places/[id]/
           memberIds: p.members.map((m) => m.id),
           guests: p.guests,
           followsTour: p.followsTour ? p.tour?.name : undefined,
+          tourId: p.tour?.id,
         }}
       />
     </>

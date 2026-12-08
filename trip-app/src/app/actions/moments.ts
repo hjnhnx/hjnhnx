@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, requireUser } from "@/lib/auth";
 import { momentFeed, type FeedQuery } from "@/lib/moment-feed";
 import { destroyAsset } from "@/lib/cloudinary";
-import { albumPublicIds } from "@/lib/db/place-photos";
 import { MAX_MOMENT_IMAGES } from "@/lib/moment-limits";
 import { createMoment, findMomentById, parseImages, updateMoment, type MomentImage } from "@/lib/db/moments";
 import type { FormState } from "@/lib/profile-input";
@@ -55,26 +54,20 @@ export async function editMoment(_: FormState, form: FormData): Promise<FormStat
   const kept = new Set(images.map((i) => i.publicId));
   const removed = parseImages(m.images).filter((i) => !kept.has(i.publicId));
   await updateMoment(m, { content, images: JSON.stringify(images) });
-  const inAlbum = await albumPublicIds(); // synced into a place album: keep the file
-  await Promise.all(removed.filter((i) => !inAlbum.has(i.publicId)).map((i) => destroyAsset(i.publicId).catch(() => false)));
+  await Promise.all(removed.map((i) => destroyAsset(i.publicId).catch(() => false)));
   revalidatePath(`/tours/${m.tourId}`);
   revalidatePath("/moments");
   redirect(`/tours/${m.tourId}`);
 }
 
-/** Author or admin. Soft delete; the photos are removed from Cloudinary unless an album still shows them. */
+/** Author or admin. Soft delete, but the photos themselves are removed from Cloudinary (and so leave the album). */
 export async function deleteMoment(id: string): Promise<{ error: string } | { ok: true }> {
   const user = await requireUser();
   const m = await findMomentById(id);
   if (!m) return { error: "Bài không tồn tại hoặc đã bị xoá" };
   if (user.role !== "admin" && m.authorId !== user.id) return { error: "Bạn không thể xoá bài này" };
   await updateMoment(m, { deletedAt: new Date().toISOString() });
-  const inAlbum = await albumPublicIds(); // synced into a place album: keep the file
-  await Promise.all(
-    parseImages(m.images)
-      .filter((i) => !inAlbum.has(i.publicId))
-      .map((i) => destroyAsset(i.publicId).catch(() => false)),
-  );
+  await Promise.all(parseImages(m.images).map((i) => destroyAsset(i.publicId).catch(() => false)));
   revalidatePath(`/tours/${m.tourId}`);
   revalidatePath("/moments");
   return { ok: true };

@@ -10,6 +10,7 @@ import { Alert, Button, Field, SectionTitle } from "@/components/ui";
 import { fold } from "@/lib/format";
 
 export type PlaceMember = { id: string; name: string; avatarUrl: string };
+export type PlaceTourOption = { id: string; name: string; dates: string };
 export type PlaceDefaults = {
   id: string;
   name: string;
@@ -18,10 +19,19 @@ export type PlaceDefaults = {
   memberIds: string[];
   guests: string[];
   followsTour?: string; // tour name, when the place still follows a tour
+  tourId?: string; // linked tour
 };
 
-/** Admin: add or edit a "đã ghé qua" place. */
-export default function PlaceForm({ members, defaults }: { members: PlaceMember[]; defaults?: PlaceDefaults }) {
+/** Admin: add or edit a "đã ghé qua" place, and link it to a tour (its album then shows the tour's moment photos). */
+export default function PlaceForm({
+  members,
+  tours,
+  defaults,
+}: {
+  members: PlaceMember[];
+  tours: PlaceTourOption[];
+  defaults?: Partial<PlaceDefaults>;
+}) {
   const router = useRouter();
   const { state, pending, onSubmit } = useFormAction(savePlace);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(defaults?.memberIds ?? []));
@@ -32,6 +42,8 @@ export default function PlaceForm({ members, defaults }: { members: PlaceMember[
   const [deleting, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const editing = !!defaults?.id;
+  const placeId = defaults?.id ?? "";
+  const placeName = defaults?.name ?? "";
 
   const toggle = (id: string) =>
     setChosen((s) => {
@@ -50,16 +62,35 @@ export default function PlaceForm({ members, defaults }: { members: PlaceMember[
   return (
     <>
       <form onSubmit={onSubmit} className="space-y-4 p-4">
-        {editing && <input type="hidden" name="id" value={defaults.id} />}
+        {editing && <input type="hidden" name="id" value={placeId} />}
         <input type="hidden" name="memberIds" value={JSON.stringify([...chosen])} />
         <input type="hidden" name="guestNames" value={JSON.stringify(guests)} />
 
         {defaults?.followsTour && (
           <Alert kind="info">
-            Địa điểm này đang tự cập nhật theo tour <b>{defaults.followsTour}</b>. Sau khi lưu, nó sẽ giữ đúng như bạn sửa
-            và không tự cập nhật theo tour nữa.
+            Địa điểm này đang tự cập nhật theo tour <b>{defaults.followsTour}</b>. Sau khi lưu, nó vẫn thuộc tour (nếu
+            còn chọn) nhưng giữ đúng tên, ngày, người như bạn sửa.
           </Alert>
         )}
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-ink/85">Tour liên kết</span>
+          <select
+            name="tourId"
+            defaultValue={defaults?.tourId ?? ""}
+            className="block w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-base outline-none focus:border-ember focus:ring-2 focus:ring-ember/25"
+          >
+            <option value="">Không thuộc tour nào</option>
+            {tours.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} · {t.dates}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-dim">
+            Album của địa điểm sẽ có ảnh khoảnh khắc của tour; các điểm cùng tour dùng chung một album.
+          </span>
+        </label>
 
         <Field label="Tên địa điểm" name="name" required maxLength={80} defaultValue={defaults?.name} placeholder="VD: Đèo Gió Chân Mây" />
         <Field label="Ngày ghé qua" name="date" type="date" required defaultValue={defaults?.date} />
@@ -150,14 +181,14 @@ export default function PlaceForm({ members, defaults }: { members: PlaceMember[
         <ConfirmSheet
           open={confirmDelete}
           title="Xoá địa điểm?"
-          message={<>{defaults.name} sẽ bị xoá khỏi trang Đã ghé qua.</>}
+          message={<>{placeName} sẽ bị xoá khỏi trang Đã ghé qua.</>}
           confirmLabel="Xoá"
           danger
           pending={deleting}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() =>
             startDelete(async () => {
-              const r = await deletePlace(defaults.id);
+              const r = await deletePlace(placeId);
               setConfirmDelete(false);
               if ("error" in r) return setDeleteError(r.error);
               router.replace("/places");

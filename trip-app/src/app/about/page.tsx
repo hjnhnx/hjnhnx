@@ -2,8 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import BackLink from "@/components/BackLink";
+import PhotoMosaic from "@/components/places/PhotoMosaic";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { randomAlbumPhotos } from "@/lib/album";
 import { findUserById } from "@/lib/db/users";
 import { FOUNDER_ID } from "@/lib/roles";
 import logo from "../../../public/logo.jpg";
@@ -58,7 +60,7 @@ const RULES: { icon: string; title: string; text: string }[] = [
 ];
 
 export default async function AboutPage() {
-  const [user, founder] = await Promise.all([getCurrentUser(), findUserById(FOUNDER_ID)]);
+  const [user, founder, photos] = await Promise.all([getCurrentUser(), findUserById(FOUNDER_ID), randomAlbumPhotos(20)]);
   const founderCard = (
     <div className="flex items-center gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-line">
       <Avatar url={founder?.avatarUrl ?? ""} size={52} />
@@ -153,6 +155,21 @@ export default async function AboutPage() {
             </div>
           )}
         </section>
+
+        {/* 20 random photos from the place albums: different on every visit. */}
+        {photos.length > 0 && (
+          <section className="-mx-4 space-y-2">
+            <div className="flex items-baseline justify-between px-4">
+              <h3 className="text-lg font-bold text-gold">📷 Trên những cung đường</h3>
+              <Link href="/places" className="text-sm font-semibold text-ember">
+                Xem album ›
+              </Link>
+            </div>
+            <div className="px-1">
+              <PhotoMosaic urls={photos} />
+            </div>
+          </section>
+        )}
       </div>
     </>
   );

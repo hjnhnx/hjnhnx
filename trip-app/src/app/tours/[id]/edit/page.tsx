@@ -4,7 +4,6 @@ import TourForm from "@/components/tours/TourForm";
 import { PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { tourHasExpenses } from "@/lib/db/expenses";
-import { listPlaces } from "@/lib/db/places";
 import { tourFormData } from "@/lib/tour-view";
 
 export const metadata = { title: "Sửa tour" };
@@ -34,7 +33,6 @@ export default async function EditTourPage({ params }: PageProps<"/tours/[id]/ed
           coverUrl: t.coverUrl,
           coverPublicId: t.coverPublicId,
           memberIds: current.people.map((p) => p.id),
-          addPlace: (await listPlaces()).some((p) => p.tourId === t.id),
         }}
       />
     </>

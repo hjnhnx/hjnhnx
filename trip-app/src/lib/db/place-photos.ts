@@ -1,6 +1,6 @@
 import "server-only";
 import { nanoid } from "nanoid";
-import { appendRows, readTable, updateRow, updateRows, type Stored } from "./sheets";
+import { appendRows, readTable, updateRow, type Stored } from "./sheets";
 
 export type PlacePhotoRow = Stored<"PlacePhotos">;
 
@@ -37,15 +37,8 @@ export async function addPlacePhotos(
   );
 }
 
-/** Photos (publicIds) a live album row still shows: a moment photo synced into an album is shared. */
-export async function albumPublicIds() {
-  return new Set((await listPlacePhotos()).map((p) => p.publicId));
-}
-
 export async function deletePlacePhoto(p: PlacePhotoRow) {
   return updateRow("PlacePhotos", p, { deletedAt: new Date().toISOString() });
 }
 
-export async function deletePlacePhotos(rows: PlacePhotoRow[]) {
-  return updateRows("PlacePhotos", rows, { deletedAt: new Date().toISOString() });
-}
+

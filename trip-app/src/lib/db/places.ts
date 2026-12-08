@@ -30,10 +30,3 @@ export function parseList(raw: string): string[] {
     return [];
   }
 }
-
-/** From the tour form: keep a "đã ghé qua" place that follows this tour, or remove it. */
-export async function syncTourPlace(tourId: string, want: boolean, actorId: string) {
-  const current = (await listPlaces()).find((p) => p.tourId === tourId);
-  if (want && !current) await createPlace({ tourId, createdBy: actorId });
-  if (!want && current) await updatePlace(current, { deletedAt: new Date().toISOString() });
-}

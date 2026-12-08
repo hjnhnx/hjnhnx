@@ -26,8 +26,7 @@ export async function POST(request: Request) {
           ? (await readTable("Expenses")).some((e) => e.receiptPublicId === publicId)
           : folder === "places"
             ? (await readTable("PlacePhotos")).some((p) => p.publicId === publicId)
-            : (await readTable("Moments")).some((m) => m.images.includes(`"${publicId}"`)) ||
-              (await readTable("PlacePhotos")).some((p) => p.publicId === publicId); // synced into an album
+            : (await readTable("Moments")).some((m) => m.images.includes(`"${publicId}"`));
   if (inUse) return Response.json({ ok: false, reason: "in-use" });
   return Response.json({ ok: await destroyAsset(publicId) });
 }
