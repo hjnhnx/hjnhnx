@@ -7,12 +7,15 @@ import SocialLinks from "@/components/SocialLinks";
 import { Card, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { formatDate, formatMonth } from "@/lib/format";
+import { joinedTours } from "@/lib/tour-view";
+import JoinedTours from "@/components/members/JoinedTours";
 import { isFounder } from "@/lib/roles";
 
 export const metadata = { title: "Hồ sơ" };
 
 export default async function ProfilePage() {
   const user = await requireUser();
+  const myTours = await joinedTours(user.id);
 
   return (
     <>
@@ -38,6 +41,8 @@ export default async function ProfilePage() {
             user.joinedSince && <Row label="Tham gia Ride or Die từ" value={formatMonth(user.joinedSince)} />
           )}
         </Card>
+
+        <JoinedTours tours={myTours} />
 
         <PushToggle />
 

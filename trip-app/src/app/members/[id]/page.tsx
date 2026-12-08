@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import AvatarZoom from "@/components/AvatarZoom";
 import BackLink from "@/components/BackLink";
 import JoinedSinceEditor from "@/components/members/JoinedSinceEditor";
+import JoinedTours from "@/components/members/JoinedTours";
 import MemberAdminActions from "@/components/members/MemberAdminActions";
 import SocialLinks from "@/components/SocialLinks";
 import { Card, PageHeader } from "@/components/ui";
@@ -13,6 +14,7 @@ import { activeMergesInto, mergeableGuests } from "@/lib/db/merge";
 import { findUserById, isTrue, listUsers } from "@/lib/db/users";
 import { formatDate, formatMonth } from "@/lib/format";
 import { isFounder, isSuperAdmin } from "@/lib/roles";
+import { joinedTours } from "@/lib/tour-view";
 
 export default async function MemberDetailPage({ params }: PageProps<"/members/[id]">) {
   const viewer = await requireUser();
@@ -75,6 +77,8 @@ export default async function MemberDetailPage({ params }: PageProps<"/members/[
             <Row label="Trạng thái" value={<span className="text-gold">Chưa đăng nhập lần đầu</span>} />
           )}
         </Card>
+
+        <JoinedTours tours={await joinedTours(m.id)} />
 
         {isSelf ? (
           <Link href="/profile/edit" className="block text-center text-sm font-semibold text-ember">

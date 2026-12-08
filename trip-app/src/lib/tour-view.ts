@@ -83,3 +83,11 @@ export async function tourFormData(editingTourId?: string) {
 export async function tourWithPeople(tourId: string) {
   return (await toursWithPeople()).find((x) => x.tour.id === tourId) ?? null;
 }
+
+/** Tours someone is in, newest first. */
+export async function joinedTours(userId: string) {
+  return (await toursWithPeople())
+    .filter((t) => t.people.some((p) => p.id === userId))
+    .map((t) => ({ id: t.tour.id, name: t.tour.name, startDate: t.tour.startDate }))
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
+}
