@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { locateMapLink, mapsLinkFor } from "@/lib/geo";
 import { createPlace, findPlaceById, parseList, updatePlace } from "@/lib/db/places";
 import { findTourById } from "@/lib/db/tours";
 import { listUsers } from "@/lib/db/users";
@@ -33,7 +34,13 @@ export async function savePlace(_: FormState, form: FormData): Promise<FormState
   const date = str(form, "date");
   const mapUrl = str(form, "mapUrl");
   const memberIds = [...new Set(parseList(str(form, "memberIds")))];
-  const guestNames = [...new Set(parseList(str(form, "guestNames")).map((n) => n.trim()).filter(Boolean))];
+  const guestNames = [
+    ...new Set(
+      parseList(str(form, "guestNames"))
+        .map((n) => n.trim())
+        .filter(Boolean),
+    ),
+  ];
 
   if (!name) return { error: "Vui lòng nhập tên địa điểm" };
   if (name.length > 80) return { error: "Tên địa điểm tối đa 80 ký tự" };
@@ -46,10 +53,24 @@ export async function savePlace(_: FormState, form: FormData): Promise<FormState
   const members = new Set((await listUsers()).filter((u) => u.role !== "guest").map((u) => u.id));
   if (memberIds.some((m) => !members.has(m))) return { error: "Danh sách thành viên không hợp lệ" };
 
+  // Map pin: as sent by the form (kept, read from the link there, or picked by hand). A link that
+  // changed and that the form didn't get to read is read here; a pin with no link gets one.
+  let lat = Number(str(form, "lat"));
+  let lng = Number(str(form, "lng"));
+  let hasPin = !!str(form, "lat") && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  if (mapUrl && mapUrl !== (existing?.mapUrl ?? "") && mapUrl !== str(form, "checkedLink")) {
+    const hit = await locateMapLink(mapUrl).catch(() => null);
+    if (hit) [lat, lng, hasPin] = [hit.lat, hit.lng, true];
+  }
+  const pinMoved = hasPin && (String(lat) !== (existing?.lat ?? "") || String(lng) !== (existing?.lng ?? ""));
+  const link = mapUrl || (pinMoved ? mapsLinkFor(lat, lng) : "");
+
   const values = {
     name,
     date,
-    mapUrl,
+    mapUrl: link,
+    lat: hasPin ? String(lat) : "",
+    lng: hasPin ? String(lng) : "",
     memberIds: JSON.stringify(memberIds),
     guestNames: JSON.stringify(guestNames),
     tourId,

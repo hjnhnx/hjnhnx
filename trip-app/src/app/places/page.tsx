@@ -27,6 +27,9 @@ const FORGOT = [
   "Vẫn còn vài người nữa, ai nhớ thì nhắc admin thêm vào giúp nhé 😉",
 ];
 
+/** Days on the road before places were kept here, added to the count on the map card. */
+const EXTRA_DAYS = 15;
+
 /** One timeline item: the places of one tour together, or the other places of one day. */
 type Entry = { key: string; first: string; last: string; tour?: { id: string; name: string }; places: PlaceView[] };
 
@@ -50,6 +53,7 @@ export default async function PlacesPage() {
   // In a tour box places go in the order they were visited; a day box sorts by name.
   for (const e of entries) e.places.sort((a, b) => (e.tour ? a.date.localeCompare(b.date) : 0) || a.name.localeCompare(b.name));
   const days = new Set(views.map((v) => v.date)).size;
+  const pinned = views.filter((v) => v.pin).length;
 
   // Who was there: per place, or once for a whole tour box (everyone at any of its places).
   const peopleOf = (places: PlaceView[]) => {
@@ -68,7 +72,7 @@ export default async function PlacesPage() {
         <div className="flex flex-wrap gap-1.5">
           {members.map((m) => {
             const chip = (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-raised py-0.5 pl-0.5 pr-2.5 text-xs ring-1 ring-line">
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-raised pl-0.5 pr-2.5 text-xs ring-1 ring-line">
                 <Avatar url={m.avatarUrl} size={20} />
                 {m.name}
               </span>
@@ -82,7 +86,7 @@ export default async function PlacesPage() {
             );
           })}
           {guests.map((g) => (
-            <span key={g} className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs text-dim ring-1 ring-line">
+            <span key={g} className="inline-flex h-6 items-center rounded-full px-2.5 text-xs text-dim ring-1 ring-line">
               {g}
             </span>
           ))}
@@ -131,9 +135,30 @@ export default async function PlacesPage() {
         </div>
       ) : (
         <div className="p-4">
-          <p className="mb-4 text-sm text-dim">
-            {views.length} địa điểm · {days} ngày
-          </p>
+          {/* The journey map: one big card, unlike the small per-place Google Maps links below. */}
+          <Link
+            href="/places/map"
+            className="relative mb-4 flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-sky-500/25 via-surface to-ember/20 p-4 ring-1 ring-sky-400/40 shadow-lg shadow-sky-900/30 active:scale-[0.99]"
+          >
+            {/* a dotted route with pins, as decoration */}
+            <svg viewBox="0 0 160 80" className="pointer-events-none absolute right-12 top-1 h-[85%] w-20 opacity-30" aria-hidden>
+              <path d="M8 66 C 40 40, 60 70, 86 44 S 130 30, 150 12" fill="none" stroke="#7dd3fc" strokeWidth="2" strokeDasharray="4 5" />
+              <circle cx="8" cy="66" r="4" fill="#f97316" />
+              <circle cx="86" cy="44" r="4" fill="#f97316" />
+              <circle cx="150" cy="12" r="5" fill="#f5c451" />
+            </svg>
+            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-500/20 text-2xl ring-1 ring-sky-300/40">
+              🗺
+            </span>
+            <span className="relative min-w-0 flex-1">
+              <span className="block text-lg font-bold leading-tight">Bản đồ hành trình</span>
+              <span className="block text-sm text-ink/75">
+                📍 {pinned} nơi đã đi <span className="whitespace-nowrap text-xs italic text-dim">(và nhiều hơn thế nữa)</span>
+              </span>
+              <span className="block truncate text-sm text-ink/75">🏍 {days + EXTRA_DAYS} ngày cùng nhau rong ruổi</span>
+            </span>
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-400 text-xl font-bold text-bg">›</span>
+          </Link>
           <ol className="relative space-y-5 border-l-2 border-line pl-5">
             {/* The top of the timeline: the journey goes on. */}
             <li className="relative">
@@ -185,9 +210,9 @@ export default async function PlacesPage() {
                                 href={p.mapUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="rounded-full px-3 py-1 font-semibold text-sky-300 ring-1 ring-sky-300/30 active:bg-sky-300/10"
+                                className="py-1 text-xs font-medium text-dim underline-offset-2 active:underline"
                               >
-                                🗺 Mở bản đồ
+                                Google Maps ↗
                               </a>
                             )}
                             {!p.tour && isAdmin && (

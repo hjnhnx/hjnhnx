@@ -25,6 +25,7 @@ import { formatDateRange } from "@/lib/format";
 import { fitFormation, parseFormation } from "@/lib/formation";
 import { joinStates } from "@/lib/join-view";
 import { peopleLabel, tourStatus } from "@/lib/tour-status";
+import TourWeather from "@/components/tours/TourWeather";
 import { defaultTourDescription } from "@/lib/tour-text";
 import { toursWithPeople } from "@/lib/tour-view";
 
@@ -101,6 +102,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
         <p className="whitespace-pre-line text-ink/90">
           {tour.description || defaultTourDescription(tour.name, tour.location)}
         </p>
+        <TourWeather tour={tour} isAdmin={isAdmin} />
 
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold">

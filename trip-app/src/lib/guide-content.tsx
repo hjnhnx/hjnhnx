@@ -19,12 +19,13 @@ const PLACES: Topic = {
   steps: [
     <>Tab <B>Đã ghé qua</B> ở thanh dưới là dòng thời gian các địa điểm nhóm đã tới, mới nhất ở trên.</>,
     <>Các nơi ghé cùng một ngày nằm chung một khung. Mỗi nơi có những người đã ghé, kể cả khách.</>,
-    <>Bấm <B>🗺 Mở bản đồ</B> để xem vị trí trên Google Maps, hoặc <B>🏍 Xem tour</B> để mở tour của chuyến đó.</>,
+    <>Bấm <B>Google Maps ↗</B> dưới tên một nơi để mở nơi đó trên Google Maps, hoặc <B>Xem tour</B> để mở tour của chuyến đó.</>,
     <>Đầu dòng thời gian là hành trình vẫn đang tiếp tục; cuối cùng là lúc mọi người <i>“còn là những biker solo”</i>.</>,
     <>Mỗi địa điểm có nút <B>📷 Album</B>: ai cũng xem được, bấm vào ảnh để xem to và vuốt qua lại.</>,
     <>Địa điểm thuộc một tour: album tự có <B>ảnh khoảnh khắc của tour</B>, đăng khoảnh khắc là ảnh vào album ngay. Các điểm cùng tour nằm chung một khung: tên tour và nút <B>Xem tour</B>, rồi danh sách địa điểm, danh sách thành viên của cả tour, cuối cùng là nút <B>📷 Album tour</B>.</>,
     <>Admin, người có tên ở địa điểm và người tham gia tour (đã đăng nhập) bấm <B>📷 Thêm ảnh</B> để đăng thêm, chọn nhiều ảnh một lúc, ảnh lên album ngay không cần duyệt.</>,
     <>Ảnh mình đăng có dấu <B>×</B> ở góc để tự xoá. Ảnh khoảnh khắc thì xoá trong bài khoảnh khắc.</>,
+    <>Bấm thẻ <B>🗺 Bản đồ hành trình</B> ở đầu trang để thấy mọi nơi đã đi trên một bản đồ. Bấm vào ghim để xem tên, ngày và mở album; ghim có số là nhiều lần ghé cùng một chỗ.</>,
   ],
   notes: [
     <>Mỗi album nhận tối đa <B>100 ảnh đăng thẳng</B>; ảnh khoảnh khắc không tính vào giới hạn này.</>,
@@ -128,6 +129,29 @@ export const MEMBER: Section[] = [
         notes: [
           STATUS_NOTE,
           <>Tour <B>🏁 Đã kết thúc</B> đã được admin chốt: chi phí không đổi được nữa, nhưng vẫn đăng khoảnh khắc được.</>,
+        ],
+      },
+      {
+        icon: "🌦",
+        title: "Xem thời tiết của tour",
+        steps: [
+          <>Tour <B>sắp diễn ra</B> hoặc <B>đang diễn ra</B> có thẻ <B>🌦 Thời tiết</B> ngay dưới phần giới thiệu: mỗi ngày đi một ô, có nhiệt độ thấp nhất – cao nhất và khả năng mưa.</>,
+          <>Bên dưới có gợi ý nên mang gì: áo mưa, áo ấm, cẩn thận sương mù hay gió mạnh.</>,
+        ],
+        notes: [
+          <>Dự báo có từ khoảng 2 tuần trước ngày đi; xa hơn 1 tuần thì còn thay đổi nhiều, nên xem lại trước hôm đi.</>,
+          <>Chưa thấy thẻ thời tiết là admin chưa chọn vị trí cho tour.</>,
+        ],
+      },
+      {
+        icon: "📴",
+        title: "Mất sóng giữa đường",
+        steps: [
+          <>Từ 2 ngày trước khi đi và trong lúc đi, mỗi lần bạn mở app khi có mạng, app tự lưu vào máy: <B>người đi kèm nút gọi</B>, <B>đội hình</B> và thông tin tour.</>,
+          <>Khi mất sóng, mở app sẽ hiện trang lưu đó: gọi được <B>115 / 113 / 114</B>, gọi từng người, và <B>✉️ Gửi SMS kèm vị trí</B> (GPS vẫn chạy khi không có mạng) cho dẫn đoàn, admin.</>,
+        ],
+        notes: [
+          <>Nhớ mở app ít nhất một lần khi còn mạng trước khi lên đèo. Đăng xuất sẽ xoá bản lưu.</>,
         ],
       },
       {
@@ -343,6 +367,18 @@ export const ADMIN: Section[] = [
         ],
       },
       {
+        icon: "🌦",
+        title: "Chọn vị trí xem thời tiết",
+        steps: [
+          <>Vào tour sắp diễn ra, bấm <B>🌦 Chọn vị trí để mọi người xem dự báo thời tiết</B>.</>,
+          <>App tìm theo địa điểm của tour; sửa chữ rồi bấm <B>Tìm</B> nếu chưa đúng, bấm <B>xem trên bản đồ</B> để kiểm tra, rồi bấm <B>Chọn</B>.</>,
+          <>Muốn đổi thì bấm <B>Đổi</B> trên thẻ thời tiết.</>,
+        ],
+        notes: [
+          <>Nên chọn xã hoặc điểm cụ thể trên núi: nhiệt độ ở đó có thể thấp hơn thành phố cả chục độ.</>,
+        ],
+      },
+      {
         icon: "🗺️",
         title: "Tạo tour từ gợi ý cuối tuần",
         steps: [
@@ -405,6 +441,8 @@ export const ADMIN: Section[] = [
           <>Nơi tự tạo cùng tour tự cập nhật theo tour: tên, ngày kết thúc, người tham gia. Khi bạn sửa nó ở đây, nó vẫn thuộc tour nhưng giữ đúng như bạn sửa.</>,
           <>Xoá tour thì địa điểm tự tạo cùng tour cũng ẩn; địa điểm có thông tin riêng vẫn ở lại, chỉ mất liên kết.</>,
           <>Lấy link bản đồ: trong Google Maps bấm <B>Chia sẻ</B> → <B>Sao chép đường liên kết</B>.</>,
+          <>Dán link xong, app tự lấy <B>📍 Vị trí trên bản đồ</B> (hiện ngay dưới ô link, bấm <B>xem</B> để kiểm tra). Không có link hoặc app không đọc được thì bấm <B>Chọn</B>, tìm theo tên rồi chọn đúng nơi; có vị trí mà chưa có link thì app tự tạo link.</>,
+          <>Đổi link thì vị trí lấy lại theo link mới; sửa tên, ngày không làm xê dịch ghim. Nơi chưa có vị trí được liệt kê dưới trang <B>🗺 Bản đồ</B> (chỉ admin thấy) để bổ sung.</>,
           <>Nơi chưa chọn ai sẽ hiện <i>“Quá đông người tham gia, viết không hết được”</i>; nơi có người hiện một câu vui rằng danh sách có thể chưa đủ. Nhớ ra ai thì bấm <B>Sửa</B> để thêm.</>,
         ],
       },

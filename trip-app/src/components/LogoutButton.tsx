@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { logout } from "@/app/actions/account";
 import ConfirmSheet from "./ConfirmSheet";
+import { clearOfflineTour } from "@/lib/offline-cache";
 
 export default function LogoutButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
@@ -19,7 +20,12 @@ export default function LogoutButton({ className }: { className?: string }) {
         confirmLabel="Đăng xuất"
         danger
         pending={pending}
-        onConfirm={() => start(() => logout())}
+        onConfirm={() =>
+          start(async () => {
+            await clearOfflineTour(); // the saved tour page holds phone numbers
+            await logout();
+          })
+        }
         onCancel={() => setOpen(false)}
       />
     </>

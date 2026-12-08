@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import OfflineSaver from "@/components/OfflineSaver";
 import PushNudge from "@/components/PushNudge";
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: number };
@@ -34,7 +35,12 @@ export default function BottomNavClient({ items, center, nudge = false }: { item
 
   return (
     <>
-      {nudge && <PushNudge />}
+      {nudge && (
+        <>
+          <PushNudge />
+          <OfflineSaver />
+        </>
+      )}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-md">
           {items.map((it, i) => {

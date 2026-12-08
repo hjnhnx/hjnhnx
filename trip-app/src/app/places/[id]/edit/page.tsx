@@ -28,6 +28,8 @@ export default async function EditPlacePage({ params }: PageProps<"/places/[id]/
           guests: p.guests,
           followsTour: p.followsTour ? p.tour?.name : undefined,
           tourId: p.tour?.id,
+          lat: p.ownPin ? String(p.pin?.lat) : "",
+          lng: p.ownPin ? String(p.pin?.lng) : "",
         }}
       />
     </>

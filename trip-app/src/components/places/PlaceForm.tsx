@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { locateLink } from "@/app/actions/geo";
 import { deletePlace, savePlace } from "@/app/actions/places";
 import Avatar from "@/components/Avatar";
 import ConfirmSheet from "@/components/ConfirmSheet";
+import SpotPicker from "@/components/SpotPicker";
 import { useFormAction } from "@/components/forms/useFormAction";
 import { Alert, Button, Field, SectionTitle } from "@/components/ui";
 import { fold } from "@/lib/format";
@@ -20,7 +22,11 @@ export type PlaceDefaults = {
   guests: string[];
   followsTour?: string; // tour name, when the place still follows a tour
   tourId?: string; // linked tour
+  lat?: string; // the place's own map pin
+  lng?: string;
 };
+
+type Pin = { lat: number; lng: number; label: string };
 
 /** Admin: add or edit a "đã ghé qua" place, and link it to a tour (its album then shows the tour's moment photos). */
 export default function PlaceForm({
@@ -38,6 +44,22 @@ export default function PlaceForm({
   const [guests, setGuests] = useState<string[]>(defaults?.guests ?? []);
   const [guestInput, setGuestInput] = useState("");
   const [q, setQ] = useState("");
+  const [pin, setPin] = useState<Pin | null>(() =>
+    defaults?.lat && defaults?.lng ? { lat: Number(defaults.lat), lng: Number(defaults.lng), label: "" } : null,
+  );
+  // The link last read for a pin (the server won't read it again), and how that went.
+  const [checkedLink, setCheckedLink] = useState(defaults?.mapUrl ?? "");
+  const [linkState, setLinkState] = useState<"idle" | "reading" | "failed">("idle");
+  const [nameNow, setNameNow] = useState(defaults?.name ?? "");
+  const readLink = async (url: string) => {
+    const link = url.trim();
+    if (!link || link === checkedLink || !link.startsWith("https://")) return;
+    setCheckedLink(link);
+    setLinkState("reading");
+    const hit = await locateLink(link).catch(() => null);
+    if (hit) setPin({ lat: hit.lat, lng: hit.lng, label: hit.label });
+    setLinkState(hit ? "idle" : "failed");
+  };
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -65,11 +87,14 @@ export default function PlaceForm({
         {editing && <input type="hidden" name="id" value={placeId} />}
         <input type="hidden" name="memberIds" value={JSON.stringify([...chosen])} />
         <input type="hidden" name="guestNames" value={JSON.stringify(guests)} />
+        <input type="hidden" name="lat" value={pin ? String(pin.lat) : ""} />
+        <input type="hidden" name="lng" value={pin ? String(pin.lng) : ""} />
+        <input type="hidden" name="checkedLink" value={checkedLink} />
 
         {defaults?.followsTour && (
           <Alert kind="info">
-            Địa điểm này đang tự cập nhật theo tour <b>{defaults.followsTour}</b>. Sau khi lưu, nó vẫn thuộc tour (nếu
-            còn chọn) nhưng giữ đúng tên, ngày, người như bạn sửa.
+            Địa điểm này đang tự cập nhật theo tour <b>{defaults.followsTour}</b>. Sau khi lưu, nó vẫn thuộc tour (nếu còn chọn) nhưng giữ
+            đúng tên, ngày, người như bạn sửa.
           </Alert>
         )}
 
@@ -92,7 +117,15 @@ export default function PlaceForm({
           </span>
         </label>
 
-        <Field label="Tên địa điểm" name="name" required maxLength={80} defaultValue={defaults?.name} placeholder="VD: Đèo Gió Chân Mây" />
+        <Field
+          label="Tên địa điểm"
+          name="name"
+          required
+          maxLength={80}
+          defaultValue={defaults?.name}
+          onChange={(e) => setNameNow(e.target.value)}
+          placeholder="VD: Đèo Gió Chân Mây"
+        />
         <Field label="Ngày ghé qua" name="date" type="date" required defaultValue={defaults?.date} />
         <Field
           label="Link Google Maps"
@@ -102,7 +135,46 @@ export default function PlaceForm({
           defaultValue={defaults?.mapUrl}
           placeholder="https://maps.app.goo.gl/…"
           hint="Không bắt buộc. Trong Google Maps: Chia sẻ → Sao chép đường liên kết."
+          onBlur={(e) => readLink(e.target.value)}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text");
+            setTimeout(() => readLink(text), 0);
+          }}
         />
+
+        <div className="flex items-center gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-sm ring-1 ring-line">
+          <span className="min-w-0 flex-1">
+            {linkState === "reading" ? (
+              <span className="text-dim">📍 Đang lấy vị trí từ link…</span>
+            ) : pin ? (
+              <>
+                📍 {pin.label || "Đã ghim trên bản đồ"} ·{" "}
+                <a
+                  href={`https://www.google.com/maps?q=${pin.lat},${pin.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-sky-300"
+                >
+                  xem
+                </a>
+              </>
+            ) : (
+              <span className="text-dim">
+                {linkState === "failed" ? "⚠️ Không đọc được vị trí từ link, hãy chọn tay." : "📍 Chưa có vị trí trên bản đồ"}
+              </span>
+            )}
+          </span>
+          <SpotPicker
+            query={nameNow}
+            current={pin ? pin.label || "vị trí hiện tại" : ""}
+            title="📍 Vị trí trên bản đồ"
+            hint="Chọn đúng nơi đã ghé để ghim lên bản đồ những nơi đã đi."
+            onPick={(spot) => setPin(spot)}
+            className="shrink-0 font-semibold text-ember"
+          >
+            {pin ? "Đổi" : "Chọn"}
+          </SpotPicker>
+        </div>
 
         <SectionTitle description="Chọn thành viên đã ghé, có thể nhập thêm tên khách.">
           Những ai đã ghé ({chosen.size + guests.length})

@@ -71,3 +71,21 @@ input[type="datetime-local"] {
 input::-webkit-date-and-time-value {
   text-align: left;
 }
+
+/* Map of "đã ghé qua" (PlacesMap). */
+/* OSM tiles are light: invert them into a dark map that matches the app. */
+.leaflet-container .rod-tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
+.leaflet-container .leaflet-control-container .leaflet-control-attribution {
+  background: #0b0b0fcc;
+  color: #9a968f;
+}
+.leaflet-container .leaflet-control-container .leaflet-control-attribution a {
+  color: #c9c5bd;
+}
+.leaflet-container .leaflet-control-container .leaflet-bar a {
+  background: #15151b;
+  color: #f2efe9;
+  border-bottom-color: #26262e;
+}

@@ -14,6 +14,15 @@ export type PlaceView = {
   guests: string[];
   tour?: { id: string; name: string }; // made from a tour (shown as a link)
   followsTour: boolean;
+  /** Map pin: the place's own, else its tour's weather spot; null when unknown. */
+  pin: { lat: number; lng: number } | null;
+  ownPin: boolean; // the place itself has coordinates (not borrowed from its tour)
+};
+
+const pinOf = (lat: string, lng: string) => {
+  const la = Number(lat);
+  const ln = Number(lng);
+  return lat && lng && Number.isFinite(la) && Number.isFinite(ln) ? { lat: la, lng: ln } : null;
 };
 
 /**
@@ -48,6 +57,8 @@ export async function placeViews(opts: { upToToday?: boolean } = {}) {
           guests: t.people.filter((x) => x.guest).map((x) => x.name),
           tour: { id: t.tour.id, name: t.tour.name },
           followsTour: true,
+          pin: null,
+          ownPin: false,
         }
       : {
           id: p.id,
@@ -58,7 +69,12 @@ export async function placeViews(opts: { upToToday?: boolean } = {}) {
           guests: parseList(p.guestNames),
           tour: t ? { id: t.tour.id, name: t.tour.name } : undefined,
           followsTour: false,
+          pin: null,
+          ownPin: false,
         };
+    const own = pinOf(p.lat, p.lng);
+    v.pin = own ?? (t ? pinOf(t.tour.weatherLat, t.tour.weatherLng) : null);
+    v.ownPin = !!own;
     if (opts.upToToday && v.date > today) continue; // not visited yet
     views.push(v);
   }

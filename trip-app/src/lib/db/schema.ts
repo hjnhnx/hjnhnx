@@ -47,6 +47,9 @@ export const SCHEMA = {
     "closedAt", // set once by an admin; closed tours are final (no member/expense changes)
     "closedBy",
     "formation", // JSON [{rider, pillion?}] from lead (first) to sweep (last); see lib/formation.ts
+    "weatherLat", // where the forecast is for, picked by an admin (see lib/weather.ts)
+    "weatherLng",
+    "weatherPlace", // its name, as shown
   ],
   TourMembers: ["tourId", "userId", "addedBy", "addedAt"],
   Expenses: [
@@ -109,6 +112,8 @@ export const SCHEMA = {
     "updatedAt",
     "deletedAt",
     "albumTourId", // unused (old album sync; replaced by tourId links)
+    "lat", // map pin, from mapUrl or picked by an admin (see lib/geo.ts)
+    "lng",
   ],
   // Photos uploaded straight into a place's album (the linked tour's moment photos are read live).
   PlacePhotos: [
