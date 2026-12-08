@@ -5,7 +5,9 @@ import DesignCredit from "@/components/DesignCredit";
 
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
-    <main className="relative min-h-dvh px-5 pb-10 pt-[calc(4rem+env(safe-area-inset-top))]">
+    // Exactly one screen tall when the content fits: the negative margin cancels the space the
+    // app shell keeps for the bottom nav (hidden here); short screens get a smaller logo and gaps.
+    <main className="relative -mb-[calc(4.5rem+env(safe-area-inset-bottom))] flex min-h-dvh flex-col px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(4rem+env(safe-area-inset-top))] [@media(max-height:740px)]:pt-[calc(3.25rem+env(safe-area-inset-top))]">
       {/* The bottom nav is hidden here, so give a way back to the tour list. */}
       <Link
         href="/"
@@ -16,17 +18,17 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         </svg>
         Trang chủ
       </Link>
-      <Link href="/" className="mb-6 flex justify-center">
+      <Link href="/" className="mb-6 flex justify-center [@media(max-height:740px)]:mb-4">
         <Image
           src={logo}
           alt="Ride or Die"
           priority
-          className="h-36 w-36 rounded-3xl shadow-lg shadow-black/30"
+          className="h-36 w-36 rounded-3xl shadow-lg shadow-black/30 [@media(max-height:740px)]:h-24 [@media(max-height:740px)]:w-24"
           sizes="144px"
         />
       </Link>
       {children}
-      <DesignCredit className="mt-10" />
+      <DesignCredit className="mt-auto pt-6" />
     </main>
   );
 }
