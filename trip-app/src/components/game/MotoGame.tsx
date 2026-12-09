@@ -707,6 +707,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     face.src = "/game/kim-anh.jpg";
     const vinhFace = new Image();
     vinhFace.src = "/game/vinh.jpg";
+    const sunFace = new Image();
+    sunFace.src = "/game/hjnhnx.jpg";
 
     const hills = (n: number, lo: number, hi: number) => Array.from({ length: n }, () => rand(lo, hi));
     // heights above the road, so they follow the screen's size
@@ -1468,10 +1470,22 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       sky.addColorStop(1, "#f59e0b");
       ctx.fillStyle = sky;
       ctx.fillRect(-20, -20, W + 40, H + 40);
+      // the sun is hjnhnx's photo (public/game/hjnhnx.jpg), with a plain disc until it has loaded
+      const sunX = W * 0.78;
+      const sunY = GROUND - 70;
+      const SUN_R = 26;
       ctx.fillStyle = "rgba(254,243,199,0.9)";
       ctx.beginPath();
-      ctx.arc(W * 0.78, GROUND - 70, 26, 0, TAU);
+      ctx.arc(sunX, sunY, SUN_R + (sunFace.complete && sunFace.naturalWidth ? 3 : 0), 0, TAU);
       ctx.fill();
+      if (sunFace.complete && sunFace.naturalWidth) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, SUN_R, 0, TAU);
+        ctx.clip();
+        ctx.drawImage(sunFace, sunX - SUN_R, sunY - SUN_R, SUN_R * 2, SUN_R * 2);
+        ctx.restore();
+      }
       ctx.fillStyle = "rgba(255,255,255,0.08)";
       for (const c of clouds) {
         const cx = ((((c.x - st.scroll * 0.05) % (W + 100)) + W + 100) % (W + 100)) - 50;
