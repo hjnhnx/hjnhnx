@@ -22,7 +22,7 @@ import {
 import { listUsers, updateUser, type UserRow } from "@/lib/db/users";
 import { guestPhone, isValidPhone, normalizePhone } from "@/lib/phone";
 import type { FormState } from "@/lib/profile-input";
-import { toursWithPeople } from "@/lib/tour-view";
+import { tourFormData, toursWithPeople } from "@/lib/tour-view";
 import { formatDateRange, todayVN } from "@/lib/format";
 import { notify } from "@/lib/push";
 
@@ -44,7 +44,9 @@ function parseMembers(raw: string) {
     const ids = Array.isArray(v.ids) ? v.ids.map(String) : [];
     const newGuests: { name: string; phone: string }[] = Array.isArray(v.newGuests)
       ? v.newGuests.map((g: { name?: unknown; phone?: unknown }) => ({
-          name: String(g?.name ?? "").trim().replace(/\s+/g, " "),
+          name: String(g?.name ?? "")
+            .trim()
+            .replace(/\s+/g, " "),
           phone: normalizePhone(String(g?.phone ?? "")),
         }))
       : [];
@@ -56,6 +58,55 @@ function parseMembers(raw: string) {
   } catch {
     return { ids: [], newGuests: [], guestPhones: {} as Record<string, string> };
   }
+}
+
+/** Check the posted people of a tour (see parseMembers) before anything is saved. */
+type CheckedMembers = {
+  ids: string[];
+  newGuests: { name: string; phone: string }[];
+  phoneUpdates: { guest: UserRow; phone: string }[];
+  users: UserRow[];
+};
+
+async function checkMembers(raw: string, existingTourId?: string): Promise<{ error: string } | CheckedMembers> {
+  const members = parseMembers(raw);
+  for (const g of members.newGuests) {
+    if (!g.name) return { error: "Vui lòng nhập tên khách" };
+    if (g.name.length > 60) return { error: "Tên khách tối đa 60 ký tự" };
+    if (g.phone && !isValidPhone(g.phone)) return { error: `Số điện thoại của khách “${g.name}” không hợp lệ` };
+  }
+
+  // Only people who can be in a tour: active members and guests.
+  const users = await listUsers();
+
+  // Phones added for existing guests that had none (checked before anything is saved).
+  const phoneUpdates: { guest: UserRow; phone: string }[] = [];
+  for (const [gid, phone] of Object.entries(members.guestPhones)) {
+    const guest = users.find((u) => u.id === gid && u.role === "guest" && !u.mergedInto);
+    if (!guest || guestPhone(guest)) continue; // only fills a missing phone
+    if (!isValidPhone(phone)) return { error: `Số điện thoại của khách “${guest.name}” không hợp lệ` };
+    const owner = users.find(
+      (u) => u.id !== gid && !u.mergedInto && u.status === "active" && (u.role === "guest" ? guestPhone(u) : u.phone) === phone,
+    );
+    if (owner) return { error: `Số ${phone} đã là của “${owner.name}”, không gán cho khách “${guest.name}” được` };
+    phoneUpdates.push({ guest, phone });
+  }
+  const allowed = new Set(
+    users.filter((u) => !u.mergedInto && u.status === "active" && ["admin", "member", "guest"].includes(u.role)).map((u) => u.id),
+  );
+  // Someone removed from the group after being added keeps their place in old tours.
+  const kept = new Set(existingTourId ? await listTourMemberIds(existingTourId) : []);
+  const ids = members.ids.filter((uid) => allowed.has(uid) || kept.has(uid));
+  if (ids.length + members.newGuests.length === 0) return { error: "Tour cần ít nhất 1 người tham gia" };
+  return { ids, newGuests: members.newGuests, phoneUpdates, users };
+}
+
+/** Write a checked people list: new guests are created, missing guest phones filled. */
+async function saveMembers(tourId: string, p: CheckedMembers, adminId: string) {
+  const guestIds: string[] = [];
+  for (const g of p.newGuests) guestIds.push(await findOrCreateGuest(g, adminId, p.users));
+  await setTourMembers(tourId, [...new Set([...p.ids, ...guestIds])], adminId);
+  for (const { guest, phone } of p.phoneUpdates) await updateUser(guest, { phone });
 }
 
 /** Create (no id) or update (id) a tour, including its member list. */
@@ -98,35 +149,8 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
   }
   if (tagInput.length > 50) return { error: "Tag tối đa 50 ký tự" };
 
-  const members = parseMembers(str(form, "members"));
-  for (const g of members.newGuests) {
-    if (!g.name) return { error: "Vui lòng nhập tên khách" };
-    if (g.name.length > 60) return { error: "Tên khách tối đa 60 ký tự" };
-    if (g.phone && !isValidPhone(g.phone)) return { error: `Số điện thoại của khách “${g.name}” không hợp lệ` };
-  }
-
-  // Only people who can be in a tour: active members and guests.
-  const users = await listUsers();
-
-  // Phones added for existing guests that had none (checked before anything is saved).
-  const phoneUpdates: { guest: UserRow; phone: string }[] = [];
-  for (const [gid, phone] of Object.entries(members.guestPhones)) {
-    const guest = users.find((u) => u.id === gid && u.role === "guest" && !u.mergedInto);
-    if (!guest || guestPhone(guest)) continue; // only fills a missing phone
-    if (!isValidPhone(phone)) return { error: `Số điện thoại của khách “${guest.name}” không hợp lệ` };
-    const owner = users.find((u) => u.id !== gid && !u.mergedInto && u.status === "active" && (u.role === "guest" ? guestPhone(u) : u.phone) === phone);
-    if (owner) return { error: `Số ${phone} đã là của “${owner.name}”, không gán cho khách “${guest.name}” được` };
-    phoneUpdates.push({ guest, phone });
-  }
-  const allowed = new Set(
-    users
-      .filter((u) => !u.mergedInto && u.status === "active" && ["admin", "member", "guest"].includes(u.role))
-      .map((u) => u.id),
-  );
-  // Someone removed from the group after being added keeps their place in old tours.
-  const kept = new Set(existing ? await listTourMemberIds(existing.id) : []);
-  const ids = members.ids.filter((uid) => allowed.has(uid) || kept.has(uid));
-  if (ids.length + members.newGuests.length === 0) return { error: "Tour cần ít nhất 1 người tham gia" };
+  const people = await checkMembers(str(form, "members"), existing?.id);
+  if ("error" in people) return people;
 
   // Tag: keep the admin's edit, else keep the current one, else generate from name + year.
   const tag = await uniqueTag(tagInput || existing?.tag || slugTag(name, startDate), existing?.id);
@@ -146,11 +170,7 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
     if (wishKey) await markWishUsed(wishKey, tourId);
   }
 
-  const guestIds: string[] = [];
-  for (const g of members.newGuests) guestIds.push(await findOrCreateGuest(g, admin.id, users));
-  await setTourMembers(tourId, [...new Set([...ids, ...guestIds])], admin.id);
-
-  for (const { guest, phone } of phoneUpdates) await updateUser(guest, { phone });
+  await saveMembers(tourId, people, admin.id);
   // Every new tour gets its "đã ghé qua" place, which follows the tour (name, end date, people).
   if (!existing) {
     if (fromPlace) await updatePlace(fromPlace, { tourId, detached: "" });
@@ -173,6 +193,26 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
 
   revalidatePath("/", "layout");
   redirect(`/tours/${tourId}`);
+}
+
+/** Who can be picked for a tour, loaded when the home page's "Thêm người" sheet opens. */
+export async function tourPickerData(tourId: string) {
+  await requireAdmin();
+  const { people, pastTours } = await tourFormData(tourId);
+  return { people, pastTours };
+}
+
+/** Change only who is in a tour, from the home page: tours without expenses only. */
+export async function saveTourPeople(tourId: string, members: string): Promise<{ error: string } | { ok: true }> {
+  const admin = await requireAdmin();
+  const tour = await findTourById(String(tourId));
+  if (!tour) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+  if (await tourHasExpenses(tour.id)) return { error: "Tour đã có khoản chi, hãy sửa người tham gia trong trang sửa tour" };
+  const people = await checkMembers(String(members ?? ""), tour.id);
+  if ("error" in people) return people;
+  await saveMembers(tour.id, people, admin.id);
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Re-check the acting admin's password (for irreversible actions). */
@@ -200,7 +240,12 @@ export async function closeTour(id: string, password: string): Promise<{ error: 
   const people = (await toursWithPeople()).find((x) => x.tour.id === id)?.people ?? [];
   notify(
     people.filter((p) => p.member).map((p) => p.id),
-    { title: `🏁 ${tour.name} đã chốt tổng kết`, body: "Vào xem bạn cần chuyển hoặc nhận bao nhiêu nhé.", url: `/tours/${id}?tab=summary`, tag: `close-${id}` },
+    {
+      title: `🏁 ${tour.name} đã chốt tổng kết`,
+      body: "Vào xem bạn cần chuyển hoặc nhận bao nhiêu nhé.",
+      url: `/tours/${id}?tab=summary`,
+      tag: `close-${id}`,
+    },
     { except: check.actor.id },
   );
   revalidatePath("/", "layout");

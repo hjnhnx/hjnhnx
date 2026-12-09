@@ -1,10 +1,12 @@
 import Link from "next/link";
+import AddTourPeopleButton from "@/components/tours/AddTourPeopleButton";
 import ClaimTourButton from "@/components/tours/ClaimTourButton";
 import JoinTourButton from "@/components/tours/JoinTourButton";
 import TourCard from "@/components/tours/TourCard";
 import WeekendWish from "@/components/tours/WeekendWish";
 import { PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { listExpenses, tourIdsWithExpenses } from "@/lib/db/expenses";
 import { momentPreviews } from "@/lib/db/moments";
 import { formatDateRange } from "@/lib/format";
 import { joinStates, type JoinState } from "@/lib/join-view";
@@ -16,6 +18,8 @@ export default async function HomePage() {
   const loggedIn = !!user && !user.isFirstLogin;
   const joins = await joinStates(user, tours);
   const isAdmin = user?.role === "admin";
+  // Admins add people right here to tours without expenses (with expenses: the edit form).
+  const withExpenses = isAdmin ? tourIdsWithExpenses(await listExpenses()) : null;
   // No tour this Saturday or Sunday: ask where people want to go.
   const wishes = loggedIn && weekendIsFree(tours) ? await wishGroups() : null;
 
@@ -43,7 +47,10 @@ export default async function HomePage() {
               </svg>
             </Link>
             {isAdmin && (
-              <Link href="/tours/new" className="rounded-full bg-ember px-3.5 py-1.5 text-sm font-semibold text-white shadow-lg shadow-ember/25">
+              <Link
+                href="/tours/new"
+                className="rounded-full bg-ember px-3.5 py-1.5 text-sm font-semibold text-white shadow-lg shadow-ember/25"
+              >
                 + Tạo tour
               </Link>
             )}
@@ -75,6 +82,12 @@ export default async function HomePage() {
                 {...t}
                 moments={previews.get(t.tour.id)}
                 viewerId={loggedIn ? user.id : null}
+                start={
+                  withExpenses &&
+                  !withExpenses.has(t.tour.id) && (
+                    <AddTourPeopleButton tourId={t.tour.id} tourName={t.tour.name} currentIds={t.people.map((p) => p.id)} />
+                  )
+                }
                 claim={claim && <Claim tour={t.tour} state={join} />}
                 footer={
                   join &&

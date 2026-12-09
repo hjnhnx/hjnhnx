@@ -542,6 +542,10 @@ export const ADMIN: Section[] = [
             Vào tour, bấm <B>Sửa</B> ở góc trên.
           </>,
           <>Đổi thông tin, người tham gia, hoặc bổ sung số điện thoại cho khách chưa có.</>,
+          <>
+            Tour chưa có khoản chi: thêm người nhanh ngay ở <B>Trang chủ</B> bằng nút <B>+ Thêm người</B> dưới thẻ tour, không cần mở trang
+            sửa.
+          </>,
           <>Xoá tour ở cuối màn sửa, cần nhập mật khẩu của bạn. Không thể hoàn tác.</>,
         ],
         notes: [

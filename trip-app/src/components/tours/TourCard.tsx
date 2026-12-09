@@ -17,19 +17,18 @@ export default function TourCard({
   viewerId,
   footer,
   claim,
+  start,
 }: TourWithPeople & {
   moments?: TourMomentPreview;
   viewerId?: string | null;
   footer?: ReactNode;
   claim?: ReactNode; // "Điểm danh", left of the share button
+  start?: ReactNode; // pinned to the far left of the button row (admin "Thêm người")
 }) {
   const more = moments ? moments.photos - moments.thumbs.length : 0;
   return (
     <article className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-      <Link
-        href={`/tours/${tour.id}`}
-        className="block transition active:opacity-90"
-      >
+      <Link href={`/tours/${tour.id}`} className="block transition active:opacity-90">
         <div className="relative">
           <TourCover url={tour.coverUrl} />
           <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-semibold text-gold backdrop-blur">
@@ -60,17 +59,9 @@ export default function TourCard({
             <div className="space-y-1.5 pt-1">
               <div className="grid grid-cols-4 gap-1.5">
                 {moments.thumbs.map((url, i) => (
-                  <div
-                    key={url}
-                    className="relative aspect-square overflow-hidden rounded-lg bg-raised"
-                  >
+                  <div key={url} className="relative aspect-square overflow-hidden rounded-lg bg-raised">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={cldUrl(url, "c_fill,g_auto,w_200,h_200")}
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={cldUrl(url, "c_fill,g_auto,w_200,h_200")} alt="" loading="lazy" className="h-full w-full object-cover" />
                     {i === moments.thumbs.length - 1 && more > 0 && (
                       <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-sm font-bold text-white">
                         +{more}
@@ -86,7 +77,9 @@ export default function TourCard({
           )}
         </div>
       </Link>
-      <div className="flex items-center justify-end gap-2 border-t border-line px-3 py-2">
+      <div className="flex items-center gap-2 border-t border-line px-3 py-2">
+        {start}
+        <span className="flex-1" />
         {claim}
         <ShareTourButton tourId={tour.id} name={tour.name} />
       </div>
