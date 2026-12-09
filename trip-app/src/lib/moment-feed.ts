@@ -3,7 +3,7 @@ import { listMoments } from "./db/moments";
 import { listTours } from "./db/tours";
 import { listUsers, type PublicUser } from "./db/users";
 import { fold } from "./format";
-import { shuffle, toMomentViews } from "./moment-view";
+import { momentSocial, shuffle, toMomentViews } from "./moment-view";
 
 export const FEED_PAGE = 20;
 export type FeedQuery = { tag: string; q: string; seed: number; offset: number };
@@ -14,7 +14,8 @@ export type FeedQuery = { tag: string; q: string; seed: number; offset: number }
  * name, the tour's name and its tag, ignoring accents and case.
  */
 export async function momentFeed({ tag, q, seed, offset }: FeedQuery, viewer: PublicUser | null) {
-  const [moments, tours, users] = await Promise.all([listMoments(), listTours(), listUsers()]);
+  const me = viewer && !viewer.isFirstLogin ? viewer : null;
+  const [moments, tours, users, social] = await Promise.all([listMoments(), listTours(), listUsers(), momentSocial(me)]);
   const tourById = new Map(tours.map((t) => [t.id, t]));
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
   let pool = moments.filter((m) => tourById.has(m.tourId)); // skip deleted tours
@@ -32,7 +33,7 @@ export async function momentFeed({ tag, q, seed, offset }: FeedQuery, viewer: Pu
 
   const page = pool.slice(offset, offset + FEED_PAGE);
   return {
-    items: toMomentViews(page, viewer && !viewer.isFirstLogin ? viewer : null, users, tourById),
+    items: toMomentViews(page, me, users, social, tourById),
     total: pool.length,
     hasMore: offset + FEED_PAGE < pool.length,
     tags: tagsWithMoments,

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
 import { deleteMoment } from "@/app/actions/moments";
 import Avatar from "@/components/Avatar";
@@ -9,6 +10,7 @@ import Sheet from "@/components/Sheet";
 import { Button } from "@/components/ui";
 import { cldUrl } from "@/lib/cld-url";
 import GalleryViewer from "./GalleryViewer";
+import MomentActions from "./MomentActions";
 
 export type MomentView = {
   id: string;
@@ -19,6 +21,10 @@ export type MomentView = {
   tour?: { id: string; name: string; tag: string }; // shown in the mixed feed
   canEdit: boolean;
   canDelete: boolean;
+  canLike: boolean; // logged in
+  liked: boolean; // by the viewer (always false when logged out)
+  comments: number;
+  latestComments: { id: string; author: string; content: string }[]; // the 2 newest, for feeds
 };
 
 const thumb = (url: string, w: number, h: number) => cldUrl(url, `c_fill,g_auto,w_${w},h_${h}`);
@@ -60,7 +66,9 @@ function Grid({ images, onOpen }: { images: MomentView["images"]; onOpen: (i: nu
   return <div className="grid aspect-square grid-cols-2 grid-rows-2 gap-0.5">{[0, 1, 2, 3].map((i) => tile(i, "", 500, 500))}</div>;
 }
 
-export default function MomentCard({ m }: { m: MomentView }) {
+/** One moment. In a feed its text and time open the moment's page (comments); `detail` is that page. */
+export default function MomentCard({ m, detail = false }: { m: MomentView; detail?: boolean }) {
+  const router = useRouter();
   const [open, setOpen] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -78,7 +86,13 @@ export default function MomentCard({ m }: { m: MomentView }) {
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{m.author.name}</p>
           <p className="truncate text-xs text-dim">
-            {m.when}
+            {detail ? (
+              m.when
+            ) : (
+              <Link href={`/moments/${m.id}`} className="active:underline">
+                {m.when}
+              </Link>
+            )}
             {m.tour && (
               <>
                 {" · "}
@@ -104,10 +118,35 @@ export default function MomentCard({ m }: { m: MomentView }) {
           </button>
         )}
       </header>
-      {m.content && <p className="whitespace-pre-line px-3.5 pb-3 text-ink/90">{m.content}</p>}
+      {m.content &&
+        (detail ? (
+          <p className="whitespace-pre-line px-3.5 pb-3 text-ink/90">{m.content}</p>
+        ) : (
+          <Link href={`/moments/${m.id}`} className="block whitespace-pre-line px-3.5 pb-3 text-ink/90">
+            {m.content}
+          </Link>
+        ))}
       <Grid images={m.images} onOpen={setOpen} />
+      <MomentActions
+        id={m.id}
+        liked={m.liked}
+        canLike={m.canLike}
+        comments={m.comments}
+        shareTitle={`Khoảnh khắc của ${m.author.name}${m.tour ? ` · ${m.tour.name}` : ""}`}
+        onDetail={detail}
+      />
+      {!detail && m.latestComments.length > 0 && (
+        <Link href={`/moments/${m.id}#binh-luan`} className="block space-y-1 px-3.5 pb-3 text-sm active:opacity-70">
+          {m.comments > m.latestComments.length && <span className="block text-dim">Xem tất cả {m.comments} bình luận</span>}
+          {m.latestComments.map((c) => (
+            <span key={c.id} className="line-clamp-2 break-words text-ink/90">
+              <b>{c.author}</b> {c.content}
+            </span>
+          ))}
+        </Link>
+      )}
       {m.tour && (
-        <Link href={`/tours/${m.tour.id}`} className="block truncate px-3.5 py-2.5 text-sm text-dim active:bg-raised">
+        <Link href={`/tours/${m.tour.id}`} className="block truncate border-t border-line px-3.5 py-2.5 text-sm text-dim active:bg-raised">
           Trong tour <b className="text-ink/90">{m.tour.name}</b> ›
         </Link>
       )}
@@ -154,7 +193,10 @@ export default function MomentCard({ m }: { m: MomentView }) {
             const r = await deleteMoment(m.id);
             setConfirm(false);
             if ("error" in r) setError(r.error);
-            else setDeleted(true);
+            else {
+              setDeleted(true);
+              if (detail) router.replace(m.tour ? `/tours/${m.tour.id}` : "/moments"); // its page is gone
+            }
           })
         }
       />

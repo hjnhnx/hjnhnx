@@ -72,16 +72,7 @@ export const SCHEMA = {
     "deletedAt",
     "settleMode", // unused (on-the-spot option was dropped); kept so the sheet's columns stay aligned
   ],
-  Payments: [
-    "id",
-    "tourId",
-    "fromUserId",
-    "toUserId",
-    "amount",
-    "createdBy",
-    "createdAt",
-    "deletedAt",
-  ],
+  Payments: ["id", "tourId", "fromUserId", "toUserId", "amount", "createdBy", "createdAt", "deletedAt"],
   Moments: [
     "id",
     "tourId",
@@ -95,7 +86,7 @@ export const SCHEMA = {
     "deletedAt",
   ],
   MomentLikes: ["momentId", "userId", "createdAt"],
-  MomentComments: ["id", "momentId", "authorId", "content", "createdAt", "deletedAt"],
+  MomentComments: ["id", "momentId", "authorId", "content", "createdAt", "deletedAt", "parentId"], // parentId: a reply (one level only)
   // "Đã ghé qua": places the group has been. A place made from a tour (tourId) follows
   // the tour's name, end date and people until an admin edits it (detached = TRUE).
   Places: [

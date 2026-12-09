@@ -1,6 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import type { MomentView } from "@/components/moments/MomentCard";
+import { commentsByMoment, likedBy } from "./db/moment-social";
 import { parseImages, type MomentRow } from "./db/moments";
 import type { TourRow } from "./db/tours";
 import type { PublicUser, UserRow } from "./db/users";
@@ -16,16 +17,28 @@ export function timeAgo(iso: string, now = Date.now()) {
   return new Date(iso).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+/** What the viewer hearted, and the comments of each moment. */
+export async function momentSocial(viewer: PublicUser | null) {
+  const [liked, comments] = await Promise.all([
+    viewer && !viewer.isFirstLogin ? likedBy(viewer.id) : Promise.resolve(new Set<string>()),
+    commentsByMoment(),
+  ]);
+  return { liked, comments };
+}
+export type MomentSocial = Awaited<ReturnType<typeof momentSocial>>;
+
 export function toMomentViews(
   rows: MomentRow[],
   viewer: PublicUser | null,
   users: UserRow[],
+  social: MomentSocial,
   tours?: Map<string, TourRow>, // pass to show the tour tag (mixed feed)
 ): MomentView[] {
   const byId = new Map(users.map((u) => [u.id, u]));
   return rows.map((m) => {
     const a = byId.get(m.authorId);
     const t = tours?.get(m.tourId);
+    const comments = social.comments.get(m.id) ?? [];
     return {
       id: m.id,
       author: { name: a?.name ?? "?", avatarUrl: a?.status === "active" ? a.avatarUrl : "" },
@@ -35,6 +48,11 @@ export function toMomentViews(
       tour: t ? { id: t.id, name: t.name, tag: t.tag } : undefined,
       canEdit: !!viewer && !viewer.isFirstLogin && viewer.id === m.authorId,
       canDelete: !!viewer && !viewer.isFirstLogin && (viewer.role === "admin" || viewer.id === m.authorId),
+      canLike: !!viewer && !viewer.isFirstLogin,
+      liked: social.liked.has(m.id),
+      comments: comments.length,
+      // the 2 newest, shown under the moment in a feed (oldest of the two first)
+      latestComments: comments.slice(-2).map((c) => ({ id: c.id, author: byId.get(c.authorId)?.name ?? "?", content: c.content })),
     };
   });
 }

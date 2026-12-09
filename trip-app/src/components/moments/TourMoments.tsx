@@ -2,15 +2,15 @@ import Link from "next/link";
 import { listMoments } from "@/lib/db/moments";
 import type { TourRow } from "@/lib/db/tours";
 import { listUsers, type PublicUser } from "@/lib/db/users";
-import { toMomentViews } from "@/lib/moment-view";
+import { momentSocial, toMomentViews } from "@/lib/moment-view";
 import type { TourPerson } from "@/lib/tour-view";
 import MomentCard from "./MomentCard";
 
 /** Tour tab: newest first. Public; only logged-in people of the tour get a post button. */
 export default async function TourMoments({ tour, people, viewer }: { tour: TourRow; people: TourPerson[]; viewer: PublicUser | null }) {
-  const [moments, users] = await Promise.all([listMoments(tour.id), listUsers()]);
+  const [moments, users, social] = await Promise.all([listMoments(tour.id), listUsers(), momentSocial(viewer)]);
   const canPost = !!viewer && !viewer.isFirstLogin && people.some((p) => p.id === viewer.id);
-  const views = toMomentViews(moments, viewer, users);
+  const views = toMomentViews(moments, viewer, users, social);
   return (
     <div className="space-y-3">
       {canPost && (
