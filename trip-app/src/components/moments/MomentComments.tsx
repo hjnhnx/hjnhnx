@@ -77,7 +77,8 @@ export default function MomentComments({
   const tops = comments.filter((c) => !c.parentId);
   const repliesOf = (id: string) => comments.filter((c) => c.parentId === id);
 
-  // one comment bubble with its meta row; `reply` = a reply (smaller, no "Trả lời")
+  // one comment bubble with its meta row; `reply` = a reply (smaller). Replying to a reply
+  // goes under the same top-level comment.
   const item = (c: CommentView, reply: boolean) => (
     <div key={c.id} className="flex gap-2.5">
       {/* member pages need a login */}
@@ -118,7 +119,7 @@ export default function MomentComments({
             </div>
             <p className="mt-0.5 flex gap-5 px-3 text-xs text-dim">
               <span>{c.when}</span>
-              {!reply && canComment && (
+              {canComment && (
                 <button type="button" onClick={() => setReplying({ to: c, text: "" })} className="font-semibold active:text-ink">
                   Trả lời
                 </button>
@@ -149,7 +150,7 @@ export default function MomentComments({
         <ul className="space-y-3">
           {tops.map((c) => {
             const replies = repliesOf(c.id);
-            const open = replying?.to.id === c.id;
+            const open = !!replying && (replying.to.id === c.id || replying.to.parentId === c.id);
             return (
               <li key={c.id} className="space-y-2">
                 {item(c, false)}
@@ -160,11 +161,11 @@ export default function MomentComments({
                       <div className="space-y-2">
                         <textarea
                           value={replying.text}
-                          onChange={(e) => setReplying({ to: c, text: e.target.value })}
+                          onChange={(e) => setReplying({ to: replying.to, text: e.target.value })}
                           maxLength={MAX_COMMENT}
                           rows={2}
                           autoFocus
-                          placeholder={`Trả lời ${c.author.name}…`}
+                          placeholder={`Trả lời ${replying.to.author.name}…`}
                           className="block w-full resize-none rounded-2xl border border-ember bg-surface px-3 py-2 text-sm outline-none ring-2 ring-ember/25"
                         />
                         <div className="flex justify-end gap-2">

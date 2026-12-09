@@ -63,7 +63,7 @@ export default async function MomentPage({ params }: PageProps<"/moments/[id]">)
               author: { id: c.authorId, name: a?.name ?? "?", avatarUrl: a?.status === "active" ? a.avatarUrl : "" },
               content: c.content,
               when: timeAgo(c.createdAt),
-              canDelete: !!me && (me.id === c.authorId || me.role === "admin"),
+              canDelete: me?.id === c.authorId,
               // the author may fix it for 5 minutes (the page hides the button when time is up)
               editUntil: me?.id === c.authorId ? Date.parse(c.createdAt) + COMMENT_EDIT_MS : 0,
             };
