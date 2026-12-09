@@ -403,7 +403,7 @@ export const MEMBER: Section[] = [
         title: "SOS khi gặp sự cố trên đường",
         steps: [
           <>
-            Khi bạn trong tour <B>🏍 Đang diễn ra</B>, giữa thanh menu có nút đỏ <B>SOS</B>.
+            Giữa thanh menu có nút đỏ <B>SOS</B>. Nút chỉ có tác dụng khi bạn đang trong một tour <B>🏍 Đang diễn ra</B>.
           </>,
           <>
             Bấm nút, chọn sự cố: <B>🔧 Sự cố xe</B>, <B>🤕 Ngã xe</B>, <B>🧭 Bị lạc</B>, <B>⛽ Hết xăng</B>. App tự lấy vị trí (lần đầu cho
@@ -421,7 +421,8 @@ export const MEMBER: Section[] = [
             Mất sóng: bấm <B>✉️ Gửi SMS</B> (soạn sẵn kèm vị trí, gửi admin và dẫn đoàn) hoặc <B>📞 Gọi 115</B>.
           </>,
           <>
-            Chỉ ai đã <B>bật thông báo</B> mới nhận được SOS, nên bật trước mỗi chuyến.
+            Chỉ ai đã <B>bật thông báo</B> mới nhận được SOS. Máy chưa cài app hoặc chưa bật thông báo thì bấm nút SOS sẽ thấy hướng dẫn
+            ngay.
           </>,
           <>
             SOS đang mở hiện ngay trong nút SOS (nhấp nháy kèm số). Admin không đi tour vẫn thấy nút để theo dõi, nhưng không báo sự cố

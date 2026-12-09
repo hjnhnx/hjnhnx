@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Sheet from "@/components/Sheet";
 import { Alert, Button } from "@/components/ui";
 import { currentSubscription, enablePush, isInstalled, isIOS, pushSupported } from "@/lib/push-client";
@@ -15,6 +15,17 @@ const HIDE_DAYS = 3;
 /** Chrome/Edge on Android and desktop offer a one-tap install through this event. */
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
+// The install prompt fires once per page load: keep it here so every PushSetup can use it.
+let deferred: InstallPrompt | null = null;
+const promptListeners = new Set<() => void>();
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault(); // keep it for our own button
+    deferred = e as InstallPrompt;
+    promptListeners.forEach((f) => f());
+  });
+}
+
 function platform(): Platform {
   if (isIOS()) return "ios";
   if (/Android/i.test(navigator.userAgent)) return "android";
@@ -22,10 +33,10 @@ function platform(): Platform {
   return "desktop";
 }
 
-async function need(): Promise<Need | null> {
+async function need(respectHide = true): Promise<Need | null> {
   // Push needs https: nothing to suggest on the LAN dev address.
   if (!window.isSecureContext) return null;
-  if (Number(localStorage.getItem(HIDE_KEY) ?? 0) > Date.now()) return null;
+  if (respectHide && Number(localStorage.getItem(HIDE_KEY) ?? 0) > Date.now()) return null;
   const installed = isInstalled();
   // iPhone browsers can't take push at all; elsewhere a browser tab with push already on is fine.
   if (!installed && (isIOS() || !pushSupported())) return "install";
@@ -124,46 +135,38 @@ function InstallSteps({ os, canPrompt, onPrompt }: { os: Platform; canPrompt: bo
 }
 
 /**
- * A line above the bottom menu for logged-in people who would miss an SOS: in a browser tab it
- * leads to installing the app (steps for this phone/computer), in the installed app without
- * notifications it explains why and turns them on. "×" hides it for a few days.
+ * What this device still needs to receive SOS: install steps (for this phone/computer), a button
+ * to turn notifications on, or how to unblock them. Nothing once it's all set.
  */
-export default function PushNudge() {
+export function PushSetup({ boxed = false, onDone }: { boxed?: boolean; onDone?: () => void }) {
   const [state, setState] = useState<Need | null>(null);
-  const [open, setOpen] = useState(false);
   const [os, setOs] = useState<Platform>("desktop");
-  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(deferred);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    need().then(
+    need(false).then(
       (n) => {
         setOs(platform());
         setState(n);
       },
       () => setState(null),
     );
-    const onPrompt = (e: Event) => {
-      e.preventDefault(); // keep it for our own button
-      setInstallPrompt(e as InstallPrompt);
+    const onPrompt = () => setInstallPrompt(deferred);
+    const onInstalled = () => {
+      setState(null);
+      onDone?.();
     };
-    const onInstalled = () => setState(null);
-    window.addEventListener("beforeinstallprompt", onPrompt);
+    promptListeners.add(onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
+      promptListeners.delete(onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [onDone]);
 
   if (!state) return null;
-
-  const hide = () => {
-    localStorage.setItem(HIDE_KEY, String(Date.now() + HIDE_DAYS * 86_400_000));
-    setState(null);
-    setOpen(false);
-  };
 
   const enable = async () => {
     setBusy(true);
@@ -173,15 +176,73 @@ export default function PushNudge() {
     if ("denied" in r) return setState("denied");
     if ("error" in r) return setError(r.error);
     setState(null);
-    setOpen(false);
+    onDone?.();
   };
 
   const install = async () => {
     if (!installPrompt) return;
     await installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
+    deferred = null;
     setInstallPrompt(null);
-    if (outcome === "accepted") setOpen(false);
+    if (outcome === "accepted") onDone?.();
+  };
+
+  return (
+    <div className={boxed ? "space-y-3 rounded-2xl bg-gold/10 p-3 ring-1 ring-gold/30" : "space-y-3"}>
+      {boxed && (
+        <p className="text-sm font-semibold text-gold">
+          {state === "install" ? "📲 Cài app để nhận SOS của anh em" : "🔔 Máy này chưa bật thông báo nên sẽ không nhận được SOS"}
+        </p>
+      )}
+      {state === "install" && (
+        <>
+          <p className="text-sm text-dim">
+            {os === "ios"
+              ? "Trên iPhone, chỉ app đã cài vào màn hình chính mới nhận được thông báo."
+              : "Cài app lên máy để mở nhanh như app thường và nhận thông báo kể cả khi không mở trang."}
+          </p>
+          <InstallSteps os={os} canPrompt={!!installPrompt} onPrompt={install} />
+        </>
+      )}
+      {state === "enable" && (
+        <Button className="w-full !py-3.5" disabled={busy} onClick={enable}>
+          {busy ? "Đang bật…" : "🔔 Bật thông báo trên máy này"}
+        </Button>
+      )}
+      {state === "denied" && (
+        <Alert kind="info">
+          Máy đang chặn thông báo của app. Vào <b>Cài đặt</b> của điện thoại → <b>Thông báo</b> → <b>Ride or Die</b>, cho phép rồi mở lại
+          app.
+        </Alert>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </div>
+  );
+}
+
+/**
+ * A line above the bottom menu for logged-in people who would miss an SOS: it opens why it
+ * matters and PushSetup. "×" hides it for a few days.
+ */
+export default function PushNudge() {
+  const [state, setState] = useState<Need | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    need().then(setState, () => setState(null));
+  }, []);
+
+  const done = useCallback(() => {
+    setState(null);
+    setOpen(false);
+  }, []);
+
+  if (!state) return null;
+
+  const hide = () => {
+    localStorage.setItem(HIDE_KEY, String(Date.now() + HIDE_DAYS * 86_400_000));
+    done();
   };
 
   return (
@@ -206,32 +267,10 @@ export default function PushNudge() {
         open={open}
         onClose={() => setOpen(false)}
         title={state === "install" ? "📲 Cài app Ride or Die" : "🔔 Vì sao nên bật thông báo?"}
-        locked={busy}
       >
         <div className="space-y-3">
           <Why />
-          {state === "install" && (
-            <>
-              <p className="text-sm text-dim">
-                {os === "ios"
-                  ? "Trên iPhone, chỉ app đã cài vào màn hình chính mới nhận được thông báo."
-                  : "Cài app lên máy để mở nhanh như app thường và nhận thông báo kể cả khi không mở trang."}
-              </p>
-              <InstallSteps os={os} canPrompt={!!installPrompt} onPrompt={install} />
-            </>
-          )}
-          {state === "enable" && (
-            <Button className="w-full !py-3.5" disabled={busy} onClick={enable}>
-              {busy ? "Đang bật…" : "🔔 Bật thông báo trên máy này"}
-            </Button>
-          )}
-          {state === "denied" && (
-            <Alert kind="info">
-              Máy đang chặn thông báo của app. Vào <b>Cài đặt</b> của điện thoại → <b>Thông báo</b> → <b>Ride or Die</b>, cho phép rồi mở
-              lại app.
-            </Alert>
-          )}
-          {error && <Alert>{error}</Alert>}
+          <PushSetup onDone={done} />
           <button type="button" onClick={hide} className="block w-full py-1 text-center text-sm text-dim">
             Để sau, nhắc lại sau {HIDE_DAYS} ngày
           </button>

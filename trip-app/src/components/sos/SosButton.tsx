@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { sendSos } from "@/app/actions/sos";
 import Sheet from "@/components/Sheet";
+import { PushSetup } from "@/components/PushNudge";
 import { Alert, Button } from "@/components/ui";
 import { mapsUrl, SOS_KINDS, type SosKind } from "@/lib/sos";
 
@@ -26,12 +27,14 @@ const LOCATE_ERRORS: Record<number, string> = {
  */
 export default function SosButton({
   canSend,
+  watching = false,
   tourName,
   myName,
   smsPhones,
   alerts = [],
 }: {
   canSend: boolean; // on an ongoing tour
+  watching?: boolean; // an admin while some tour is on (sees its SOS, can't report)
   alerts?: SosAlertItem[]; // open SOS, listed at the top of the sheet
   tourName?: string;
   myName: string;
@@ -167,7 +170,9 @@ export default function SosButton({
               <Alert kind="info">
                 {alerts.length > 0
                   ? "Bạn không tham gia tour đang diễn ra nên không báo sự cố được, nhưng vẫn xem và hỗ trợ được các SOS ở trên."
-                  : "Bạn không tham gia tour đang diễn ra nên không báo sự cố được. Khi có ai trong đoàn gửi SOS, bạn sẽ thấy ở đây."}
+                  : watching
+                    ? "Bạn không tham gia tour đang diễn ra nên không báo sự cố được. Khi có ai trong đoàn gửi SOS, bạn sẽ thấy ở đây."
+                    : "Bạn đang không ở trong tour nào đang diễn ra nên nút SOS chưa có tác dụng. Khi đang đi tour, bấm nút này để báo sự cố cho cả đoàn."}
               </Alert>
             ) : (
               <>
@@ -187,6 +192,8 @@ export default function SosButton({
                 <p className="text-center text-xs text-dim">Chọn sự cố, app gửi kèm vị trí của bạn cho người trong tour và admin.</p>
               </>
             )}
+            {/* this device would miss the group's SOS: install the app / turn notifications on */}
+            <PushSetup boxed />
           </div>
         ) : (
           <div className="space-y-3">
