@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
 import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
-import { drawBike, drawKimAnh, drawRider, wheelsOf } from "@/lib/moto-draw";
+import { drawBike, drawKimAnh, drawRider, drawVinh, wheelsOf } from "@/lib/moto-draw";
 import { MOTO_SKILLS } from "@/lib/moto-skills";
 import { MOTO_BIKES, rankingUrl, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
 import GuestNote from "./GuestNote";
@@ -24,7 +24,10 @@ const ROAD = 80; // the road's depth (lane marks, and the hint written on it)
 function setWorld(aspect: number) {
   W = aspect > 1.2 ? 380 : 480;
   H = Math.max(260, Math.min(1000, W * aspect));
-  GROUND = Math.round(Math.min(H - ROAD - 10, H * 0.78));
+  // the road sits 50 px higher than it could: room under it for the thumbs, which then hide nothing
+  // (less on a short, sideways screen, which needs the sky for jumps)
+  const thumbs = Math.min(50, H * 0.1);
+  GROUND = Math.round(Math.min(H - ROAD - 10, H * 0.78) - thumbs);
 }
 const BX = 96; // the bike's x (centre of its wheelbase)
 const SCALE = 0.95; // bike drawing scale
@@ -38,7 +41,7 @@ const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a highe
 const FLIP_TIME = 0.5; // s for a full backflip
 const SPEED_MIN = 320;
 const SPEED_MAX = 720;
-const SPEED_GAIN = 4; // px/s faster every second: top speed after ~100 s
+const SPEED_GAIN = 3; // px/s faster every second: top speed after ~133 s
 const PX_PER_POINT = 40; // distance points
 const FLIP_POINTS = 10;
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
@@ -46,7 +49,7 @@ const MUD_SLOW = 0.65; // speed in water or mud…
 const MUD_JUMP = 0.72; // … and how high you can jump out of it
 const FLAT_SLOW = 0.6; // speed with a nail in the tyre
 const QUIZ_EVERY = 1000; // Kim Anh shows up at every thousand points…
-const QUIZ_TIME = 6; // … gives this long to answer…
+const QUIZ_TIME = 7; // … gives this long to answer…
 const QUIZ_PENALTY = 300; // … and knocks this much off a wrong answer (with the rider)
 const KIM_IN = 0.45; // s for her to walk up
 const KIM_OUT = 0.5; // s for her to walk off
@@ -82,9 +85,32 @@ type Obstacle = {
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string };
 type Popup = { text: string; x: number; y: number; life: number; color?: string };
 type Wave = { x: number; y: number; r: number; life: number; color: string };
-type Quiz = { text: string; answer: number; choices: number[] };
+/** Kim Anh's sum (one right answer), or Vinh's question (no right answer: every one ends in a punch). */
+type Quiz = { who: "kim" | "vinh"; text: string; answer?: number; choices: (number | string)[] };
+const VINH_ASKS: Quiz = { who: "vinh", text: "Sao lại gặp Kim Anh?", choices: ["Vô tình", "Rủ đi chơi"] };
+/** Vinh's comeback to each answer (and to none). */
+const VINH_REPLY: Record<string, string> = { "Vô tình": "VÔ TÌNH À? 😤", "Rủ đi chơi": "RỦ ĐI CHƠI?! 😡", "": "IM LẶNG À? 😤" };
 /** Kim Anh's visit: walking up, asking, punching, walking off. The world waits for her. */
-type Kim = { stage: "in" | "ask" | "punch" | "out"; t: number; x: number; quiz: Quiz; left: number; hit: boolean };
+type Kim = {
+  /** Kim Anh asks a sum; Vinh (for a walker) asks why, knocks every point away, then hands over a random ride. */
+  who: "kim" | "vinh";
+  stage: "in" | "ask" | "gift" | "punch" | "out";
+  t: number;
+  x: number;
+  quiz?: Quiz;
+  left: number;
+  hit: boolean;
+  /** Vinh's present */
+  prize?: MotoBike;
+};
+const WALK_PACE = 1.5; // on foot, ×the world's speed
+const WALK_SPRINT = 3; // … while sprinting (its points ×1.5 too)
+const GIFT_TIME = 1.2; // s showing off the new ride before Vinh walks off
+/** Any ride but walking, at random. */
+const randomRide = () => {
+  const rides = (Object.keys(MOTO_BIKES) as MotoBike[]).filter((b) => b !== "dibo");
+  return rides[Math.floor(Math.random() * rides.length)];
+};
 
 /** A quick sum with two-digit numbers, and four answers to pick from. */
 function makeQuiz(): Quiz {
@@ -100,7 +126,7 @@ function makeQuiz(): Quiz {
   }
   for (let d = 3; wrong.size < 3; d++) wrong.add(answer + d);
   const choices = [answer, ...wrong].sort(() => Math.random() - 0.5);
-  return { text: `${x} ${plus ? "+" : "−"} ${y}`, answer, choices };
+  return { who: "kim", text: `${x} ${plus ? "+" : "−"} ${y}`, answer, choices };
 }
 
 /** What a tractor can smash, or a shield break. */
@@ -348,7 +374,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
   const skillRef = useRef<HTMLButtonElement | null>(null);
   const quizBar = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>("pick");
-  const [bike, setBike] = useState<MotoBike>("r15");
+  const [bike, setBike] = useState<MotoBike>("r15"); // picked: the board the run counts for
+  const [riding, setRiding] = useState<MotoBike>("r15"); // ridden now (a walker gets a ride on the way)
   const [score, setScore] = useState(0);
   const [result, setResult] = useState<SoloResult | null>(null);
   const [saving, setSaving] = useState(false);
@@ -361,7 +388,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
 
   const s = useRef({
     phase: "pick" as Phase,
-    bike: "r15" as MotoBike,
+    bike: "r15" as MotoBike, // ridden now
+    board: "r15" as MotoBike, // picked: records and ranking
     y: 0, // height above the road
     vy: 0,
     rot: 0, // nose up = positive
@@ -451,6 +479,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       kim: null,
       nextQuiz: QUIZ_EVERY,
     });
+    s.current.bike = s.current.board;
+    setRiding(s.current.board);
     setQuiz(null);
     setScore(0);
     setTricks(0);
@@ -461,7 +491,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
   }, []);
   // full screen while riding (where the browser allows it; the page covers the screen anyway)
   const ride = () => {
-    s.current.bike = bike;
+    s.current.board = bike;
     toReady();
     document.documentElement.requestFullscreen?.().catch(() => {});
   };
@@ -500,12 +530,12 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       const ms = Date.now() - st.startedAt;
       setScore(final);
       setPhase("dead");
-      const key = localBestKey(st.bike);
+      const key = localBestKey(st.board);
       if (final > (Number(localStorage.getItem(key)) || 0)) localStorage.setItem(key, String(final));
-      setBests((b) => ({ ...b, [st.bike]: Math.max(b[st.bike] ?? 0, final) }));
+      setBests((b) => ({ ...b, [st.board]: Math.max(b[st.board] ?? 0, final) }));
       if (final > 0 && !guest) {
         setSaving(true);
-        submitSoloScore("moto", final, ms, st.bike)
+        submitSoloScore("moto", final, ms, st.board)
           .then((r) => {
             setResult(r);
             if ("record" in r && r.weekBest === final) router.refresh();
@@ -605,13 +635,17 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
 
   /** An answer to Kim Anh (or none, when time runs out). */
   const answer = useCallback(
-    (n: number | null) => {
+    (n: number | string | null) => {
       const st = s.current;
       const kim = st.kim;
-      if (!kim || kim.stage !== "ask") return;
+      if (!kim?.quiz || kim.stage !== "ask") return;
       setQuiz(null);
       kim.t = 0;
-      if (n === kim.quiz.answer) {
+      if (kim.who === "vinh") {
+        // whatever the answer, Vinh punches
+        kim.stage = "punch";
+        st.popups.push({ text: VINH_REPLY[n ?? ""] ?? VINH_REPLY[""], x: kim.x, y: GROUND - 125, life: 1.4, color: "#7dd3fc" });
+      } else if (n === kim.quiz.answer) {
         kim.stage = "out";
         st.popups.push({ text: "ĐÚNG RỒI! 👍", x: kim.x, y: GROUND - 120, life: 1.2, color: "#4ade80" });
         sfx.trick();
@@ -633,8 +667,9 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     const down = (e: KeyboardEvent) => {
       // keys 1–4 answer Kim Anh
       const kim = s.current.kim;
-      if (kim?.stage === "ask" && /^Digit[1-4]$/.test(e.code)) {
-        answer(kim.quiz.choices[Number(e.code.slice(5)) - 1]);
+      if (kim?.quiz && kim.stage === "ask" && /^Digit[1-4]$/.test(e.code)) {
+        const c = kim.quiz.choices[Number(e.code.slice(5)) - 1];
+        if (c !== undefined) answer(c);
         return;
       }
       if (e.key === "Shift") {
@@ -670,6 +705,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     // Kim Anh's photo (public/game/kim-anh.jpg); she has a drawn face until it's there
     const face = new Image();
     face.src = "/game/kim-anh.jpg";
+    const vinhFace = new Image();
+    vinhFace.src = "/game/vinh.jpg";
 
     const hills = (n: number, lo: number, hi: number) => Array.from({ length: n }, () => rand(lo, hi));
     // heights above the road, so they follow the screen's size
@@ -1053,9 +1090,14 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
             kim.stage = "ask";
             kim.t = 0;
             kim.left = QUIZ_TIME;
-            setQuiz(kim.quiz);
+            setQuiz(kim.quiz ?? null);
             sfx.ready();
             buzz(40);
+          }
+        } else if (kim.stage === "gift") {
+          if (kim.t >= GIFT_TIME) {
+            kim.stage = "out";
+            kim.t = 0;
           }
         } else if (kim.stage === "ask") {
           kim.left -= dt;
@@ -1065,21 +1107,53 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           kim.x = home + (BX + 50 - home) * Math.min(1, kim.t / KIM_LUNGE);
           if (!kim.hit && kim.t >= KIM_LUNGE) {
             kim.hit = true;
-            st.bonus -= QUIZ_PENALTY;
             st.shake = 0.35;
-            st.popups.push({ text: "BỐP! 👊", x: BX + 30, y: GROUND - 110, life: 1.2, color: "#f472b6" });
-            st.popups.push({ text: `−${QUIZ_PENALTY}`, x: BX + 10, y: GROUND - 140, life: 1.6, color: "#f87171" });
+            st.popups.push({ text: "BỐP! 👊", x: BX + 30, y: GROUND - 110, life: 1.2, color: kim.who === "vinh" ? "#7dd3fc" : "#f472b6" });
+            if (kim.who === "vinh") {
+              // every point gone: the run starts again from nothing (on the ride that comes next)
+              Object.assign(st, { dist: 0, bonus: 0, tricks: 0, speed: SPEED_MIN, nextQuiz: QUIZ_EVERY, nextAt: 600 });
+              setTricks(0);
+              st.popups.push({ text: "BAY HẾT ĐIỂM! 💸", x: BX + 40, y: GROUND - 140, life: 1.8, color: "#f87171" });
+            } else {
+              st.bonus -= QUIZ_PENALTY;
+              st.popups.push({ text: `−${QUIZ_PENALTY}`, x: BX + 10, y: GROUND - 140, life: 1.6, color: "#f87171" });
+            }
             burst(st, BX + 20, GROUND - 60, ["#fde047", "#f472b6", "#f8fafc"], 18);
             sfx.crash();
             buzz([80, 40, 120]);
           }
-          if (kim.t >= KIM_LUNGE + FLY + 0.15) {
+          if (kim.t >= KIM_LUNGE + FLY + 0.15 && kim.who === "vinh") {
+            // down from the sky… onto a ride: Vinh's present, at random (the skill fresh)
+            const prize = kim.prize ?? randomRide();
+            kim.stage = "gift";
+            kim.t = 0;
+            st.bike = prize;
+            st.cd = 0;
+            st.active = 0;
+            st.shield = false;
+            setRiding(prize);
+            st.popups.push({
+              text: `🎁 NHẬN XE ${MOTO_BIKES[prize].toUpperCase()}!`,
+              x: W / 2,
+              y: GROUND - 150,
+              life: 1.6,
+              color: "#7dd3fc",
+            });
+            burst(st, BX, GROUND - 40, ["#7dd3fc", "#fde047", "#f8fafc"], 24);
+            sfx.trick();
+          } else if (kim.t >= KIM_LUNGE + FLY + 0.15) {
             kim.stage = "out";
             kim.t = 0;
           }
         } else {
           kim.x += (W + 80 - kim.x) * Math.min(1, dt * 6);
-          if (kim.t >= KIM_OUT) st.kim = null;
+          if (kim.t >= KIM_OUT) {
+            // a walker meets Vinh next
+            st.kim =
+              kim.who === "kim" && st.bike === "dibo"
+                ? { who: "vinh", stage: "in", t: 0, x: W + 40, quiz: VINH_ASKS, left: 0, hit: false, prize: randomRide() }
+                : null;
+          }
         }
         sfx.engine(0);
         const p = pointsOf(st);
@@ -1104,18 +1178,21 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         st.fogCd = Math.max(0, st.fogCd - dt);
 
         const gdt = dt * (st.bike === "rebel300" && on ? 0.6 : 1); // the world's time
-        const ghost = st.bike === "bicycle" && on;
+        // the bicycle's skill, or on foot (up to the first thousand: then comes a ride)
+        const ghost = (st.bike === "bicycle" && on) || st.bike === "dibo";
         const ducking = st.bike === "r15" && on;
         const wheelieRide = st.bike === "mt15" && on;
         st.mud = Math.max(0, st.mud - gdt);
         st.flat = Math.max(0, st.flat - gdt);
-        const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (ghost ? 0.5 : 1);
+        // on foot nothing stops you, so it goes faster still, and much faster sprinting: Kim Anh in ~30 s at best
+        const walk = st.bike === "dibo" ? (on ? WALK_SPRINT : WALK_PACE) : 1;
+        const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (st.bike === "bicycle" && on ? 0.5 : 1) * walk;
         st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
         const dx = st.speed * pace * gdt;
         st.dist += dx;
         st.scroll += dx;
         st.spin += dx / 12;
-        if (ducking) st.bonus += (dx / PX_PER_POINT) * 0.5;
+        if (ducking || (st.bike === "dibo" && on)) st.bonus += (dx / PX_PER_POINT) * 0.5;
 
         // jump
         const g = st.holding && st.vy > 0 ? GRAVITY * HOLD_GRAVITY : GRAVITY;
@@ -1301,7 +1378,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         }
 
         // exhaust puffs
-        if (st.y < 1 && Math.random() < 0.5) {
+        if (st.y < 1 && st.bike !== "dibo" && Math.random() < 0.5) {
           const [rw] = wheelsOf(st.bike);
           st.particles.push({
             x: BX + (rw.x - 8) * SCALE,
@@ -1325,9 +1402,11 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           st.holding = false;
           st.wheelie = 0;
           st.rot = 0;
-          st.kim = { stage: "in", t: 0, x: W + 40, quiz: makeQuiz(), left: QUIZ_TIME, hit: false };
+          st.kim = { who: "kim", stage: "in", t: 0, x: W + 40, quiz: makeQuiz(), left: QUIZ_TIME, hit: false };
         }
-        if (st.phase === "playing") sfx.engine((st.speed * pace - SPEED_MIN) / (SPEED_MAX - SPEED_MIN) + (st.y > 0 ? 0.25 : 0));
+        if (st.phase === "playing" && st.bike === "dibo")
+          sfx.engine(null); // no engine on foot
+        else if (st.phase === "playing") sfx.engine((st.speed * pace - SPEED_MIN) / (SPEED_MAX - SPEED_MIN) + (st.y > 0 ? 0.25 : 0));
         const p = pointsOf(st);
         if (p !== shownScore) {
           shownScore = p;
@@ -1562,14 +1641,17 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         ctx.translate(k2.x, GROUND);
         ctx.scale(SCALE * 1.05, SCALE * 1.05);
         const punch = k2.stage === "punch" ? Math.min(1, k2.t / KIM_LUNGE) * (k2.t > KIM_LUNGE + 0.35 ? 0 : 1) : 0;
-        drawKimAnh(ctx, punch, face);
+        const vinh = k2.who === "vinh";
+        if (vinh) drawVinh(ctx, punch, vinhFace);
+        else drawKimAnh(ctx, punch, face);
+        const tag = vinh ? "Vinh" : "Kim Anh";
         ctx.font = "800 11px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.lineWidth = 3;
         ctx.strokeStyle = "rgba(0,0,0,0.6)";
-        ctx.strokeText("Kim Anh", 0, -104);
-        ctx.fillStyle = "#f9a8d4";
-        ctx.fillText("Kim Anh", 0, -104);
+        ctx.strokeText(tag, 0, vinh ? -106 : -104);
+        ctx.fillStyle = vinh ? "#7dd3fc" : "#f9a8d4";
+        ctx.fillText(tag, 0, vinh ? -106 : -104);
         ctx.restore();
       }
 
@@ -1615,13 +1697,13 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     return (
       <div className="space-y-4">
         <p className="text-center text-sm text-dim">Chọn xe của bạn · mỗi xe một kỹ năng, một bảng kỷ lục riêng</p>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           {(Object.keys(MOTO_BIKES) as MotoBike[]).map((b) => (
             <button
               key={b}
               type="button"
               onClick={() => choose(b)}
-              className={`flex flex-col items-center gap-0.5 rounded-2xl bg-surface p-1 pb-1.5 transition ${
+              className={`flex w-[calc((100%-1.5rem)/4)] flex-col items-center gap-0.5 rounded-2xl bg-surface p-1 pb-1.5 transition ${
                 bike === b ? "ring-[3px] ring-ember" : "ring-1 ring-line"
               }`}
             >
@@ -1660,8 +1742,13 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
             trâu 🐕, xe tải 🚛 (giữ để nhảy cao), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️.
           </li>
           <li>
-            Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một phép tính hai chữ số, 6 giây để trả lời. Sai hay hết giờ là bị đấm văng khỏi
+            Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một phép tính hai chữ số, 7 giây để trả lời. Sai hay hết giờ là bị đấm văng khỏi
             xe, <b>−{QUIZ_PENALTY}</b> điểm, rồi chạy tiếp.
+          </li>
+          <li>
+            <b>2 cẳng</b> 🚶: xuyên mọi vật cản tới 1000 điểm và chắc chắn gặp Kim Anh. Sau đó Vinh 🧢 chặn đường hỏi “Sao lại gặp Kim
+            Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới được nhận một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó. 2 cẳng có
+            bảng xếp hạng riêng, không tính vào bảng chung.
           </li>
           <li>Xe chạy càng lâu càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
         </ul>
@@ -1669,7 +1756,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     );
   }
 
-  // riding: the whole screen
+  // riding: the whole screen (with the ride ridden now, a walker's may change on the way)
+  const sk = MOTO_SKILLS[riding];
   return (
     <div
       className="fixed inset-0 z-50 touch-none select-none overflow-hidden bg-black"
@@ -1694,7 +1782,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         >
           ✕
         </button>
-        <span className="mt-2 text-sm font-semibold text-white/70">🏍️ {MOTO_BIKES[bike]}</span>
+        <span className="mt-2 text-sm font-semibold text-white/70">🏍️ {MOTO_BIKES[riding]}</span>
         <span className="flex-1" />
         <div className="text-right">
           <p className="font-mono text-3xl font-black tabular-nums text-white drop-shadow">{String(score).padStart(5, "0")}</p>
@@ -1703,14 +1791,27 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         </div>
       </div>
 
-      {/* Kim Anh's quick sum */}
+      {/* Kim Anh's quick sum, or Vinh's question */}
       {quiz && phase === "playing" && (
         <div className="absolute inset-x-0 top-[16%] flex justify-center px-4" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-4 text-center shadow-xl ring-2 ring-pink-400">
-            <p className="text-sm font-semibold text-pink-300">🙋‍♀️ Kim Anh đố nhanh! Sai là ăn đấm, −{QUIZ_PENALTY}</p>
-            <p className="text-4xl font-black tabular-nums">{quiz.text} = ?</p>
+          <div
+            className={`w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-4 text-center shadow-xl ring-2 ${
+              quiz.who === "vinh" ? "ring-sky-400" : "ring-pink-400"
+            }`}
+          >
+            {quiz.who === "vinh" ? (
+              <>
+                <p className="text-sm font-semibold text-sky-300">🧢 Vinh chặn đường hỏi:</p>
+                <p className="text-3xl font-black">{quiz.text}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-pink-300">🙋‍♀️ Kim Anh đố nhanh! Sai là ăn đấm, −{QUIZ_PENALTY}</p>
+                <p className="text-4xl font-black tabular-nums">{quiz.text} = ?</p>
+              </>
+            )}
             <div className="h-2 overflow-hidden rounded-full bg-white/10">
-              <div ref={quizBar} className="h-full bg-pink-400" style={{ width: "100%" }} />
+              <div ref={quizBar} className={`h-full ${quiz.who === "vinh" ? "bg-sky-400" : "bg-pink-400"}`} style={{ width: "100%" }} />
             </div>
             <div className="grid grid-cols-2 gap-2">
               {quiz.choices.map((c, i) => (
@@ -1722,7 +1823,9 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
                     e.preventDefault();
                     answer(c);
                   }}
-                  className="rounded-xl bg-white/10 py-3 text-2xl font-bold tabular-nums ring-1 ring-line active:bg-pink-500/40"
+                  className={`rounded-xl bg-white/10 py-3 font-bold tabular-nums ring-1 ring-line ${
+                    quiz.who === "vinh" ? "text-lg active:bg-sky-500/40" : "text-2xl active:bg-pink-500/40"
+                  }`}
                 >
                   {c}
                 </button>
@@ -1737,7 +1840,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         <button
           ref={skillRef}
           type="button"
-          aria-label={`Kỹ năng ${skill.name}${cdLeft > 0 ? `, còn ${cdLeft} giây` : ", sẵn sàng"}`}
+          aria-label={`Kỹ năng ${sk.name}${cdLeft > 0 ? `, còn ${cdLeft} giây` : ", sẵn sàng"}`}
           onPointerDown={(e) => {
             e.stopPropagation();
             e.preventDefault();
@@ -1748,15 +1851,13 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
             cdLeft === 0 && !skillOn ? "animate-pulse" : ""
           }`}
           style={{
-            background: `conic-gradient(${skill.color} calc(var(--p, 1) * 1turn), rgba(255,255,255,0.15) 0)`,
-            boxShadow: cdLeft === 0 || skillOn ? `0 0 22px ${skill.color}` : undefined,
+            background: `conic-gradient(${sk.color} calc(var(--p, 1) * 1turn), rgba(255,255,255,0.15) 0)`,
+            boxShadow: cdLeft === 0 || skillOn ? `0 0 22px ${sk.color}` : undefined,
           }}
         >
           <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-black/80 text-white">
-            <span className={`text-2xl leading-none ${cdLeft > 0 && !skillOn ? "opacity-50" : ""}`}>{skill.icon}</span>
-            <span className="mt-0.5 text-[10px] font-bold leading-tight">
-              {skillOn ? "ĐANG BẬT" : cdLeft > 0 ? `${cdLeft}s` : skill.name}
-            </span>
+            <span className={`text-2xl leading-none ${cdLeft > 0 && !skillOn ? "opacity-50" : ""}`}>{sk.icon}</span>
+            <span className="mt-0.5 text-[10px] font-bold leading-tight">{skillOn ? "ĐANG BẬT" : cdLeft > 0 ? `${cdLeft}s` : sk.name}</span>
           </span>
         </button>
       )}
@@ -1766,7 +1867,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           <p className="text-3xl font-black text-white drop-shadow">🏍️ {MOTO_BIKES[bike]}</p>
           <p className="animate-pulse text-lg font-semibold text-white/90">Chạm để chạy</p>
           <p className="text-sm text-white/75">
-            Kỹ năng: {skill.icon} {skill.name} · nút tròn góc phải
+            Kỹ năng: {sk.icon} {sk.name} · nút tròn góc phải
           </p>
         </div>
       )}

@@ -454,7 +454,9 @@ export const MEMBER: Section[] = [
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản, Harley có khiên, xe lăn được ưu tiên dọn đường… Càng xa
             càng nhiều thử thách: đinh, nước, barie, chó và trâu, xe tải, đá rơi, sương mù. Mỗi 1000 điểm Kim Anh ra đố một phép tính, sai
-            là bị đấm văng khỏi xe, −300 điểm. Mỗi xe có bảng kỷ lục riêng.
+            là bị đấm văng khỏi xe, −300 điểm. Chọn <B>2 cẳng</B> (đi bộ) thì xuyên mọi vật cản tới 1000 điểm, gặp Kim Anh, rồi bị Vinh hỏi
+            “Sao lại gặp Kim Anh?” và đấm bay hết điểm (trả lời gì cũng vậy), sau đó mới được nhận một xe ngẫu nhiên và chơi lại từ đầu bằng
+            xe đó (2 cẳng có bảng xếp hạng riêng, không tính vào bảng chung). Mỗi xe có bảng kỷ lục riêng.
           </>,
           <>
             <B>🐺 Ma sói</B> (4–16 người, ngồi cùng nhau): chủ phòng chọn có quản trò thật hay để app tự dẫn, rồi bấm <B>Chia vai</B>. Giữ

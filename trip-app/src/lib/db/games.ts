@@ -2,6 +2,7 @@ import "server-only";
 import { nanoid } from "nanoid";
 import { todayVN } from "@/lib/format";
 import { appendRow, readTable } from "./sheets";
+import { isSoloGame, SOLO_GAMES } from "@/lib/solo-games";
 
 const ids = (raw: string): string[] => {
   try {
@@ -67,8 +68,11 @@ export type SoloScore = { userId: string; best: number; at: string; variant: str
  */
 export async function soloBests(game: string, since?: string, variant?: string): Promise<SoloScore[]> {
   const by = new Map<string, SoloScore>();
+  // the overall board (no variant asked) leaves out the variants that keep a board of their own
+  const apart: readonly string[] = (isSoloGame(game) && SOLO_GAMES[game].apart) || [];
   for (const g of await readTable("GameResults")) {
-    if (g.game !== game || (since && g.playedAt < since) || (variant !== undefined && g.roomCode !== variant)) continue;
+    if (g.game !== game || (since && g.playedAt < since)) continue;
+    if (variant !== undefined ? g.roomCode !== variant : apart.includes(g.roomCode)) continue;
     const score = Number(g.score) || 0;
     const prev = by.get(g.winnerId);
     if (!prev || score > prev.best) by.set(g.winnerId, { userId: g.winnerId, best: score, at: g.playedAt, variant: g.roomCode });

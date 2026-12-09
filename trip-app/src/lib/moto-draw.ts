@@ -4,7 +4,7 @@
 
 import type { MotoBike } from "./solo-games";
 
-type Kind = "sport" | "naked" | "scrambler" | "cruiser" | "adv" | "dirt" | "bobber" | "bicycle" | "tractor" | "wheelchair";
+type Kind = "sport" | "naked" | "scrambler" | "cruiser" | "adv" | "dirt" | "bobber" | "bicycle" | "tractor" | "wheelchair" | "walk";
 /** `jacket`: the rider's (bright, to stand out from the dusk sky and the dark road). */
 type Spec = { kind: Kind; main: string; accent: string; rim: string; helmet: string; jacket: string; extra?: string };
 
@@ -21,6 +21,7 @@ export const BIKE_SPECS: Record<MotoBike, Spec> = {
   bicycle: { kind: "bicycle", main: "#0ea5e9", accent: "#f8fafc", rim: "#cbd5e1", helmet: "#facc15", jacket: "#f472b6" },
   tractor: { kind: "tractor", main: "#b91c1c", accent: "#fde047", rim: "#facc15", helmet: "#a16207", jacket: "#60a5fa" },
   wheelchair: { kind: "wheelchair", main: "#64748b", accent: "#f59e0b", rim: "#cbd5e1", helmet: "#f59e0b", jacket: "#fbbf24" },
+  dibo: { kind: "walk", main: "#22c55e", accent: "#f8fafc", rim: "#e5e7eb", helmet: "#fde68a", jacket: "#34d399" },
 };
 
 /** Wheels: centre x, radius (the centre sits at y = -r). */
@@ -60,6 +61,12 @@ export function wheelsOf(bike: MotoBike): { x: number; r: number }[] {
       return [
         { x: -14, r: 20 },
         { x: 28, r: 10 },
+      ];
+    case "walk":
+      // the feet
+      return [
+        { x: -4, r: 0 },
+        { x: 4, r: 0 },
       ];
     default:
       return [
@@ -360,6 +367,31 @@ export function drawBike(ctx: CanvasRenderingContext2D, bike: MotoBike, spin: nu
       rider(ctx, { hip: [-10, -32], sh: [-12, -52], head: [-11, -59], hand: [-6, -30], knee: [10, -33], foot: [18, -16] }, s);
       break;
     }
+    case "walk": {
+      // on foot: a brisk walker with a backpack and a cap (no ride to fall off: knocked away, nothing stays)
+      if (noRider) break;
+      const edge = "rgba(255,255,255,0.85)";
+      const step = Math.sin(spin * 0.9);
+      const legs: [number, number, number, number][] = [
+        [step * 9, -16, step * 13, 0],
+        [-step * 9, -16, -step * 13, 0],
+      ];
+      for (const [kx, ky, fx, fy] of legs) line(ctx, [0, -34, kx, ky, fx, fy], edge, 7);
+      for (const [kx, ky, fx, fy] of legs) {
+        line(ctx, [0, -34, kx, ky, fx, fy], "#475569", 5);
+        circle(ctx, fx + 2, fy - 1.5, 2.8, "#f8fafc"); // sneakers
+      }
+      poly(ctx, [-12, -56, -4, -58, -4, -38, -12, -40], s.main); // backpack
+      line(ctx, [0, -34, 2, -56], edge, 10);
+      line(ctx, [0, -34, 2, -56], s.jacket, 8);
+      line(ctx, [2, -54, 2 - step * 9, -40, 6 - step * 10, -32], edge, 6);
+      line(ctx, [2, -54, 2 - step * 9, -40, 6 - step * 10, -32], s.jacket, 4); // swinging arm
+      circle(ctx, 3, -63, 7.8, edge);
+      circle(ctx, 3, -63, 6.6, "#f3c9a6");
+      poly(ctx, [-4, -65, 10, -65, 15, -66, 10, -71, -2, -71], "#16a34a"); // cap
+      circle(ctx, 6.5, -63, 1.1, "#1c1917");
+      break;
+    }
   }
   ctx.restore();
   noRider = false;
@@ -457,5 +489,64 @@ export function drawKimAnh(ctx: CanvasRenderingContext2D, punch = 0, face?: HTML
   line(ctx, [sx, sy, hx, hy], "#111113", 4.5);
   circle(ctx, hx, hy, punch > 0 ? 4 : 2.6, "#f3c9a6");
   circle(ctx, hx - (punch > 0 ? 3 : 1.4), hy - 1, 1.3, "#dc2626"); // red nails
+  ctx.restore();
+}
+
+/**
+ * Vinh, standing on the road facing the ride (origin at his feet): a white tee, dark jeans, black riding
+ * gloves and a cap on backwards. `punch` 0…1: his fist going out. `face`: his photo as a big round head.
+ */
+export function drawVinh(ctx: CanvasRenderingContext2D, punch = 0, face?: HTMLImageElement | null) {
+  const edge = "rgba(255,255,255,0.8)";
+  const photo = !!face && face.complete && face.naturalWidth > 0;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // jeans and sneakers
+  line(ctx, [-4, -36, -5, -2], edge, 8);
+  line(ctx, [4, -36, 4, -2], edge, 8);
+  line(ctx, [-4, -36, -5, -2], "#1e3a8a", 6);
+  line(ctx, [4, -36, 4, -2], "#1e3a8a", 6);
+  poly(ctx, [-10, 0, -1, 0, -1, -4, -9, -4], "#f8fafc");
+  poly(ctx, [0, 0, 9, 0, 9, -4, 1, -4], "#f8fafc");
+  // the white tee
+  ctx.beginPath();
+  ctx.roundRect(-11, -68, 22, 34, 5);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fill();
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (photo) {
+    const r = 15;
+    const cy = -84;
+    const side = Math.min(face.naturalWidth, face.naturalHeight);
+    circle(ctx, 0, cy, r + 1.8, "#f8fafc");
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(face, (face.naturalWidth - side) / 2, (face.naturalHeight - side) / 2, side, side, -r, cy - r, r * 2, r * 2);
+    ctx.restore();
+  } else {
+    circle(ctx, 0, -78, 9.6, edge);
+    circle(ctx, 0, -78, 8.6, "#f0c19c");
+    // cap on backwards: the peak sticks out behind
+    ctx.beginPath();
+    ctx.arc(0, -79, 9, Math.PI, 0);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+    poly(ctx, [6, -82, 16, -80, 16, -78, 6, -79], "#111");
+    circle(ctx, -4.5, -78, 1.2, "#1c1917");
+  }
+  // the arm in a black glove: down, or a punch
+  const sx = -6;
+  const sy = -62;
+  const hx = punch > 0 ? sx - 8 - 30 * punch : -8;
+  const hy = punch > 0 ? sy - 2 : -42;
+  line(ctx, [sx, sy, hx, hy], edge, 6);
+  line(ctx, [sx, sy, (sx + hx) / 2, (sy + hy) / 2], "#f8fafc", 4.5); // sleeve
+  line(ctx, [(sx + hx) / 2, (sy + hy) / 2, hx, hy], "#f0c19c", 4);
+  circle(ctx, hx, hy, punch > 0 ? 4.6 : 3, "#0a0a0a"); // glove
   ctx.restore();
 }

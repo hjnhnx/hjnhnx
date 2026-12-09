@@ -14,6 +14,8 @@ type SoloGame = {
   slack: number;
   /** What the player can choose (e.g. the bike), stored with the score. */
   variants?: Record<string, string>;
+  /** Variants with a board of their own, kept off the overall one. */
+  apart?: readonly string[];
 };
 
 export const MOTO_BIKES = {
@@ -29,6 +31,7 @@ export const MOTO_BIKES = {
   bicycle: "Xe đạp",
   tractor: "Máy cày",
   wheelchair: "Xe lăn",
+  dibo: "2 cẳng",
 } as const;
 export type MotoBike = keyof typeof MOTO_BIKES;
 
@@ -52,6 +55,8 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     maxPerSecond: 80,
     slack: 60,
     variants: MOTO_BIKES,
+    // walking hands over to a random bike, wiping the score on the way: its own board only
+    apart: ["dibo"],
   },
 };
 
