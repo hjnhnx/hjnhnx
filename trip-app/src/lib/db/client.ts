@@ -5,9 +5,7 @@ export function getSheetsClient() {
   const key = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
   const spreadsheetId = process.env.GOOGLE_SHEET_ID;
   if (!email || !key || !spreadsheetId) {
-    throw new Error(
-      "Missing GOOGLE_SERVICE_ACCOUNT_EMAIL, GOOGLE_PRIVATE_KEY or GOOGLE_SHEET_ID",
-    );
+    throw new Error("Missing GOOGLE_SERVICE_ACCOUNT_EMAIL, GOOGLE_PRIVATE_KEY or GOOGLE_SHEET_ID");
   }
   const jwt = new auth.JWT({
     email,

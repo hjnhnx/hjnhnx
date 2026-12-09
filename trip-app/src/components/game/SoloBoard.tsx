@@ -1,0 +1,73 @@
+import Avatar from "@/components/Avatar";
+import type { SoloScore } from "@/lib/db/games";
+
+type Users = Map<string, { name: string; avatarUrl: string; status: string }>;
+
+/** A solo game's standings: best score per person (and what they played with), my row highlighted. */
+export default function SoloBoard({
+  rows,
+  byId,
+  me,
+  limit,
+  empty,
+  variants,
+}: {
+  rows: SoloScore[];
+  byId: Users;
+  me: string;
+  limit: number;
+  empty?: string;
+  variants?: Record<string, string>;
+}) {
+  const top = rows.slice(0, limit);
+  if (top.length === 0) {
+    return (
+      <p className="rounded-2xl bg-surface p-4 text-center text-sm text-dim ring-1 ring-line">{empty ?? "Chưa ai chơi. Mở hàng đi!"}</p>
+    );
+  }
+  return (
+    <ol className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+      {top.map((r, i) => {
+        const u = byId.get(r.userId);
+        const mine = r.userId === me;
+        return (
+          <li key={r.userId} className={`flex items-center gap-3 px-3 py-2.5 ${mine ? "bg-ember/10" : ""}`}>
+            <span className={`w-7 text-center font-bold ${i < 3 ? "text-xl" : "text-dim"}`}>{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
+            <Avatar url={u?.status === "active" ? u.avatarUrl : ""} size={i < 3 ? 40 : 32} />
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate font-semibold ${mine ? "text-ember" : ""}`}>
+                {u?.name ?? "?"}
+                {mine && <span className="text-xs font-normal text-dim"> (bạn)</span>}
+              </span>
+              {variants?.[r.variant] && <span className="block truncate text-xs text-dim">🏍️ {variants[r.variant]}</span>}
+            </span>
+            <b className={`tabular-nums ${i === 0 ? "text-2xl text-gold" : "text-lg text-gold/90"}`}>{r.best}</b>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** "Bạn đang hạng 7 · 23 điểm" (or a nudge to play). */
+export function MyRank({ rows, me }: { rows: SoloScore[]; me: string }) {
+  const i = rows.findIndex((r) => r.userId === me);
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-ember/10 px-4 py-3 ring-1 ring-ember/40">
+      <span className="text-2xl">🏍️</span>
+      {i < 0 ? (
+        <p className="text-sm">Bạn chưa có điểm ở bảng này. Chơi một ván để có tên!</p>
+      ) : (
+        <p className="text-sm">
+          Bạn đang <b className="text-ember">hạng {i + 1}</b>/{rows.length} với <b className="text-gold">{rows[i].best}</b> điểm
+          {i > 0 && (
+            <span className="text-dim">
+              {" "}
+              · cần {rows[i - 1].best - rows[i].best + 1} điểm để vượt {i === 1 ? "người dẫn đầu" : "người trên"}
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

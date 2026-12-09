@@ -16,11 +16,7 @@ export default function PasswordField({ label, ...input }: { label: string } & C
           type={show ? "text" : "password"}
           className="w-full rounded-xl border border-line bg-surface py-3 pl-3.5 pr-16 text-base outline-none transition focus:border-ember focus:ring-2 focus:ring-ember/25"
         />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          className="absolute inset-y-0 right-0 px-3.5 text-sm font-medium text-dim"
-        >
+        <button type="button" onClick={() => setShow((s) => !s)} className="absolute inset-y-0 right-0 px-3.5 text-sm font-medium text-dim">
           {show ? "Ẩn" : "Hiện"}
         </button>
       </div>

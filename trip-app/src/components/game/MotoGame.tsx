@@ -1,0 +1,1814 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { submitSoloScore, type SoloResult } from "@/app/actions/games";
+import { Button } from "@/components/ui";
+import { holdMusic } from "@/lib/bg-music";
+import { drawBike, drawKimAnh, drawRider, wheelsOf } from "@/lib/moto-draw";
+import { MOTO_SKILLS } from "@/lib/moto-skills";
+import { MOTO_BIKES, rankingUrl, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
+import GuestNote from "./GuestNote";
+
+/* --------------------------------- the world --------------------------------- */
+
+// The world follows the screen (the game fills it): narrower on a phone held upright, so the
+// ride looks bigger; the road low down, with the hint written on it.
+let W = 480;
+let H = 360;
+let GROUND = 290; // the road's surface
+const ROAD = 80; // the road's depth (lane marks, and the hint written on it)
+/** `aspect`: the screen's height / width. */
+function setWorld(aspect: number) {
+  W = aspect > 1.2 ? 380 : 480;
+  H = Math.max(260, Math.min(1000, W * aspect));
+  GROUND = Math.round(Math.min(H - ROAD - 10, H * 0.78));
+}
+const BX = 96; // the bike's x (centre of its wheelbase)
+const SCALE = 0.95; // bike drawing scale
+const RIDER_H = 68; // the ride's height with its rider, in drawing units
+const DUCK_H = 40; // … lying flat on the tank (R15)
+const AHEAD = 220; // obstacles appear this far past the screen's edge (the GS's lamp sees them coming)
+
+const GRAVITY = 2500; // px/s²
+const JUMP = 800; // px/s
+const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a higher jump
+const FLIP_TIME = 0.5; // s for a full backflip
+const SPEED_MIN = 320;
+const SPEED_MAX = 720;
+const PX_PER_POINT = 40; // distance points
+const FLIP_POINTS = 10;
+const LAND_TOLERANCE = 0.75; // rad off upright that still lands
+const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
+const MUD_SLOW = 0.65; // speed in water or mud…
+const MUD_JUMP = 0.72; // … and how high you can jump out of it
+const FLAT_SLOW = 0.6; // speed with a nail in the tyre
+const QUIZ_EVERY = 1000; // Kim Anh shows up at every thousand points…
+const QUIZ_TIME = 6; // … gives this long to answer…
+const QUIZ_PENALTY = 300; // … and knocks this much off a wrong answer (with the rider)
+const KIM_IN = 0.45; // s for her to walk up
+const KIM_OUT = 0.5; // s for her to walk off
+const KIM_LUNGE = 0.15; // s for her to reach the ride
+const FLY = 1.3; // s the rider spends in the air after the punch
+
+type Phase = "pick" | "ready" | "playing" | "dead";
+type ObstacleKind = "cone" | "cones" | "barrier" | "tyres" | "pothole" | "nails" | "water" | "gate" | "truck" | "dog" | "buffalo" | "rock";
+type Obstacle = {
+  kind: ObstacleKind;
+  x: number;
+  w: number;
+  h: number;
+  /** gate: the bar's underside, above the road */
+  top?: number;
+  /** animals: their own speed towards the ride */
+  vx?: number;
+  /** rock: seconds before it hits the road */
+  fall?: number;
+  /** water: mud instead */
+  mud?: boolean;
+  /** animation clock */
+  t?: number;
+  /** nails / water already met */
+  hit?: boolean;
+  /** no longer dangerous (a shield took it) */
+  safe?: boolean;
+  /** smashed or cleared away */
+  gone?: boolean;
+  /** an animal running off */
+  flee?: boolean;
+};
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string };
+type Popup = { text: string; x: number; y: number; life: number; color?: string };
+type Wave = { x: number; y: number; r: number; life: number; color: string };
+type Quiz = { text: string; answer: number; choices: number[] };
+/** Kim Anh's visit: walking up, asking, punching, walking off. The world waits for her. */
+type Kim = { stage: "in" | "ask" | "punch" | "out"; t: number; x: number; quiz: Quiz; left: number; hit: boolean };
+
+/** A quick sum with two-digit numbers, and four answers to pick from. */
+function makeQuiz(): Quiz {
+  const a = 10 + Math.floor(Math.random() * 90);
+  const b = 10 + Math.floor(Math.random() * 90);
+  const plus = Math.random() < 0.5;
+  const [x, y] = plus ? [a, b] : [Math.max(a, b), Math.min(a, b)];
+  const answer = plus ? x + y : x - y;
+  const wrong = new Set<number>();
+  for (const d of [10, -10, 1, -1, 2, -2, 11, -9, 9, -11]) {
+    if (wrong.size === 3) break;
+    if (Math.random() < 0.6 && answer + d >= 0) wrong.add(answer + d);
+  }
+  for (let d = 3; wrong.size < 3; d++) wrong.add(answer + d);
+  const choices = [answer, ...wrong].sort(() => Math.random() - 0.5);
+  return { text: `${x} ${plus ? "+" : "−"} ${y}`, answer, choices };
+}
+
+/** What a tractor can smash, or a shield break. */
+const SMASHABLE = new Set<ObstacleKind>(["cone", "cones", "barrier", "tyres", "rock", "dog", "buffalo"]);
+const CRASH: Partial<Record<ObstacleKind, string>> = {
+  truck: "Đâm xe tải! 🚛",
+  dog: "Tông phải chó! 🐕",
+  buffalo: "Húc phải trâu! 🐃",
+  rock: "Đá rơi trúng! 🪨",
+  gate: "Đập barie! 🚧",
+  pothole: "Sập ổ gà! 🕳️",
+};
+const DEBRIS: Record<ObstacleKind, string[]> = {
+  cone: ["#f97316", "#f8fafc"],
+  cones: ["#f97316", "#f8fafc"],
+  barrier: ["#dc2626", "#e5e7eb"],
+  tyres: ["#27272a", "#facc15", "#f8fafc"],
+  pothole: ["#57534e", "#a8a29e"],
+  nails: ["#a1a1aa", "#e4e4e7"],
+  water: ["#38bdf8", "#e0f2fe"],
+  gate: ["#dc2626", "#f8fafc"],
+  truck: ["#f1f5f9", "#2563eb", "#f97316"],
+  dog: ["#d97706"],
+  buffalo: ["#52525b"],
+  rock: ["#a8a29e", "#e7e5e4", "#78716c"],
+};
+
+/** My best on a bike, on this phone. */
+const localBestKey = (b: MotoBike) => `moto-best-${b}`;
+const LOCAL_BIKE = "moto-bike";
+
+const TAU = Math.PI * 2;
+/** An angle folded into −π…π. */
+const fold = (a: number) => ((((a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const buzz = (p: number | number[]) => {
+  try {
+    navigator.vibrate?.(p);
+  } catch {
+    /* not supported */
+  }
+};
+const pointsOf = (st: { dist: number; bonus: number }) => Math.max(0, Math.floor(st.dist / PX_PER_POINT + st.bonus));
+/** How high a falling rock still is. */
+const rockAlt = (o: Obstacle) => (o.fall ? ROCK_FALL * o.fall * o.fall : 0);
+
+type World = { particles: Particle[]; popups: Popup[] };
+function burst(st: World, x: number, y: number, colors: string[], n = 14, power = 1) {
+  for (let i = 0; i < n; i++) {
+    st.particles.push({
+      x,
+      y,
+      vx: rand(-200, 260) * power,
+      vy: rand(-340, -60) * power,
+      life: 0.7,
+      max: 0.7,
+      size: rand(2, 5),
+      color: colors[i % colors.length],
+    });
+  }
+}
+/** Out of the way: animals run off, the rest is smashed to bits. */
+function scatter(st: World, o: Obstacle) {
+  if (o.kind === "dog" || o.kind === "buffalo") {
+    o.flee = true;
+    return;
+  }
+  o.gone = true;
+  burst(st, o.x + o.w / 2, GROUND - rockAlt(o) - Math.max(o.h, 8) / 2, DEBRIS[o.kind]);
+}
+
+/* ---------------------------------- sounds ---------------------------------- */
+
+function useSfx() {
+  const ctx = useRef<AudioContext | null>(null);
+  const engine = useRef<{ osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode } | null>(null);
+  const audio = useCallback(() => {
+    ctx.current ??= new AudioContext();
+    if (ctx.current.state === "suspended") ctx.current.resume();
+    return ctx.current;
+  }, []);
+  const tone = useCallback(
+    (from: number, to: number, ms: number, vol: number, type: OscillatorType = "sine", delay = 0) => {
+      try {
+        const c = audio();
+        const t = c.currentTime + delay;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(from, t);
+        o.frequency.exponentialRampToValueAtTime(to, t + ms / 1000);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
+        o.connect(g).connect(c.destination);
+        o.start(t);
+        o.stop(t + ms / 1000);
+      } catch {
+        /* no audio */
+      }
+    },
+    [audio],
+  );
+  return useMemo(
+    () => ({
+      /** The engine's hum, its pitch following the speed (0…1). */
+      engine(level: number | null) {
+        try {
+          const c = audio();
+          if (level == null) {
+            engine.current?.gain.gain.setTargetAtTime(0, c.currentTime, 0.05);
+            const e = engine.current;
+            engine.current = null;
+            if (e) setTimeout(() => (e.osc.stop(), e.osc2.stop()), 300);
+            return;
+          }
+          if (!engine.current) {
+            const osc = c.createOscillator();
+            const osc2 = c.createOscillator();
+            const filter = c.createBiquadFilter();
+            const gain = c.createGain();
+            osc.type = "sawtooth";
+            osc2.type = "square";
+            filter.type = "lowpass";
+            filter.frequency.value = 500;
+            gain.gain.value = 0;
+            osc.connect(filter);
+            osc2.connect(filter);
+            filter.connect(gain).connect(c.destination);
+            osc.start();
+            osc2.start();
+            engine.current = { osc, osc2, gain };
+          }
+          const f = 55 + level * 70;
+          engine.current.osc.frequency.setTargetAtTime(f, c.currentTime, 0.08);
+          engine.current.osc2.frequency.setTargetAtTime(f * 0.5, c.currentTime, 0.08);
+          engine.current.gain.gain.setTargetAtTime(0.035, c.currentTime, 0.1);
+        } catch {
+          /* no audio */
+        }
+      },
+      jump: () => tone(140, 320, 180, 0.12, "sawtooth"),
+      flip: () => tone(500, 900, 120, 0.05, "triangle"),
+      trick: () => {
+        tone(880, 880, 80, 0.07);
+        tone(1175, 1175, 80, 0.07, "sine", 0.08);
+        tone(1568, 1568, 160, 0.07, "sine", 0.16);
+      },
+      crash: () => {
+        tone(180, 40, 450, 0.45);
+        tone(1200, 80, 300, 0.1, "square");
+      },
+      /** Each ride's skill has its own sound. */
+      skill(bike: MotoBike) {
+        switch (bike) {
+          case "r15":
+            tone(300, 1400, 280, 0.08, "sawtooth");
+            break;
+          case "mt15":
+            tone(110, 300, 450, 0.12, "sawtooth");
+            tone(220, 600, 450, 0.04, "square");
+            break;
+          case "tfx":
+            tone(400, 900, 110, 0.08, "triangle");
+            tone(500, 1100, 110, 0.08, "triangle", 0.1);
+            break;
+          case "z1000":
+            tone(140, 50, 800, 0.3, "sawtooth");
+            tone(90, 40, 800, 0.15, "square");
+            break;
+          case "xr190l":
+            tone(150, 900, 300, 0.12);
+            tone(900, 1500, 120, 0.05, "triangle", 0.25);
+            break;
+          case "cl500":
+            tone(1800, 200, 220, 0.05, "square");
+            tone(400, 120, 300, 0.1);
+            break;
+          case "rebel300":
+            tone(700, 120, 900, 0.1);
+            break;
+          case "h48":
+            tone(900, 880, 250, 0.07, "square");
+            tone(1350, 1300, 400, 0.05, "triangle", 0.05);
+            break;
+          case "gs1250":
+            tone(1200, 1200, 150, 0.06);
+            tone(1800, 1800, 300, 0.06, "sine", 0.12);
+            break;
+          case "bicycle":
+            tone(2100, 2050, 120, 0.07);
+            tone(2100, 2050, 160, 0.07, "sine", 0.18);
+            break;
+          case "tractor":
+            tone(196, 190, 350, 0.12, "square");
+            tone(247, 240, 350, 0.08, "square");
+            break;
+          case "wheelchair":
+            [660, 880, 1100, 1320].forEach((f, i) => tone(f, f, 140, 0.06, "sine", i * 0.08));
+            break;
+        }
+      },
+      ready: () => tone(1000, 1500, 90, 0.05, "triangle"),
+      clang: () => {
+        tone(1100, 1000, 300, 0.12, "square");
+        tone(700, 650, 400, 0.08, "triangle");
+      },
+      smash: () => tone(320, 60, 200, 0.16, "square"),
+      hiss: () => tone(3000, 2500, 400, 0.03, "sawtooth"),
+      splash: () => tone(1500, 300, 160, 0.03, "square"),
+      thud: () => tone(120, 40, 220, 0.25),
+    }),
+    [audio, tone],
+  );
+}
+
+/* ------------------------------- bike previews ------------------------------- */
+
+function BikePreview({ bike }: { bike: MotoBike }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current!;
+    const dpr = Math.min(devicePixelRatio || 1, 3);
+    // room for the tallest rider (≈ 77 units up) and the longest ride (≈ 80 wide)
+    c.width = 96 * dpr;
+    c.height = 84 * dpr;
+    const ctx = c.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, 96, 84);
+    ctx.translate(49, 80);
+    ctx.scale(0.92, 0.92);
+    drawBike(ctx, bike, 0.3);
+  }, [bike]);
+  return <canvas ref={ref} className="h-[84px] w-24 max-w-full" />;
+}
+
+/* ----------------------------------- game ----------------------------------- */
+
+/**
+ * "Bốc Đầu": an endless ride. Tap to jump (hold for higher), tap again in the air for a backflip
+ * (+10 if you land it straight, a crash if you don't). Each ride has its own skill on a cooldown;
+ * the road gets harder the further you go (nails, water, a toll gate, animals, trucks, rocks, fog).
+ */
+/** `guest`: not logged in: records stay on this phone, nothing is sent. */
+export default function MotoGame({ initialBests, guest = false }: { initialBests: Record<string, number>; guest?: boolean }) {
+  const router = useRouter();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const skillRef = useRef<HTMLButtonElement | null>(null);
+  const quizBar = useRef<HTMLDivElement | null>(null);
+  const [phase, setPhase] = useState<Phase>("pick");
+  const [bike, setBike] = useState<MotoBike>("r15");
+  const [score, setScore] = useState(0);
+  const [result, setResult] = useState<SoloResult | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [bests, setBests] = useState<Record<string, number>>(initialBests); // my record per bike
+  const [tricks, setTricks] = useState(0);
+  const [cdLeft, setCdLeft] = useState(0); // whole seconds before the skill is back
+  const [skillOn, setSkillOn] = useState(false);
+  const [quiz, setQuiz] = useState<Quiz | null>(null); // Kim Anh's question on screen
+  const sfx = useSfx();
+
+  const s = useRef({
+    phase: "pick" as Phase,
+    bike: "r15" as MotoBike,
+    y: 0, // height above the road
+    vy: 0,
+    rot: 0, // nose up = positive
+    flipping: false,
+    flips: 0, // done in this jump
+    holding: false,
+    wheelie: 0, // s left of the landing wheelie
+    spin: 0,
+    speed: SPEED_MIN,
+    dist: 0,
+    bonus: 0,
+    tricks: 0,
+    obstacles: [] as Obstacle[],
+    nextAt: 600,
+    particles: [] as Particle[],
+    popups: [] as Popup[],
+    waves: [] as Wave[],
+    scroll: 0,
+    startedAt: 0,
+    deadAt: 0,
+    shake: 0,
+    crashRot: 0,
+    cd: 0, // s before the skill is back
+    active: 0, // s left of the skill's effect
+    shield: false, // Harley's
+    fog: 0, // s left of the fog
+    fogCd: 0,
+    fogVis: 0, // how thick it looks (fades in and out)
+    mud: 0, // s left of the slow, low jumps after water or mud
+    flat: 0, // s left of the slow after nails
+    kim: null as Kim | null,
+    nextQuiz: QUIZ_EVERY,
+  });
+
+  useEffect(() => {
+    const saved = localStorage.getItem(LOCAL_BIKE);
+    const local = Object.fromEntries(
+      (Object.keys(MOTO_BIKES) as MotoBike[]).map((b) => [b, Number(localStorage.getItem(localBestKey(b))) || 0]),
+    );
+    setTimeout(() => {
+      if (saved && saved in MOTO_BIKES) setBike(saved as MotoBike);
+      setBests((cur) => Object.fromEntries(Object.keys(MOTO_BIKES).map((b) => [b, Math.max(cur[b] ?? 0, local[b] ?? 0)])));
+    }, 0);
+  }, [initialBests]);
+
+  useEffect(() => {
+    holdMusic(true);
+    return () => {
+      holdMusic(false);
+      sfx.engine(null);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, [sfx]);
+
+  const choose = (b: MotoBike) => {
+    setBike(b);
+    localStorage.setItem(LOCAL_BIKE, b);
+  };
+  const toReady = useCallback(() => {
+    Object.assign(s.current, {
+      phase: "ready",
+      y: 0,
+      vy: 0,
+      rot: 0,
+      flipping: false,
+      flips: 0,
+      holding: false,
+      wheelie: 0,
+      speed: SPEED_MIN,
+      dist: 0,
+      bonus: 0,
+      tricks: 0,
+      obstacles: [],
+      nextAt: 600,
+      particles: [],
+      popups: [],
+      waves: [],
+      shake: 0,
+      cd: 0,
+      active: 0,
+      shield: false,
+      fog: 0,
+      fogCd: 0,
+      fogVis: 0,
+      mud: 0,
+      flat: 0,
+      kim: null,
+      nextQuiz: QUIZ_EVERY,
+    });
+    setQuiz(null);
+    setScore(0);
+    setTricks(0);
+    setCdLeft(0);
+    setSkillOn(false);
+    setResult(null);
+    setPhase("ready");
+  }, []);
+  // full screen while riding (where the browser allows it; the page covers the screen anyway)
+  const ride = () => {
+    s.current.bike = bike;
+    toReady();
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  const backToPick = () => {
+    s.current.phase = "pick";
+    sfx.engine(null);
+    setPhase("pick");
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+
+  const die = useCallback(
+    (why: string) => {
+      const st = s.current;
+      if (st.phase !== "playing") return;
+      st.phase = "dead";
+      st.deadAt = performance.now();
+      st.shake = 0.4;
+      st.crashRot = st.rot;
+      sfx.engine(null);
+      sfx.crash();
+      buzz([150, 60, 150]);
+      for (let i = 0; i < 26; i++) {
+        st.particles.push({
+          x: BX,
+          y: GROUND - st.y - 20,
+          vx: rand(-220, 220),
+          vy: rand(-320, -40),
+          life: 0.8,
+          max: 0.8,
+          size: rand(2, 5),
+          color: i % 3 ? "#f97316" : "#fde68a",
+        });
+      }
+      st.popups.push({ text: why, x: BX + 40, y: GROUND - st.y - 70, life: 1.4 });
+      const final = pointsOf(st);
+      const ms = Date.now() - st.startedAt;
+      setScore(final);
+      setPhase("dead");
+      const key = localBestKey(st.bike);
+      if (final > (Number(localStorage.getItem(key)) || 0)) localStorage.setItem(key, String(final));
+      setBests((b) => ({ ...b, [st.bike]: Math.max(b[st.bike] ?? 0, final) }));
+      if (final > 0 && !guest) {
+        setSaving(true);
+        submitSoloScore("moto", final, ms, st.bike)
+          .then((r) => {
+            setResult(r);
+            if ("record" in r && r.weekBest === final) router.refresh();
+          })
+          .catch(() => setResult({ error: "Không lưu được điểm (mất mạng?)" }))
+          .finally(() => setSaving(false));
+      }
+    },
+    [sfx, router, guest],
+  );
+
+  const jump = useCallback(
+    (power: number) => {
+      const st = s.current;
+      st.vy = JUMP * power;
+      st.flips = 0;
+      st.wheelie = 0;
+      sfx.jump();
+    },
+    [sfx],
+  );
+
+  /** Finger (or key) down: start, jump, or flip in the air. */
+  const press = useCallback(() => {
+    const st = s.current;
+    if (st.phase === "ready") {
+      st.phase = "playing";
+      st.startedAt = Date.now();
+      setPhase("playing");
+    }
+    if (st.phase !== "playing" || st.kim) return;
+    st.holding = true;
+    if (st.y <= 0.5 && st.vy <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
+    else if (!st.flipping && st.y > 12) {
+      st.flipping = true;
+      sfx.flip();
+    }
+  }, [sfx, jump]);
+  const release = useCallback(() => {
+    s.current.holding = false;
+  }, []);
+
+  /** The ride's own skill (the round button, or Shift). */
+  const fire = useCallback(() => {
+    const st = s.current;
+    if (st.phase !== "playing" || st.cd > 0 || st.kim) return;
+    const sk = MOTO_SKILLS[st.bike];
+    const grounded = st.y <= 0.5 && st.vy <= 0;
+    // the TFX's second jump needs a first one: on the road it's a plain jump, the skill kept
+    if (st.bike === "tfx" && grounded) {
+      jump(st.mud > 0 ? MUD_JUMP : 1);
+      return;
+    }
+    st.cd = sk.cooldown;
+    st.active = sk.duration;
+    sfx.skill(st.bike);
+    buzz(30);
+    st.popups.push({ text: `${sk.icon} ${sk.name.toUpperCase()}!`, x: BX + 60, y: GROUND - st.y - 100, life: 1.2, color: sk.color });
+    const onScreen = st.obstacles.filter((o) => o.x < W + 10 && !o.gone && !o.flee);
+    switch (st.bike) {
+      case "tfx":
+        st.vy = JUMP * 0.95;
+        burst(st, BX, GROUND - st.y, [sk.color, "#f8fafc"], 10, 0.6);
+        break;
+      case "xr190l":
+        if (grounded) jump(1.5);
+        else st.vy = Math.max(st.vy, JUMP * 1.15);
+        break;
+      case "mt15":
+        st.wheelie = 0;
+        break;
+      case "h48":
+        st.shield = true;
+        break;
+      case "z1000":
+        st.waves.push({ x: BX, y: GROUND - st.y - 30, r: 20, life: 0.6, color: sk.color });
+        for (const o of onScreen) {
+          if (o.kind === "dog" || o.kind === "buffalo" || o.kind === "rock") {
+            scatter(st, o);
+            st.popups.push({
+              text: o.kind === "rock" ? "VỠ!" : "CHẠY!",
+              x: o.x + o.w / 2,
+              y: GROUND - o.h - 30,
+              life: 0.9,
+              color: sk.color,
+            });
+          }
+        }
+        break;
+      case "wheelchair":
+        st.waves.push({ x: BX, y: GROUND - st.y - 30, r: 20, life: 0.8, color: sk.color });
+        for (const o of onScreen) scatter(st, o);
+        if (onScreen.length) st.popups.push({ text: "NHƯỜNG ĐƯỜNG! ♿", x: W / 2, y: GROUND - 140, life: 1.3, color: sk.color });
+        break;
+    }
+  }, [sfx, jump]);
+
+  /** An answer to Kim Anh (or none, when time runs out). */
+  const answer = useCallback(
+    (n: number | null) => {
+      const st = s.current;
+      const kim = st.kim;
+      if (!kim || kim.stage !== "ask") return;
+      setQuiz(null);
+      kim.t = 0;
+      if (n === kim.quiz.answer) {
+        kim.stage = "out";
+        st.popups.push({ text: "ĐÚNG RỒI! 👍", x: kim.x, y: GROUND - 120, life: 1.2, color: "#4ade80" });
+        sfx.trick();
+      } else {
+        kim.stage = "punch";
+        st.popups.push({
+          text: n == null ? "HẾT GIỜ! ⏰" : `SAI! = ${kim.quiz.answer}`,
+          x: kim.x,
+          y: GROUND - 120,
+          life: 1.2,
+          color: "#f87171",
+        });
+      }
+    },
+    [sfx],
+  );
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      // keys 1–4 answer Kim Anh
+      const kim = s.current.kim;
+      if (kim?.stage === "ask" && /^Digit[1-4]$/.test(e.code)) {
+        answer(kim.quiz.choices[Number(e.code.slice(5)) - 1]);
+        return;
+      }
+      if (e.key === "Shift") {
+        if (!e.repeat) fire();
+        return;
+      }
+      if (e.code !== "Space" && e.code !== "ArrowUp") return;
+      e.preventDefault();
+      if (e.repeat) return;
+      const st = s.current;
+      if (st.phase === "dead") {
+        if (performance.now() - st.deadAt > 700) toReady();
+      } else if (st.phase !== "pick") press();
+    };
+    const up = (e: KeyboardEvent) => (e.code === "Space" || e.code === "ArrowUp") && release();
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+    };
+  }, [press, release, toReady, fire, answer]);
+
+  // the loop
+  useEffect(() => {
+    if (phase === "pick") return;
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d")!;
+    let raf = 0;
+    let last = performance.now();
+    let shownScore = -1;
+    const hud = { cd: -1, on: false };
+    // Kim Anh's photo (public/game/kim-anh.jpg); she has a drawn face until it's there
+    const face = new Image();
+    face.src = "/game/kim-anh.jpg";
+
+    const hills = (n: number, lo: number, hi: number) => Array.from({ length: n }, () => rand(lo, hi));
+    // heights above the road, so they follow the screen's size
+    const far = hills(10, 50, 105);
+    const near = hills(9, 25, 70);
+    const clouds = Array.from({ length: 6 }, () => ({ x: rand(0, W), y: rand(0.1, 0.6), w: rand(40, 90) }));
+
+    const fit = () => {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const dpr = Math.min(devicePixelRatio || 1, 3);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      setWorld(h / w);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(canvas);
+
+    const range = (peaks: number[], speed: number, color: string) => {
+      const seg = W / (peaks.length - 2);
+      const off = (s.current.scroll * speed) % seg;
+      const shift = Math.floor((s.current.scroll * speed) / seg);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND);
+      for (let i = 0; i < peaks.length; i++) ctx.lineTo(i * seg - off, GROUND - peaks[(i + shift) % peaks.length]);
+      ctx.lineTo(W, GROUND);
+      ctx.fill();
+    };
+
+    const drawAnimal = (o: Obstacle) => {
+      const t = o.t ?? 0;
+      const big = o.kind === "buffalo";
+      ctx.translate(o.x + o.w / 2, GROUND);
+      if (o.flee) ctx.scale(-1, 1); // turned tail
+      const legs = big ? [-14, -7, 8, 15] : [-8, -4, 5, 9];
+      const by = big ? -24 : -13;
+      ctx.strokeStyle = big ? "#3f3f46" : "#b45309";
+      ctx.lineWidth = big ? 5 : 3;
+      ctx.lineCap = "round";
+      legs.forEach((lx, i) => {
+        ctx.beginPath();
+        ctx.moveTo(lx, by + 4);
+        ctx.lineTo(lx + Math.sin(t * (big ? 8 : 22) + i * 1.7) * (big ? 4 : 5), 0);
+        ctx.stroke();
+      });
+      ctx.fillStyle = big ? "#52525b" : "#d97706";
+      ctx.strokeStyle = "#f5f5f4";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, by, big ? 24 : 13, big ? 13 : 6.5, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      // head, facing the ride
+      ctx.beginPath();
+      ctx.arc(big ? -24 : -14, by - (big ? 2 : 5), big ? 9 : 6, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      if (big) {
+        // horns
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(-24, by - 12, 9, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#92400e";
+        ctx.beginPath();
+        ctx.moveTo(-12, by - 10);
+        ctx.lineTo(-8, by - 16);
+        ctx.lineTo(-8, by - 8);
+        ctx.fill();
+        // tail, wagging
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(12, by - 2);
+        ctx.lineTo(19, by - 9 + Math.sin(t * 25) * 3);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#111";
+      ctx.beginPath();
+      ctx.arc(big ? -28 : -17, by - (big ? 4 : 6), 1.6, 0, TAU);
+      ctx.fill();
+    };
+
+    // obstacles stand out from the dark road and hills: light edges and a soft glow
+    const drawObstacle = (o: Obstacle, lamp: boolean) => {
+      const x = o.x;
+      ctx.save();
+      ctx.shadowColor = "rgba(253, 224, 71, 0.55)";
+      ctx.shadowBlur = 10;
+      switch (o.kind) {
+        case "pothole": {
+          // the hole, ringed in hazard yellow, and a warning sign just before it
+          ctx.fillStyle = "#000";
+          ctx.beginPath();
+          ctx.ellipse(x + o.w / 2, GROUND + 5, o.w / 2, 8, 0, 0, TAU);
+          ctx.fill();
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#d4d4d8";
+          ctx.fillRect(x - 14, GROUND - 30, 2.5, 30);
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.moveTo(x - 13, GROUND - 48);
+          ctx.lineTo(x - 2, GROUND - 29);
+          ctx.lineTo(x - 24, GROUND - 29);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#111";
+          ctx.font = "900 13px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("!", x - 13, GROUND - 32);
+          break;
+        }
+        case "cone":
+        case "cones": {
+          const n = o.kind === "cones" ? 2 : 1;
+          for (let i = 0; i < n; i++) {
+            const cx = x + 8 + i * 20;
+            ctx.fillStyle = "#f97316";
+            ctx.beginPath();
+            ctx.moveTo(cx - 8, GROUND);
+            ctx.lineTo(cx, GROUND - o.h);
+            ctx.lineTo(cx + 8, GROUND);
+            ctx.fill();
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(cx - 4.5, GROUND - o.h * 0.6, 9, 4);
+            ctx.fillStyle = "#1f2937";
+            ctx.fillRect(cx - 10, GROUND - 3, 20, 3);
+          }
+          break;
+        }
+        case "barrier":
+          ctx.fillStyle = "#e5e7eb";
+          ctx.fillRect(x, GROUND - o.h, o.w, 12);
+          ctx.fillStyle = "#dc2626";
+          for (let i = 0; i < o.w; i += 10) ctx.fillRect(x + i, GROUND - o.h, 5, 12);
+          ctx.fillStyle = "#52525b";
+          ctx.fillRect(x + 3, GROUND - o.h + 12, 4, o.h - 12);
+          ctx.fillRect(x + o.w - 7, GROUND - o.h + 12, 4, o.h - 12);
+          break;
+        case "tyres": {
+          // a stack of tyres: light sidewalls and a yellow band so they show on the dark road
+          const n = Math.round(o.h / 12);
+          for (let i = 0; i < n; i++) {
+            const cy = GROUND - 6 - i * 12;
+            ctx.fillStyle = "#27272a";
+            ctx.beginPath();
+            ctx.ellipse(x + o.w / 2, cy, o.w / 2, 6.5, 0, 0, TAU);
+            ctx.fill();
+            ctx.strokeStyle = "#e5e7eb";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = i % 2 ? "#facc15" : "#f8fafc";
+            ctx.fillRect(x + 3, cy - 1.5, o.w - 6, 3);
+          }
+          break;
+        }
+        case "nails": {
+          // meant to be hard to see… unless the GS's lamp is on
+          ctx.shadowBlur = lamp ? 12 : 0;
+          ctx.fillStyle = lamp ? "#fde047" : "#71717a";
+          for (let i = 2; i < o.w; i += 6) {
+            ctx.beginPath();
+            ctx.moveTo(x + i - 2.5, GROUND);
+            ctx.lineTo(x + i, GROUND - o.h);
+            ctx.lineTo(x + i + 2.5, GROUND);
+            ctx.fill();
+          }
+          if (!lamp && Math.floor((o.t ?? 0) * 4) % 3 === 0) {
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillRect(x + o.w * 0.6, GROUND - o.h, 1.5, 1.5);
+          }
+          break;
+        }
+        case "water": {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = o.mud ? "#92400e" : "#0284c7";
+          ctx.beginPath();
+          ctx.ellipse(x + o.w / 2, GROUND + 6, o.w / 2, 9, 0, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = o.mud ? "#d6a35c" : "#7dd3fc";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          // ripples
+          ctx.fillStyle = o.mud ? "rgba(253,230,138,0.5)" : "rgba(224,242,254,0.7)";
+          const ph = ((o.t ?? 0) * 30) % 24;
+          for (let i = ph; i < o.w - 16; i += 24) ctx.fillRect(x + 8 + i, GROUND + 3 + ((i / 24) % 2) * 5, 10, 2);
+          break;
+        }
+        case "gate": {
+          const bar = GROUND - (o.top ?? 84);
+          // the post, on the far side of the road
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#71717a";
+          ctx.fillRect(x + o.w - 4, bar - 4, 4, GROUND - bar + 4);
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillRect(x, bar - 10, o.w, 10);
+          ctx.fillStyle = "#dc2626";
+          for (let i = 0; i < o.w; i += 14) ctx.fillRect(x + i, bar - 10, 7, 10);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(x + o.w / 2 - 24, bar - 28, 48, 16);
+          ctx.fillStyle = "#111";
+          ctx.font = "900 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("CHUI ⬇", x + o.w / 2, bar - 16);
+          break;
+        }
+        case "truck": {
+          const box = o.w - 34;
+          ctx.fillStyle = "#f1f5f9";
+          ctx.fillRect(x, GROUND - o.h, box, o.h - 30);
+          ctx.fillStyle = "#f97316";
+          ctx.fillRect(x, GROUND - o.h + 26, box, 8);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "900 12px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("CHỞ HÀNG", x + box / 2, GROUND - o.h + 56);
+          ctx.fillStyle = "#2563eb";
+          ctx.fillRect(x + box, GROUND - 80, 34, 66);
+          ctx.fillStyle = "#bae6fd";
+          ctx.fillRect(x + box + 12, GROUND - 74, 18, 18);
+          ctx.fillStyle = "#3f3f46";
+          ctx.fillRect(x, GROUND - 30, o.w, 12);
+          // reflective tape
+          for (let i = 0; i < box; i += 12) {
+            ctx.fillStyle = (i / 12) % 2 ? "#dc2626" : "#facc15";
+            ctx.fillRect(x + i, GROUND - 36, 12, 5);
+          }
+          for (const wx of [x + 20, x + box - 18, x + o.w - 15]) {
+            ctx.fillStyle = "#18181b";
+            ctx.beginPath();
+            ctx.arc(wx, GROUND - 12, 12, 0, TAU);
+            ctx.fill();
+            ctx.strokeStyle = "#e5e7eb";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = "#d4d4d8";
+            ctx.beginPath();
+            ctx.arc(wx, GROUND - 12, 4, 0, TAU);
+            ctx.fill();
+          }
+          break;
+        }
+        case "dog":
+        case "buffalo":
+          drawAnimal(o);
+          break;
+        case "rock": {
+          const alt = rockAlt(o);
+          const cx = x + o.w / 2;
+          if (alt > 0) {
+            // its shadow on the road: the warning, darker as it comes down
+            const k = Math.max(0, 1 - Math.min(1, o.fall ?? 0));
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = `rgba(0,0,0,${0.3 + k * 0.4})`;
+            ctx.beginPath();
+            ctx.ellipse(cx, GROUND + 3, (o.w / 2) * (0.5 + k * 0.6), 5, 0, 0, TAU);
+            ctx.fill();
+            ctx.strokeStyle = "#ef4444";
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.shadowBlur = 10;
+          }
+          const cy = GROUND - alt - o.h / 2;
+          ctx.fillStyle = "#a8a29e";
+          ctx.strokeStyle = "#f5f5f4";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          const pts = [0, 0.9, 1.7, 2.6, 3.5, 4.4, 5.4];
+          pts.forEach((a, i) => {
+            const r = (o.w / 2) * (i % 2 ? 0.85 : 1);
+            const px = cx + Math.cos(a) * r;
+            const py = cy + Math.sin(a) * (o.h / 2) * (i % 2 ? 0.9 : 1);
+            if (i) ctx.lineTo(px, py);
+            else ctx.moveTo(px, py);
+          });
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#e7e5e4";
+          ctx.fillRect(cx - 6, cy - 6, 6, 3);
+          break;
+        }
+      }
+      ctx.restore();
+    };
+
+    const spawn = (st: typeof s.current) => {
+      const p = pointsOf(st);
+      // fog now and then, late in the ride
+      if (p >= 1000 && st.fog <= 0 && st.fogCd <= 0 && Math.random() < 0.12) {
+        st.fog = 6;
+        st.fogCd = 22;
+        st.popups.push({ text: "SƯƠNG MÙ! 🌫️", x: W / 2, y: GROUND * 0.4, life: 1.6, color: "#e5e7eb" });
+      }
+      const pool: ObstacleKind[] = st.dist < 3000 ? ["cone", "cone", "tyres", "pothole"] : ["cone", "cones", "barrier", "tyres", "pothole"];
+      if (p >= 200) pool.push("nails");
+      if (p >= 300) pool.push("water");
+      if (p >= 400) pool.push("gate");
+      if (p >= 500) pool.push(Math.random() < 0.6 ? "dog" : "buffalo");
+      if (p >= 600) pool.push("truck");
+      if (p >= 800) pool.push("rock");
+      const kind = pool[Math.floor(Math.random() * pool.length)];
+      const base = W + AHEAD;
+      // a gate or a truck needs a clear run up: no jump still in the air, no quick pair
+      const lastEnd = Math.max(-Infinity, ...st.obstacles.map((o) => o.x + o.w));
+      const x = kind === "gate" || kind === "truck" ? Math.max(base, lastEnd + st.speed * 0.8 + 60) : base;
+      let extra = x - base;
+      const make = (): Obstacle => {
+        switch (kind) {
+          case "cone":
+            return { kind, x, w: 16, h: 24 };
+          case "cones":
+            return { kind, x, w: 36, h: 24 };
+          case "barrier":
+            return { kind, x, w: 34, h: 34 };
+          case "tyres":
+            return { kind, x, w: 26, h: Math.random() < 0.5 ? 24 : 36 };
+          case "pothole":
+            return { kind, x, w: 44, h: 0 };
+          case "nails":
+            return { kind, x, w: 40, h: 5, t: 0 };
+          case "water":
+            return { kind, x, w: Math.round(rand(150, 240)), h: 0, mud: Math.random() < 0.4, t: 0 };
+          case "gate":
+            return { kind, x, w: 60, h: 0, top: 84 };
+          case "truck":
+            return { kind, x, w: 150, h: 110 };
+          case "dog":
+            return { kind, x, w: 30, h: 22, vx: 130, t: 0 };
+          case "buffalo":
+            return { kind, x, w: 56, h: 40, vx: 35, t: 0 };
+          case "rock":
+            // lands about 40% of the way across the screen
+            return { kind, x, w: 34, h: 28, fall: Math.max(0.5, (x - (BX + 0.45 * W)) / st.speed) };
+        }
+      };
+      const o = make();
+      // sometimes a cone just before the gate: jump the cone, land before the bar
+      if (kind === "gate" && Math.random() < 0.35) {
+        st.obstacles.push({ kind: "cone", x, w: 16, h: 24 });
+        o.x = x + st.speed * 0.75 + 110;
+        extra += o.x - x;
+      }
+      st.obstacles.push(o);
+      // room to land and jump again, more at speed; sometimes a quick pair
+      const after =
+        kind === "truck" || kind === "gate"
+          ? st.speed * rand(1.1, 1.6)
+          : st.speed * rand(0.75, 1.5) + (Math.random() < 0.15 ? -st.speed * 0.25 : 120);
+      st.nextAt = after + extra + Math.max(0, o.w - 30);
+    };
+
+    const frame = (now: number) => {
+      const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 30));
+      last = now;
+      const st = s.current;
+      const sk = MOTO_SKILLS[st.bike];
+      const on = st.active > 0;
+      const lamp = st.bike === "gs1250" && on;
+
+      /* ---- update ---- */
+      const kim = st.kim;
+      if (st.phase === "playing" && kim) {
+        // Kim Anh's visit: the world stands still for her
+        kim.t += dt;
+        const home = BX + 130;
+        if (kim.stage === "in") {
+          kim.x = W + 40 + (home - W - 40) * Math.min(1, kim.t / KIM_IN);
+          if (kim.t >= KIM_IN) {
+            kim.stage = "ask";
+            kim.t = 0;
+            kim.left = QUIZ_TIME;
+            setQuiz(kim.quiz);
+            sfx.ready();
+            buzz(40);
+          }
+        } else if (kim.stage === "ask") {
+          kim.left -= dt;
+          quizBar.current?.style.setProperty("width", `${Math.max(0, kim.left / QUIZ_TIME) * 100}%`);
+          if (kim.left <= 0) answer(null);
+        } else if (kim.stage === "punch") {
+          kim.x = home + (BX + 50 - home) * Math.min(1, kim.t / KIM_LUNGE);
+          if (!kim.hit && kim.t >= KIM_LUNGE) {
+            kim.hit = true;
+            st.bonus -= QUIZ_PENALTY;
+            st.shake = 0.35;
+            st.popups.push({ text: "BỐP! 👊", x: BX + 30, y: GROUND - 110, life: 1.2, color: "#f472b6" });
+            st.popups.push({ text: `−${QUIZ_PENALTY}`, x: BX + 10, y: GROUND - 140, life: 1.6, color: "#f87171" });
+            burst(st, BX + 20, GROUND - 60, ["#fde047", "#f472b6", "#f8fafc"], 18);
+            sfx.crash();
+            buzz([80, 40, 120]);
+          }
+          if (kim.t >= KIM_LUNGE + FLY + 0.15) {
+            kim.stage = "out";
+            kim.t = 0;
+          }
+        } else {
+          kim.x += (W + 80 - kim.x) * Math.min(1, dt * 6);
+          if (kim.t >= KIM_OUT) st.kim = null;
+        }
+        sfx.engine(0);
+        const p = pointsOf(st);
+        if (p !== shownScore) {
+          shownScore = p;
+          setScore(p);
+        }
+      } else if (st.phase === "playing") {
+        // the skill's clocks run in real time, whatever the speed of the world
+        if (st.cd > 0) {
+          st.cd = Math.max(0, st.cd - dt);
+          if (st.cd === 0) {
+            sfx.ready();
+            buzz(25);
+          }
+        }
+        if (st.active > 0) {
+          st.active = Math.max(0, st.active - dt);
+          if (st.active === 0) st.shield = false;
+        }
+        st.fog = Math.max(0, st.fog - dt);
+        st.fogCd = Math.max(0, st.fogCd - dt);
+
+        const gdt = dt * (st.bike === "rebel300" && on ? 0.6 : 1); // the world's time
+        const ghost = st.bike === "bicycle" && on;
+        const ducking = st.bike === "r15" && on;
+        const wheelieRide = st.bike === "mt15" && on;
+        st.mud = Math.max(0, st.mud - gdt);
+        st.flat = Math.max(0, st.flat - gdt);
+        const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (ghost ? 0.5 : 1);
+        st.speed = Math.min(SPEED_MAX, st.speed + 9 * gdt);
+        const dx = st.speed * pace * gdt;
+        st.dist += dx;
+        st.scroll += dx;
+        st.spin += dx / 12;
+        if (ducking) st.bonus += (dx / PX_PER_POINT) * 0.5;
+
+        // jump
+        const g = st.holding && st.vy > 0 ? GRAVITY * HOLD_GRAVITY : GRAVITY;
+        if (st.y > 0 || st.vy > 0) {
+          st.vy -= g * gdt;
+          st.y += st.vy * gdt;
+          if (st.flipping) {
+            st.rot += (TAU / FLIP_TIME) * gdt;
+            if (st.rot >= TAU) {
+              st.rot -= TAU;
+              st.flipping = false;
+              st.flips++;
+            }
+          } else {
+            // bốc đầu on the way up, nose down on the way down
+            const target = Math.max(-0.3, Math.min(0.5, st.vy / 1500));
+            st.rot += (target - st.rot) * Math.min(1, gdt * 8);
+          }
+          if (st.y <= 0) {
+            st.y = 0;
+            st.vy = 0;
+            const off = Math.abs(fold(st.rot));
+            if (st.flipping || off > LAND_TOLERANCE) {
+              die(st.flipping || off > 1.6 ? "LỘN CỔ! 🤕" : "Tiếp đất lệch!");
+            } else {
+              for (let i = 0; i < 8; i++) {
+                st.particles.push({
+                  x: BX - 20,
+                  y: GROUND,
+                  vx: rand(-160, -40),
+                  vy: rand(-90, -20),
+                  life: 0.4,
+                  max: 0.4,
+                  size: rand(2, 4),
+                  color: "#a8a29e",
+                });
+              }
+              if (st.flips > 0) {
+                const gain = FLIP_POINTS * st.flips + (st.flips > 1 ? FLIP_POINTS : 0);
+                st.bonus += gain;
+                st.tricks += st.flips;
+                setTricks(st.tricks);
+                st.popups.push({
+                  text: `${st.flips > 1 ? `NHÀO LỘN x${st.flips}` : "NHÀO LỘN"}! +${gain}`,
+                  x: BX + 10,
+                  y: GROUND - 90,
+                  life: 1.1,
+                });
+                st.wheelie = 0.7;
+                sfx.trick();
+                buzz(40);
+              }
+              st.rot = st.flips > 0 ? 0.05 : 0;
+              st.flips = 0;
+            }
+          }
+        } else if (wheelieRide) {
+          // the MT-15's long wheelie
+          st.rot = 0.5 + Math.sin(now / 90) * 0.04;
+        } else if (st.wheelie > 0) {
+          // landing celebration: up on the back wheel
+          st.wheelie -= gdt;
+          st.rot = Math.sin(Math.max(0, st.wheelie / 0.7) * Math.PI) * 0.45;
+        } else st.rot = 0;
+
+        // obstacles
+        st.nextAt -= dx;
+        if (st.nextAt <= 0) spawn(st);
+        for (const o of st.obstacles) {
+          o.t = (o.t ?? 0) + gdt;
+          o.x -= dx + (o.flee ? -(st.speed + 260) : (o.vx ?? 0)) * gdt;
+          if (o.fall) {
+            o.fall = Math.max(0, o.fall - gdt);
+            if (o.fall === 0 && !o.gone && o.x < W) {
+              // the rock hits the road
+              st.shake = Math.max(st.shake, 0.12);
+              burst(st, o.x + o.w / 2, GROUND, DEBRIS.rock, 10, 0.5);
+              sfx.thud();
+            }
+          }
+        }
+        st.obstacles = st.obstacles.filter((o) => !o.gone && o.x + o.w > -20 && o.x < W + AHEAD + 200);
+
+        /** Something hard in the way: the skills may save the ride. */
+        const hit = (o: Obstacle, why: string) => {
+          if (ghost) return;
+          if (st.bike === "tractor" && on && SMASHABLE.has(o.kind)) {
+            scatter(st, o);
+            st.bonus += 5;
+            st.popups.push({ text: "+5 💥", x: o.x + o.w / 2, y: GROUND - o.h - 30, life: 0.9, color: sk.color });
+            st.shake = Math.max(st.shake, 0.1);
+            sfx.smash();
+            return;
+          }
+          if (st.shield) {
+            st.shield = false;
+            st.active = 0;
+            if (SMASHABLE.has(o.kind)) scatter(st, o);
+            else o.safe = true;
+            st.popups.push({ text: "KHUNG THÉP ĐỠ! 🛡️", x: BX + 50, y: GROUND - st.y - 100, life: 1.2, color: sk.color });
+            st.waves.push({ x: BX, y: GROUND - st.y - 30, r: 30, life: 0.4, color: sk.color });
+            st.shake = 0.25;
+            sfx.clang();
+            buzz(80);
+            return;
+          }
+          die(why);
+        };
+
+        // collisions (the ride as a box, a little forgiving)
+        const tall = (ducking ? DUCK_H : RIDER_H) * SCALE;
+        const left = BX - 30 * SCALE;
+        const right = BX + 30 * SCALE;
+        const bottom = GROUND - st.y;
+        const grounded = st.y < 1;
+        for (const o of st.obstacles) {
+          if (o.safe || o.flee || o.gone) continue;
+          if (o.x + o.w < left + 6 || o.x > right - 6) continue;
+          switch (o.kind) {
+            case "pothole":
+              // only a wheel on the ground over the hole falls in
+              if (grounded && !wheelieRide && o.x + 6 < BX && o.x + o.w - 6 > BX - 4) hit(o, CRASH.pothole!);
+              break;
+            case "water":
+              if (grounded && !ghost && o.x < BX + 10 && o.x + o.w > BX - 10) {
+                const dry = wheelieRide || (st.bike === "cl500" && on);
+                if (!o.hit) {
+                  o.hit = true;
+                  sfx.splash();
+                  if (st.bike === "cl500" && on) {
+                    st.bonus += 5;
+                    st.popups.push({ text: "+5 🌊", x: BX + 30, y: GROUND - 90, life: 0.9, color: sk.color });
+                  } else if (!dry) st.popups.push({ text: o.mud ? "Sa lầy! 🐌" : "Lội nước! 🐌", x: BX + 40, y: GROUND - 90, life: 0.9 });
+                }
+                if (!dry) st.mud = 2;
+                if (Math.random() < 0.6) {
+                  const c = o.mud ? "#b45309" : "#7dd3fc";
+                  st.particles.push({
+                    x: BX - 20,
+                    y: GROUND,
+                    vx: rand(-140, 40),
+                    vy: rand(-260, -80),
+                    life: 0.5,
+                    max: 0.5,
+                    size: rand(2, 4),
+                    color: c,
+                  });
+                }
+              }
+              break;
+            case "nails":
+              if (grounded && !ghost && !o.hit) {
+                o.hit = true;
+                if (st.bike === "cl500" && on) {
+                  st.bonus += 5;
+                  st.popups.push({ text: "+5 📌", x: BX + 30, y: GROUND - 90, life: 0.9, color: sk.color });
+                } else if (st.bike !== "bicycle" && !wheelieRide) {
+                  st.flat = 3;
+                  st.popups.push({ text: "Thủng lốp! 🐌", x: BX + 40, y: GROUND - 90, life: 1 });
+                  sfx.hiss();
+                  buzz(60);
+                }
+              }
+              break;
+            case "gate":
+              if (!ducking && st.y + tall > (o.top ?? 84)) hit(o, CRASH.gate!);
+              break;
+            case "rock": {
+              const rb = GROUND - rockAlt(o);
+              if (rb > bottom - tall + 4 && rb - o.h < bottom - 5) hit(o, CRASH.rock!);
+              break;
+            }
+            case "truck": {
+              // the tall box, then the lower cab
+              const h = o.x + o.w - 34 > left + 6 ? o.h : 80;
+              if (bottom > GROUND - h + 5) hit(o, CRASH.truck!);
+              break;
+            }
+            default:
+              if (bottom > GROUND - o.h + 5) hit(o, CRASH[o.kind] ?? "Đâm rồi! 💥");
+          }
+          if (st.phase !== "playing") break;
+        }
+
+        // exhaust puffs
+        if (st.y < 1 && Math.random() < 0.5) {
+          const [rw] = wheelsOf(st.bike);
+          st.particles.push({
+            x: BX + (rw.x - 8) * SCALE,
+            y: GROUND - 10,
+            vx: rand(-120, -60),
+            vy: rand(-30, -5),
+            life: 0.5,
+            max: 0.5,
+            size: rand(2, 4),
+            color: "#71717a",
+          });
+        }
+        // every thousand points, Kim Anh steps onto the road with a sum (once the ride is on the road)
+        if (st.phase === "playing" && pointsOf(st) >= st.nextQuiz && st.y < 1 && st.vy <= 0 && !st.flipping) {
+          st.nextQuiz += QUIZ_EVERY;
+          for (const o of st.obstacles) {
+            if (o.x < W) scatter(st, o);
+            else o.gone = true;
+          }
+          st.nextAt = st.speed * 1.2;
+          st.holding = false;
+          st.wheelie = 0;
+          st.rot = 0;
+          st.kim = { stage: "in", t: 0, x: W + 40, quiz: makeQuiz(), left: QUIZ_TIME, hit: false };
+        }
+        if (st.phase === "playing") sfx.engine((st.speed * pace - SPEED_MIN) / (SPEED_MAX - SPEED_MIN) + (st.y > 0 ? 0.25 : 0));
+        const p = pointsOf(st);
+        if (p !== shownScore) {
+          shownScore = p;
+          setScore(p);
+        }
+      } else if (st.phase === "ready") {
+        st.scroll += 40 * dt;
+        st.spin += dt * 3;
+      } else if (st.phase === "dead") {
+        // the bike tumbles to the road
+        if (st.y > 0 || st.vy > 0) {
+          st.vy -= GRAVITY * dt;
+          st.y = Math.max(0, st.y + st.vy * dt);
+        }
+        st.crashRot += dt * 4;
+      }
+      const wdt = dt * (st.phase === "playing" && st.bike === "rebel300" && on ? 0.6 : 1);
+      for (const p of st.particles) {
+        p.x += p.vx * wdt - (st.phase === "playing" ? st.speed * wdt * 0.3 : 0);
+        p.y += p.vy * wdt;
+        p.vy += 500 * wdt;
+        p.life -= wdt;
+      }
+      st.particles = st.particles.filter((p) => p.life > 0);
+      for (const p of st.popups) {
+        p.life -= dt;
+        p.y -= 30 * dt;
+      }
+      st.popups = st.popups.filter((p) => p.life > 0);
+      for (const w of st.waves) {
+        w.life -= dt;
+        w.r += 700 * dt;
+      }
+      st.waves = st.waves.filter((w) => w.life > 0);
+      st.shake = Math.max(0, st.shake - dt);
+      st.fogVis += ((st.fog > 0 && !lamp && st.phase === "playing" ? 1 : 0) - st.fogVis) * Math.min(1, dt * 3);
+
+      // the skill button: its ring fills as the skill comes back
+      const cd = Math.ceil(st.cd);
+      if (cd !== hud.cd) {
+        hud.cd = cd;
+        setCdLeft(cd);
+      }
+      const lit = (on && sk.duration > 0) || st.shield;
+      if (lit !== hud.on) {
+        hud.on = lit;
+        setSkillOn(lit);
+      }
+      skillRef.current?.style.setProperty("--p", String(1 - st.cd / sk.cooldown));
+
+      /* ---- draw ---- */
+      const k = canvas.width / W;
+      const sh = st.shake * 18;
+      ctx.setTransform(k, 0, 0, k, rand(-sh, sh) * k, rand(-sh, sh) * k);
+
+      const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
+      sky.addColorStop(0, "#1e1b4b");
+      sky.addColorStop(0.6, "#7c2d12");
+      sky.addColorStop(1, "#f59e0b");
+      ctx.fillStyle = sky;
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.fillStyle = "rgba(254,243,199,0.9)";
+      ctx.beginPath();
+      ctx.arc(W * 0.78, GROUND - 70, 26, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      for (const c of clouds) {
+        const cx = ((((c.x - st.scroll * 0.05) % (W + 100)) + W + 100) % (W + 100)) - 50;
+        ctx.beginPath();
+        ctx.ellipse(cx, c.y * GROUND, c.w, 9, 0, 0, TAU);
+        ctx.fill();
+      }
+      range(far, 0.12, "#3b1d2e");
+      range(near, 0.3, "#1f1420");
+
+      // road, then the verge below it
+      ctx.fillStyle = "#1c1917";
+      ctx.fillRect(-20, GROUND + ROAD, W + 40, H - GROUND - ROAD + 20);
+      ctx.fillStyle = "#27272a";
+      ctx.fillRect(-20, GROUND, W + 40, ROAD);
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(-20, GROUND, W + 40, 2);
+      ctx.fillStyle = "#a8a29e";
+      ctx.fillRect(-20, GROUND + ROAD - 3, W + 40, 3);
+      ctx.fillStyle = "#e8c46a";
+      const dash = 30;
+      const off = st.scroll % (dash * 2);
+      for (let x = -off; x < W; x += dash * 2) ctx.fillRect(x, GROUND + 22, dash, 3);
+      // the how-to, painted on the road
+      ctx.font = "700 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.fillText("CHẠM ĐỂ NHẢY · GIỮ LÂU NHẢY CAO", W / 2, GROUND + 48);
+      ctx.fillText("ĐANG BAY CHẠM THÊM ĐỂ NHÀO LỘN", W / 2, GROUND + 66);
+      // roadside posts
+      ctx.fillStyle = "#d4d4d8";
+      const post = 160;
+      const poff = (st.scroll * 1) % post;
+      for (let x = -poff; x < W + post; x += post) {
+        ctx.fillRect(x, GROUND - 16, 3, 16);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(x, GROUND - 16, 3, 4);
+        ctx.fillStyle = "#d4d4d8";
+      }
+
+      // the GS's beam
+      if (lamp) {
+        const ly = GROUND - st.y - 40;
+        const beam = ctx.createLinearGradient(BX, 0, W, 0);
+        beam.addColorStop(0, "rgba(254,240,138,0.35)");
+        beam.addColorStop(1, "rgba(254,240,138,0)");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(BX + 30, ly);
+        ctx.lineTo(W, ly - 110);
+        ctx.lineTo(W, GROUND + 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      for (const o of st.obstacles) if (o.x < W + 40) drawObstacle(o, lamp);
+
+      for (const p of st.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.max);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // fog: only what's close to the ride shows through
+      if (st.fogVis > 0.01) {
+        const fog = ctx.createLinearGradient(BX + 150, 0, BX + 290, 0);
+        fog.addColorStop(0, "rgba(203,213,225,0)");
+        fog.addColorStop(1, `rgba(203,213,225,${0.96 * st.fogVis})`);
+        ctx.fillStyle = fog;
+        ctx.fillRect(-20, -20, W + 40, GROUND + ROAD + 20);
+        ctx.fillStyle = `rgba(203,213,225,${0.18 * st.fogVis})`;
+        ctx.fillRect(-20, -20, W + 40, GROUND + ROAD + 20);
+      }
+
+      // the GS's early warnings, at the screen's edge
+      if (lamp && st.phase === "playing") {
+        for (const o of st.obstacles) {
+          if (o.x <= W || o.x > W + AHEAD + 20 || o.gone) continue;
+          const wy = o.kind === "rock" ? GROUND * 0.3 : o.kind === "gate" ? GROUND - 90 : GROUND - 34;
+          const a = 1 - (o.x - W) / (AHEAD + 20);
+          ctx.globalAlpha = 0.4 + a * 0.6;
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(W - 4, wy);
+          ctx.lineTo(W - 22, wy - 11);
+          ctx.lineTo(W - 22, wy + 11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#111";
+          ctx.font = "900 11px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("!", W - 15, wy + 4);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // slow motion: a cool tint
+      if (st.phase === "playing" && st.bike === "rebel300" && on) {
+        ctx.fillStyle = "rgba(192,132,252,0.12)";
+        ctx.fillRect(-20, -20, W + 40, H + 40);
+      }
+
+      // the skill's glow round the ride
+      const cy = GROUND - st.y - 34;
+      if (st.phase === "playing" && (lit || st.shield)) {
+        const pulse = 0.75 + Math.sin(now / 120) * 0.25;
+        const glow = ctx.createRadialGradient(BX, cy, 10, BX, cy, 62);
+        glow.addColorStop(0, `${sk.color}00`);
+        glow.addColorStop(
+          0.6,
+          `${sk.color}${Math.round(110 * pulse)
+            .toString(16)
+            .padStart(2, "0")}`,
+        );
+        glow.addColorStop(1, `${sk.color}00`);
+        ctx.fillStyle = glow;
+        ctx.fillRect(BX - 70, cy - 70, 140, 140);
+        if (st.shield) {
+          ctx.strokeStyle = sk.color;
+          ctx.lineWidth = 3;
+          ctx.globalAlpha = pulse;
+          ctx.beginPath();
+          ctx.arc(BX, cy, 50, 0, TAU);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // the ride: rotate round its middle in the air, round the back wheel on the road
+      ctx.save();
+      const [rw] = wheelsOf(st.bike);
+      const angle = st.phase === "dead" ? st.crashRot : st.rot;
+      if (st.y > 0 || st.phase === "dead") {
+        ctx.translate(BX, GROUND - st.y - 28 * SCALE);
+        ctx.rotate(-angle);
+        ctx.translate(0, 28 * SCALE);
+      } else {
+        ctx.translate(BX + rw.x * SCALE, GROUND);
+        ctx.rotate(-angle);
+        ctx.translate(-rw.x * SCALE, 0);
+      }
+      const playingSkill = st.phase === "playing" && on;
+      if (playingSkill && st.bike === "r15")
+        ctx.scale(SCALE * 1.08, SCALE * 0.62); // flat on the tank
+      else ctx.scale(SCALE, SCALE);
+      if (playingSkill && st.bike === "bicycle") ctx.globalAlpha = 0.45; // walking through it all
+      // knocked off by Kim Anh: up into the sky, and back down onto the seat
+      const fly = st.kim?.stage === "punch" && st.kim.hit ? Math.min(1, (st.kim.t - KIM_LUNGE) / FLY) : -1;
+      drawBike(ctx, st.bike, st.spin, !(fly >= 0 && fly < 1));
+      ctx.restore();
+      if (fly >= 0 && fly < 1) {
+        ctx.save();
+        const arc = Math.sin(fly * Math.PI);
+        ctx.translate(BX - arc * 40, GROUND - st.y - 40 * SCALE - arc * Math.min(260, GROUND - 60));
+        ctx.rotate(-fly * TAU * 2);
+        ctx.scale(SCALE, SCALE);
+        drawRider(ctx, st.bike);
+        ctx.restore();
+      }
+      if (st.kim) {
+        const k2 = st.kim;
+        ctx.save();
+        ctx.globalAlpha = k2.stage === "out" ? Math.max(0, 1 - k2.t / KIM_OUT) : 1;
+        ctx.translate(k2.x, GROUND);
+        ctx.scale(SCALE * 1.05, SCALE * 1.05);
+        const punch = k2.stage === "punch" ? Math.min(1, k2.t / KIM_LUNGE) * (k2.t > KIM_LUNGE + 0.35 ? 0 : 1) : 0;
+        drawKimAnh(ctx, punch, face);
+        ctx.font = "800 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(0,0,0,0.6)";
+        ctx.strokeText("Kim Anh", 0, -104);
+        ctx.fillStyle = "#f9a8d4";
+        ctx.fillText("Kim Anh", 0, -104);
+        ctx.restore();
+      }
+
+      for (const w of st.waves) {
+        ctx.globalAlpha = Math.max(0, w.life * 1.5);
+        ctx.strokeStyle = w.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.r, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const p of st.popups) {
+        ctx.globalAlpha = Math.min(1, p.life * 2);
+        ctx.font = "900 20px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(0,0,0,0.6)";
+        ctx.strokeText(p.text, p.x, p.y);
+        ctx.fillStyle = p.color ?? "#fde047";
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.globalAlpha = 1;
+
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+    // the loop runs for the whole visit to the game screen (not the bike picker)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase === "pick", die, sfx, answer]);
+
+  /* ---------------------------------- screens ---------------------------------- */
+
+  const best = bests[bike] ?? 0;
+  const skill = MOTO_SKILLS[bike];
+
+  if (phase === "pick") {
+    return (
+      <div className="space-y-4">
+        <p className="text-center text-sm text-dim">Chọn xe của bạn · mỗi xe một kỹ năng, một bảng kỷ lục riêng</p>
+        <div className="grid grid-cols-4 gap-2">
+          {(Object.keys(MOTO_BIKES) as MotoBike[]).map((b) => (
+            <button
+              key={b}
+              type="button"
+              onClick={() => choose(b)}
+              className={`flex flex-col items-center gap-0.5 rounded-2xl bg-surface p-1 pb-1.5 transition ${
+                bike === b ? "ring-[3px] ring-ember" : "ring-1 ring-line"
+              }`}
+            >
+              {/* a light "showroom" backdrop: no part of the ride or rider gets lost in the dark card */}
+              <span className="flex w-full justify-center rounded-xl bg-gradient-to-b from-zinc-100 to-zinc-300">
+                <BikePreview bike={b} />
+              </span>
+              <span className="text-xs font-semibold">{MOTO_BIKES[b]}</span>
+              <span className="text-[10px] leading-tight text-ink/75">
+                {MOTO_SKILLS[b].icon} {MOTO_SKILLS[b].name}
+              </span>
+              <span className={`text-[11px] ${bests[b] ? "text-gold" : "text-dim"}`}>{bests[b] ? `🏆 ${bests[b]}` : "chưa chạy"}</span>
+            </button>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-surface p-3 text-sm ring-1 ring-line" style={{ boxShadow: `inset 4px 0 0 ${skill.color}` }}>
+          <p className="font-semibold">
+            {skill.icon} {skill.name} <span className="font-normal text-dim">· hồi chiêu {skill.cooldown} giây</span>
+          </p>
+          <p className="mt-0.5 text-ink/85">{skill.desc}</p>
+        </div>
+        <Button className="w-full !py-3.5 text-lg" onClick={ride}>
+          🏍️ Lên xe {MOTO_BIKES[bike]}
+        </Button>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-ink/85">
+          <li>Chạm để nhảy qua cọc, rào, lốp và ổ gà. Giữ lâu để nhảy cao hơn.</li>
+          <li>
+            Đang bay mà chạm thêm lần nữa: <b>nhào lộn</b> 360°. Tiếp đất thẳng được <b>+10</b> và bốc đầu ăn mừng; còn nghiêng là lộn cổ!
+          </li>
+          <li>
+            Nút tròn góc phải (máy tính: phím <b>Shift</b>) dùng <b>kỹ năng</b> của xe; dùng xong phải chờ hồi chiêu.
+          </li>
+          <li>
+            Càng đi xa đường càng khó: đinh 📌 (thủng lốp, chậm), nước và bùn 🌊 (chậm, nhảy thấp), barie 🚧 (đừng nhảy, chui qua), chó và
+            trâu 🐕, xe tải 🚛 (giữ để nhảy cao), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️.
+          </li>
+          <li>
+            Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một phép tính hai chữ số, 6 giây để trả lời. Sai hay hết giờ là bị đấm văng khỏi
+            xe, <b>−{QUIZ_PENALTY}</b> điểm, rồi chạy tiếp.
+          </li>
+          <li>Xe chạy càng lâu càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
+        </ul>
+      </div>
+    );
+  }
+
+  // riding: the whole screen
+  return (
+    <div
+      className="fixed inset-0 z-50 touch-none select-none overflow-hidden bg-black"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        if (s.current.phase !== "dead") press();
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onPointerLeave={release}
+    >
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+
+      {/* top bar, clear of the notch */}
+      <div className="absolute inset-x-0 top-0 flex items-start gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          aria-label="Thoát, về chọn xe"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={backToPick}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-lg text-white ring-1 ring-white/20"
+        >
+          ✕
+        </button>
+        <span className="mt-2 text-sm font-semibold text-white/70">🏍️ {MOTO_BIKES[bike]}</span>
+        <span className="flex-1" />
+        <div className="text-right">
+          <p className="font-mono text-3xl font-black tabular-nums text-white drop-shadow">{String(score).padStart(5, "0")}</p>
+          {best > 0 && <p className="text-xs text-white/60">Kỷ lục xe này: {best}</p>}
+          {tricks > 0 && <p className="text-sm font-semibold text-amber-200">🤸 {tricks} cú nhào lộn</p>}
+        </div>
+      </div>
+
+      {/* Kim Anh's quick sum */}
+      {quiz && phase === "playing" && (
+        <div className="absolute inset-x-0 top-[16%] flex justify-center px-4" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-4 text-center shadow-xl ring-2 ring-pink-400">
+            <p className="text-sm font-semibold text-pink-300">🙋‍♀️ Kim Anh đố nhanh! Sai là ăn đấm, −{QUIZ_PENALTY}</p>
+            <p className="text-4xl font-black tabular-nums">{quiz.text} = ?</p>
+            <div className="h-2 overflow-hidden rounded-full bg-white/10">
+              <div ref={quizBar} className="h-full bg-pink-400" style={{ width: "100%" }} />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {quiz.choices.map((c, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    answer(c);
+                  }}
+                  className="rounded-xl bg-white/10 py-3 text-2xl font-bold tabular-nums ring-1 ring-line active:bg-pink-500/40"
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* the skill: its ring fills as it comes back */}
+      {phase !== "dead" && !quiz && (
+        <button
+          ref={skillRef}
+          type="button"
+          aria-label={`Kỹ năng ${skill.name}${cdLeft > 0 ? `, còn ${cdLeft} giây` : ", sẵn sàng"}`}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (s.current.phase === "ready") press();
+            fire();
+          }}
+          className={`absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 h-20 w-20 rounded-full p-[5px] transition ${
+            cdLeft === 0 && !skillOn ? "animate-pulse" : ""
+          }`}
+          style={{
+            background: `conic-gradient(${skill.color} calc(var(--p, 1) * 1turn), rgba(255,255,255,0.15) 0)`,
+            boxShadow: cdLeft === 0 || skillOn ? `0 0 22px ${skill.color}` : undefined,
+          }}
+        >
+          <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-black/80 text-white">
+            <span className={`text-2xl leading-none ${cdLeft > 0 && !skillOn ? "opacity-50" : ""}`}>{skill.icon}</span>
+            <span className="mt-0.5 text-[10px] font-bold leading-tight">
+              {skillOn ? "ĐANG BẬT" : cdLeft > 0 ? `${cdLeft}s` : skill.name}
+            </span>
+          </span>
+        </button>
+      )}
+
+      {phase === "ready" && (
+        <div className="pointer-events-none absolute inset-x-0 top-[28%] space-y-1 text-center">
+          <p className="text-3xl font-black text-white drop-shadow">🏍️ {MOTO_BIKES[bike]}</p>
+          <p className="animate-pulse text-lg font-semibold text-white/90">Chạm để chạy</p>
+          <p className="text-sm text-white/75">
+            Kỹ năng: {skill.icon} {skill.name} · nút tròn góc phải
+          </p>
+        </div>
+      )}
+
+      {phase === "dead" && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-6" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
+            <p className="text-sm font-semibold uppercase tracking-wider text-dim">{MOTO_BIKES[bike]}</p>
+            <p className="text-6xl font-black text-gold">{score}</p>
+            {saving ? (
+              <p className="text-sm text-dim">Đang lưu điểm…</p>
+            ) : result && "error" in result ? (
+              <p className="text-sm text-danger">{result.error}</p>
+            ) : result ? (
+              <div className="text-sm">
+                {result.record && <p className="font-bold text-ember">🎉 Kỷ lục mới với {MOTO_BIKES[bike]}!</p>}
+                <p className="text-dim">
+                  Tuần này: <b className="text-ink">{result.weekBest}</b>
+                  {result.rank && <> · hạng {result.rank}</>} · Kỷ lục: <b className="text-ink">{result.best}</b>
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-dim">Kỷ lục xe này: {best}</p>
+            )}
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={toReady}>
+                🔁 Chạy lại
+              </Button>
+              <Button variant="secondary" onClick={backToPick}>
+                Đổi xe
+              </Button>
+            </div>
+            {guest ? (
+              <GuestNote url={SOLO_GAMES.moto.url} />
+            ) : (
+              <Link href={`${rankingUrl("moto")}?xe=${bike}`} className="block text-sm font-semibold text-gold">
+                🏆 Xếp hạng {MOTO_BIKES[bike]}
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

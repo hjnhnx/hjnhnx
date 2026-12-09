@@ -80,4 +80,3 @@ export async function placeViews(opts: { upToToday?: boolean } = {}) {
   }
   return views;
 }
-

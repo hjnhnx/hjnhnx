@@ -76,8 +76,15 @@ export default function ExpenseForm({
 
         {editing && status === "rejected" && (
           <Alert>
-            Admin đã từ chối khoản chi này{rejectReason ? <>: <b>{rejectReason}</b></> : "."} Sửa rồi lưu để gửi lại, hoặc
-            xoá nếu không cần nữa.
+            Admin đã từ chối khoản chi này
+            {rejectReason ? (
+              <>
+                : <b>{rejectReason}</b>
+              </>
+            ) : (
+              "."
+            )}{" "}
+            Sửa rồi lưu để gửi lại, hoặc xoá nếu không cần nữa.
           </Alert>
         )}
         {!isAdmin && (
@@ -88,7 +95,14 @@ export default function ExpenseForm({
           </Alert>
         )}
 
-        <Field label="Nội dung" name="title" required maxLength={100} defaultValue={defaults.title} placeholder="VD: Xăng xe, tiền phòng, ăn tối…" />
+        <Field
+          label="Nội dung"
+          name="title"
+          required
+          maxLength={100}
+          defaultValue={defaults.title}
+          placeholder="VD: Xăng xe, tiền phòng, ăn tối…"
+        />
 
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-ink/85">
@@ -144,9 +158,7 @@ export default function ExpenseForm({
                 key={o.label}
                 type="button"
                 onClick={() => setCustom(o.on)}
-                className={`rounded-lg py-2 text-sm font-semibold transition ${
-                  custom === o.on ? "bg-ember text-white" : "text-dim"
-                }`}
+                className={`rounded-lg py-2 text-sm font-semibold transition ${custom === o.on ? "bg-ember text-white" : "text-dim"}`}
               >
                 {o.label}
               </button>

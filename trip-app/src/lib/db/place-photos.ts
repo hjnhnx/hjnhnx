@@ -40,5 +40,3 @@ export async function addPlacePhotos(
 export async function deletePlacePhoto(p: PlacePhotoRow) {
   return updateRow("PlacePhotos", p, { deletedAt: new Date().toISOString() });
 }
-
-

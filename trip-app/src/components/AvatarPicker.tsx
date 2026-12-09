@@ -72,9 +72,7 @@ export default function AvatarPicker({ value, onChange, onUploadingChange, size 
             {progress}%
           </span>
         )}
-        <span className="absolute bottom-0 inset-x-0 bg-black/45 py-1 text-[11px] text-white">
-          Đổi ảnh
-        </span>
+        <span className="absolute bottom-0 inset-x-0 bg-black/45 py-1 text-[11px] text-white">Đổi ảnh</span>
       </button>
       {error && <p className="text-sm text-danger">{error}</p>}
       <input

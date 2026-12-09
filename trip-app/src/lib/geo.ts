@@ -47,7 +47,10 @@ export async function searchSpots(q: string): Promise<Spot[]> {
  * then without its first part, and so on while at least `minParts` parts are left.
  */
 async function lookupName(text: string, minParts = 2): Promise<Spot | null> {
-  const parts = text.split(",").map((s) => s.trim()).filter(Boolean);
+  const parts = text
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const floor = Math.min(minParts, parts.length);
   for (let i = 0; parts.length - i >= floor && i < 3; i++) {
     const [hit] = await nominatim(parts.slice(i).join(", "), 1).catch(() => []);

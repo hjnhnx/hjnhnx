@@ -1,11 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-export function Field({
-  label,
-  hint,
-  error,
-  ...input
-}: { label: string; hint?: string; error?: string | null } & ComponentProps<"input">) {
+export function Field({ label, hint, error, ...input }: { label: string; hint?: string; error?: string | null } & ComponentProps<"input">) {
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-medium text-ink/85">

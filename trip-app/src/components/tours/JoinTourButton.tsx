@@ -65,12 +65,7 @@ export default function JoinTourButton({
 
   return (
     <>
-      <Button
-        type="button"
-        className="w-full"
-        disabled={pending}
-        onClick={() => (loggedIn ? ask() : setOpen(true))}
-      >
+      <Button type="button" className="w-full" disabled={pending} onClick={() => (loggedIn ? ask() : setOpen(true))}>
         {pending && loggedIn ? "Đang gửi…" : "🙋 Xin tham gia"}
       </Button>
       {loggedIn && error && <p className="mt-1.5 text-sm text-danger">{error}</p>}

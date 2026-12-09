@@ -38,11 +38,7 @@ export default function Sheet({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button
-        aria-label="Đóng"
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={() => !locked && onClose()}
-      />
+      <button aria-label="Đóng" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !locked && onClose()} />
       <div className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-t border-line bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
         <h2 className="text-center text-lg font-bold">{title}</h2>

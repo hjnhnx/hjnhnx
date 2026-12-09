@@ -6,12 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { destroyAsset } from "@/lib/cloudinary";
-import {
-  createExpense,
-  findExpenseById,
-  listExpenses,
-  updateExpense,
-} from "@/lib/db/expenses";
+import { createExpense, findExpenseById, listExpenses, updateExpense } from "@/lib/db/expenses";
 import { canEditExpense } from "@/lib/expense-rules";
 import type { FormState } from "@/lib/profile-input";
 import { toursWithPeople } from "@/lib/tour-view";
@@ -159,8 +154,16 @@ export async function reviewExpense(id: string, approve: boolean, reason = ""): 
   notify(
     [e.createdBy],
     approve
-      ? { title: "✅ Khoản chi đã được duyệt", body: `${e.title} · ${formatVND(Number(e.amount))} (${t.tour.name})`, url: `/tours/${e.tourId}?tab=costs` }
-      : { title: "❌ Khoản chi bị từ chối", body: `${e.title}: ${reason.trim().slice(0, 120)}. Sửa lại trong tab Chờ duyệt nhé.`, url: "/pending" },
+      ? {
+          title: "✅ Khoản chi đã được duyệt",
+          body: `${e.title} · ${formatVND(Number(e.amount))} (${t.tour.name})`,
+          url: `/tours/${e.tourId}?tab=costs`,
+        }
+      : {
+          title: "❌ Khoản chi bị từ chối",
+          body: `${e.title}: ${reason.trim().slice(0, 120)}. Sửa lại trong tab Chờ duyệt nhé.`,
+          url: "/pending",
+        },
     { except: admin.id },
   );
   // Counted from the rows read before this update, minus the one just reviewed.

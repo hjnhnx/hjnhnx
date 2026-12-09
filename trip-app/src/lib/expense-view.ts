@@ -38,9 +38,7 @@ export function toExpenseViews(
       canReview: open && isAdmin && e.status === "pending",
       // Rejected entries: an admin can remove them (pending ones get Xoá next to Duyệt).
       // The creator can drop their own entry while it is not approved yet.
-      canDelete:
-        open &&
-        ((isAdmin && e.status === "rejected") || (e.status !== "approved" && e.createdBy === viewer.id && !isAdmin)),
+      canDelete: open && ((isAdmin && e.status === "rejected") || (e.status !== "approved" && e.createdBy === viewer.id && !isAdmin)),
       tourName: withTourName ? info?.tour.name : undefined,
     };
   });

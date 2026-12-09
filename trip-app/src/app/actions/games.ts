@@ -1,0 +1,42 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/auth";
+import { addGameResult, soloBests, weekStart } from "@/lib/db/games";
+import { isSoloGame, rankingUrl, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
+
+export type SoloResult = { error: string } | { best: number; weekBest: number; rank: number | null; record: boolean };
+
+/**
+ * A finished run of a solo game (Vượt Đèo, Bốc Đầu). Only a new personal best of the week (on
+ * that bike, for Bốc Đầu) is written (one row), so the sheet stays small; the all-time board is
+ * the best of those rows. The answer is about that bike too.
+ */
+export async function submitSoloScore(game: SoloGameId, score: number, ms: number, variant = ""): Promise<SoloResult> {
+  const user = await requireUser();
+  if (!isSoloGame(game)) return { error: "Không có game này" };
+  const g = SOLO_GAMES[game];
+  if (!Number.isInteger(score) || score < 0 || score > 1_000_000 || !Number.isFinite(ms) || ms < 0) return { error: "Điểm không hợp lệ" };
+  // more points than an honest run can make in that time
+  if (score > (ms / 1000) * g.maxPerSecond + g.slack) return { error: "Điểm không hợp lệ" };
+  if (g.variants ? !(variant in g.variants) : variant !== "") return { error: "Lựa chọn không hợp lệ" };
+
+  // a game with variants (bikes) keeps records per variant
+  const v = g.variants ? variant : undefined;
+  const [week, ever] = await Promise.all([soloBests(game, weekStart(), v), soloBests(game, undefined, v)]);
+  const weekBest = week.find((r) => r.userId === user.id)?.best ?? 0;
+  const best = ever.find((r) => r.userId === user.id)?.best ?? 0;
+  if (score > 0 && score > weekBest) {
+    await addGameResult({ game, roomCode: variant, playerIds: [user.id], winnerId: user.id, boomIds: [], score });
+    revalidatePath(g.url);
+    revalidatePath(rankingUrl(game));
+  }
+  const newWeek = Math.max(weekBest, score);
+  const others = week.filter((r) => r.userId !== user.id).map((r) => r.best);
+  return {
+    best: Math.max(best, score),
+    weekBest: newWeek,
+    rank: newWeek > 0 ? others.filter((b) => b > newWeek).length + 1 : null,
+    record: score > best && score > 0,
+  };
+}

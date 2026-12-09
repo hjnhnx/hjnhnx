@@ -446,6 +446,17 @@ export const MEMBER: Section[] = [
             hỏi nhanh rồi chuyền đi. Lốp nổ trong tay ai thì người đó bị loại; người cuối cùng thắng.
           </>,
           <>
+            <B>⛰️ Vượt Đèo</B> (chơi một mình, không cần chờ ai): chạm màn hình để Ride or Die bay lên vượt đèo, lách qua khe giữa các cột
+            đá. Qua mỗi cột được 1 điểm; đâm cột hoặc rơi xuống đường là thua. Điểm cao nhất tuần của bạn được lưu lên bảng xếp hạng.
+          </>,
+          <>
+            <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
+            cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, tiếp đất thẳng được +10. Mỗi xe có một <B>kỹ năng</B> riêng (nút tròn góc
+            phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản, Harley có khiên, xe lăn được ưu tiên dọn đường… Càng xa càng nhiều thử
+            thách: đinh, nước, barie, chó và trâu, xe tải, đá rơi, sương mù. Mỗi 1000 điểm Kim Anh ra đố một phép tính, sai là bị đấm văng
+            khỏi xe, −300 điểm. Mỗi xe có bảng kỷ lục riêng.
+          </>,
+          <>
             <B>🐺 Ma sói</B> (4–16 người, ngồi cùng nhau): chủ phòng chọn có quản trò thật hay để app tự dẫn, rồi bấm <B>Chia vai</B>. Giữ
             ngón tay lên thẻ để xem vai.
           </>,
@@ -455,8 +466,8 @@ export const MEMBER: Section[] = [
           </>,
         ],
         notes: [
-          <>Bảng xếp hạng Chuyền lốp ở cuối trang game.</>,
-          <>Không ai chơi một lúc thì máy chủ game ngủ; lần vào đầu có thể chờ tới 1 phút.</>,
+          <>Bảng xếp hạng nằm trong từng game: Chuyền lốp hiện trong phòng chơi, Vượt Đèo và Bốc Đầu có nút 🏆 Xếp hạng ở góc trên.</>,
+          <>Lâu không ai chơi thì máy chủ ngủ say; lần vào đầu chờ đánh thức trong giây lát.</>,
         ],
       },
       {

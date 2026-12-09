@@ -43,9 +43,7 @@ export default async function MemberDetailPage({ params }: PageProps<"/members/[
           <h2 className="mt-1 text-xl font-bold">{m.name}</h2>
           {(m.role === "admin" || isTrue(m.leader)) && (
             <div className="flex flex-wrap justify-center gap-1.5">
-              {m.role === "admin" && (
-                <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-xs font-semibold text-ember">Admin</span>
-              )}
+              {m.role === "admin" && <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-xs font-semibold text-ember">Admin</span>}
               {isTrue(m.leader) && (
                 <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-xs font-semibold text-ember">🚩 Dẫn đoàn</span>
               )}

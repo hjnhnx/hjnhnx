@@ -20,9 +20,7 @@ const PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY ?? "";
 // Apple rejects https://localhost as a subject; on Vercel use the production domain.
 const SUBJECT =
   process.env.VAPID_SUBJECT ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "mailto:ride-or-die@example.com");
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "mailto:ride-or-die@example.com");
 
 export const pushEnabled = () => !!PUBLIC_KEY && !!PRIVATE_KEY;
 

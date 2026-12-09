@@ -79,7 +79,10 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
         back={<BackLink href="/" />}
         action={
           canEdit ? (
-            <Link href={`/tours/${id}/edit`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ember ring-1 ring-ember/40 active:bg-ember/10">
+            <Link
+              href={`/tours/${id}/edit`}
+              className="rounded-full px-3 py-1.5 text-sm font-semibold text-ember ring-1 ring-ember/40 active:bg-ember/10"
+            >
               Sửa
             </Link>
           ) : undefined
@@ -99,9 +102,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
           <span>📅 {formatDateRange(tour.startDate, tour.endDate)}</span>
           {tour.location && <span>📍 {tour.location}</span>}
         </p>
-        <p className="whitespace-pre-line text-ink/90">
-          {tour.description || defaultTourDescription(tour.name, tour.location)}
-        </p>
+        <p className="whitespace-pre-line text-ink/90">{tour.description || defaultTourDescription(tour.name, tour.location)}</p>
         <TourWeather tour={tour} isAdmin={isAdmin} />
 
         <div>

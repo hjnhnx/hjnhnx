@@ -85,8 +85,7 @@ export default function MergedGuests({ userName, merges }: { userName: string; m
               <p>Trả lại {preview.expenses} khoản chi như trước khi ghép.</p>
               {preview.lostTours.length > 0 && (
                 <p className="font-semibold text-gold">
-                  ⚠ {userName} đã bị bỏ khỏi: {preview.lostTours.join(", ")} sau khi ghép, khách sẽ không được thêm lại
-                  vào các tour này.
+                  ⚠ {userName} đã bị bỏ khỏi: {preview.lostTours.join(", ")} sau khi ghép, khách sẽ không được thêm lại vào các tour này.
                 </p>
               )}
               {preview.conflicts > 0 && (

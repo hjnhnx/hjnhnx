@@ -60,11 +60,7 @@ export async function findUserById(id: string) {
 
 /** Phone lookup ignores guests, deleted and merged rows. */
 export async function findUserByPhone(phone: string) {
-  return (
-    (await readTable("Users")).find(
-      (u) => u.phone === phone && u.role !== "guest" && u.status !== "deleted" && !u.mergedInto,
-    ) ?? null
-  );
+  return (await readTable("Users")).find((u) => u.phone === phone && u.role !== "guest" && u.status !== "deleted" && !u.mergedInto) ?? null;
 }
 
 export async function createUser(data: Partial<Row<"Users">>) {

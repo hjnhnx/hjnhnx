@@ -29,9 +29,7 @@ export default function ProfileFields({
   defaults?: ProfileDefaults;
   onUploadingChange?: (uploading: boolean) => void;
 }) {
-  const [avatar, setAvatar] = useState(
-    defaults.avatarUrl ? { url: defaults.avatarUrl, publicId: defaults.avatarPublicId ?? "" } : null,
-  );
+  const [avatar, setAvatar] = useState(defaults.avatarUrl ? { url: defaults.avatarUrl, publicId: defaults.avatarPublicId ?? "" } : null);
 
   return (
     <div className="space-y-4">
@@ -46,15 +44,7 @@ export default function ProfileFields({
       <Field label="Tên" name="name" required maxLength={60} defaultValue={defaults.name} autoComplete="name" />
       <div>
         <div className="grid grid-cols-2 gap-3">
-          <Field
-            label="Số điện thoại"
-            name="phone"
-            required
-            type="tel"
-            inputMode="tel"
-            defaultValue={defaults.phone}
-            autoComplete="tel"
-          />
+          <Field label="Số điện thoại" name="phone" required type="tel" inputMode="tel" defaultValue={defaults.phone} autoComplete="tel" />
           <BirthdayField defaultValue={defaults.birthday} />
         </div>
         {/* Shared hint below the row so both inputs stay the same height. */}
@@ -69,20 +59,14 @@ export default function ProfileFields({
           <p className="rounded-xl border border-line bg-raised px-3.5 py-3 font-semibold text-gold">Người sáng lập</p>
         </div>
       ) : (
-        <MonthYearField
-          label="Tham gia Ride or Die từ"
-          name="joinedSince"
-          defaultValue={defaults.joinedSince}
-          hint="Không bắt buộc"
-        />
+        <MonthYearField label="Tham gia Ride or Die từ" name="joinedSince" defaultValue={defaults.joinedSince} hint="Không bắt buộc" />
       )}
 
       <div className="space-y-4">
         <SectionTitle
           description={
             <>
-              <span className="font-semibold text-ink/85">Không bắt buộc.</span> Có thể để trống và bổ sung sau trong
-              Hồ sơ.
+              <span className="font-semibold text-ink/85">Không bắt buộc.</span> Có thể để trống và bổ sung sau trong Hồ sơ.
             </>
           }
         >

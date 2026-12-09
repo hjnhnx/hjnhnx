@@ -52,9 +52,7 @@ export default function MomentComposer({
     const room = MAX_MOMENT_IMAGES - items.length;
     const picked = files.slice(0, Math.max(room, 0));
     setNotice(
-      files.length > picked.length
-        ? `Mỗi bài tối đa ${MAX_MOMENT_IMAGES} ảnh, đã bỏ bớt ${files.length - picked.length} ảnh.`
-        : null,
+      files.length > picked.length ? `Mỗi bài tối đa ${MAX_MOMENT_IMAGES} ảnh, đã bỏ bớt ${files.length - picked.length} ảnh.` : null,
     );
     // Local keys only; crypto.randomUUID() is missing on plain http (e.g. testing via LAN IP).
     const fresh = picked.map((f) => ({ key: `img-${++seq.current}`, preview: URL.createObjectURL(f), progress: 0 }));
@@ -154,9 +152,7 @@ export default function MomentComposer({
       </p>
       {notice && <p className="text-sm text-gold">{notice}</p>}
       {failed > 0 && (
-        <p className="text-sm text-danger">
-          {failed} ảnh tải lên bị lỗi. Bấm × để bỏ ảnh đó (có thể chọn lại) rồi mới đăng được.
-        </p>
+        <p className="text-sm text-danger">{failed} ảnh tải lên bị lỗi. Bấm × để bỏ ảnh đó (có thể chọn lại) rồi mới đăng được.</p>
       )}
       <input
         ref={input}

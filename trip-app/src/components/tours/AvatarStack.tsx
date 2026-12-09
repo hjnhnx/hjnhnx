@@ -1,7 +1,15 @@
 import Avatar from "@/components/Avatar";
 
 /** Overlapping avatars with a "+N" bubble. */
-export default function AvatarStack({ people, max = 5, size = 28 }: { people: { id: string; avatarUrl: string }[]; max?: number; size?: number }) {
+export default function AvatarStack({
+  people,
+  max = 5,
+  size = 28,
+}: {
+  people: { id: string; avatarUrl: string }[];
+  max?: number;
+  size?: number;
+}) {
   const shown = people.slice(0, max);
   const more = people.length - shown.length;
   return (

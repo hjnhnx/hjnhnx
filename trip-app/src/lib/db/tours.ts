@@ -32,9 +32,7 @@ export async function updateTour(tour: TourRow, patch: Partial<Row<"Tours">>) {
 
 /** "Đà Lạt mộng mơ", 2026 → "dalat-mong-mo-2026"; unique among tours (adds -2, -3…). */
 export async function uniqueTag(base: string, exceptTourId?: string) {
-  const taken = new Set(
-    (await readTable("Tours")).filter((t) => !t.deletedAt && t.id !== exceptTourId).map((t) => t.tag),
-  );
+  const taken = new Set((await readTable("Tours")).filter((t) => !t.deletedAt && t.id !== exceptTourId).map((t) => t.tag));
   let tag = base;
   for (let i = 2; taken.has(tag); i++) tag = `${base}-${i}`;
   return tag;
@@ -65,7 +63,10 @@ export async function setTourMembers(tourId: string, userIds: string[], actorId:
   const want = new Set(userIds);
   const have = new Set(current.map((m) => m.userId));
   const now = new Date().toISOString();
-  await clearRows("TourMembers", current.filter((m) => !want.has(m.userId)));
+  await clearRows(
+    "TourMembers",
+    current.filter((m) => !want.has(m.userId)),
+  );
   await appendRows(
     "TourMembers",
     [...want].filter((id) => !have.has(id)).map((userId) => ({ tourId, userId, addedBy: actorId, addedAt: now })),
@@ -81,17 +82,11 @@ export async function listGuests() {
  * The person for a new guest entry. With a phone: a member or guest with that phone.
  * Without: a guest with the same name (ignoring accents/case). Else a new guest.
  */
-export async function findOrCreateGuest(
-  g: { name: string; phone: string },
-  actorId: string,
-  users: UserRow[],
-) {
+export async function findOrCreateGuest(g: { name: string; phone: string }, actorId: string, users: UserRow[]) {
   const live = users.filter((u) => !u.mergedInto && u.status === "active");
   const member = g.phone ? live.find((u) => u.role !== "guest" && u.phone === g.phone) : undefined;
   if (member) return member.id;
-  const guest = live.find(
-    (u) => u.role === "guest" && (g.phone ? guestPhone(u) === g.phone : fold(u.name).trim() === fold(g.name).trim()),
-  );
+  const guest = live.find((u) => u.role === "guest" && (g.phone ? guestPhone(u) === g.phone : fold(u.name).trim() === fold(g.name).trim()));
   if (guest) return guest.id;
   const created = await createUser({ name: g.name, phone: g.phone, role: "guest", status: "active", createdBy: actorId });
   users.push(created as UserRow); // so a second entry with the same phone reuses it

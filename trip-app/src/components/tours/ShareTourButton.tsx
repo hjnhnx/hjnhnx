@@ -31,7 +31,15 @@ export default function ShareTourButton({ tourId, name, className = "" }: { tour
         aria-label={`Chia sẻ tour ${name}`}
         className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ember ring-1 ring-ember/40 active:bg-ember/10"
       >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          viewBox="0 0 24 24"
+          className="h-4 w-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" />
         </svg>
         Chia sẻ

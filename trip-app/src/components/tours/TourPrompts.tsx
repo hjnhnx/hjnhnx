@@ -113,9 +113,7 @@ export default function TourPrompts({ tour, bikes }: { tour: PromptTour; bikes: 
         {result && (
           <div className="space-y-3">
             <Alert kind={result.copied ? "success" : "info"}>
-              {result.copied
-                ? "Đã copy! Dán vào ChatGPT, Gemini… để AI vẽ."
-                : "Chưa copy được tự động, bấm nút Copy bên dưới."}
+              {result.copied ? "Đã copy! Dán vào ChatGPT, Gemini… để AI vẽ." : "Chưa copy được tự động, bấm nút Copy bên dưới."}
             </Alert>
             <textarea
               readOnly
@@ -123,10 +121,7 @@ export default function TourPrompts({ tour, bikes }: { tour: PromptTour; bikes: 
               onFocus={(e) => e.currentTarget.select()}
               className="block h-[40dvh] w-full resize-none rounded-xl border border-line bg-surface p-3 text-xs leading-relaxed text-ink/85"
             />
-            <Button
-              className="w-full"
-              onClick={async () => setResult({ ...result, copied: await copyText(result.text) })}
-            >
+            <Button className="w-full" onClick={async () => setResult({ ...result, copied: await copyText(result.text) })}>
               📋 Copy lại
             </Button>
           </div>

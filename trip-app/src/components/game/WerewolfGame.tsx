@@ -616,7 +616,7 @@ function GmBar({ v, act, name }: { v: View; act: (t: string, d?: unknown) => unk
     verdict: "🌙 Sang đêm tiếp",
   };
   return (
-    <div className="sticky bottom-20 space-y-2 rounded-2xl bg-raised p-3 ring-1 ring-ember/40">
+    <div className="sticky bottom-3 space-y-2 rounded-2xl bg-raised p-3 ring-1 ring-ember/40">
       <p className="text-xs font-semibold uppercase tracking-wider text-ember">🎙️ Quản trò</p>
       {tie ? (
         <div className="grid grid-cols-2 gap-2">

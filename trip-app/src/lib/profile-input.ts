@@ -14,10 +14,7 @@ function str(form: FormData, key: string) {
 function validAvatar(url: string, publicId: string) {
   if (!url && !publicId) return true;
   const cloud = process.env.CLOUDINARY_CLOUD_NAME;
-  return (
-    url.startsWith(`https://res.cloudinary.com/${cloud}/image/upload/`) &&
-    publicId.startsWith("trip-app/avatars/")
-  );
+  return url.startsWith(`https://res.cloudinary.com/${cloud}/image/upload/`) && publicId.startsWith("trip-app/avatars/");
 }
 
 /** Parse + validate the shared profile fields. Returns an error string or the clean values. */

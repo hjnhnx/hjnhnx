@@ -77,7 +77,14 @@ export default async function AboutPage() {
       <PageHeader title="Về Ride or Die" back={<BackLink href="/" />} />
 
       <div className="relative">
-        <Image src={chanMay} alt="Cả đoàn ở Đèo Gió Chân Mây" priority placeholder="blur" sizes="(max-width: 448px) 100vw, 448px" className="h-auto w-full" />
+        <Image
+          src={chanMay}
+          alt="Cả đoàn ở Đèo Gió Chân Mây"
+          priority
+          placeholder="blur"
+          sizes="(max-width: 448px) 100vw, 448px"
+          className="h-auto w-full"
+        />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-bg via-bg/70 to-transparent px-4 pb-4 pt-16">
           <div className="flex items-end gap-3">
             <Image src={logo} alt="" sizes="64px" className="h-16 w-16 rounded-2xl shadow-lg shadow-black/40" />
@@ -99,18 +106,24 @@ export default async function AboutPage() {
         <section className="space-y-3">
           <h3 className="text-lg font-bold text-gold">Câu chuyện</h3>
           <p className="leading-relaxed text-ink/85">
-            Ride or Die bắt đầu từ <b className="text-ink">Biệt đội Lầy Lội</b>: một nhóm anh em mê xe, mê đường, cứ rảnh là
-            rủ nhau lên đường, nắng mưa bùn đất gì cũng đi. Đi nhiều thành quen, quen rồi thành nhà.
+            Ride or Die bắt đầu từ <b className="text-ink">Biệt đội Lầy Lội</b>: một nhóm anh em mê xe, mê đường, cứ rảnh là rủ nhau lên
+            đường, nắng mưa bùn đất gì cũng đi. Đi nhiều thành quen, quen rồi thành nhà.
           </p>
           <p className="leading-relaxed text-ink/85">
-            Từ những chuyến đi ấy, nhóm lớn dần và mang cái tên <b className="text-ink">Ride or Die</b>, với một lời hứa
-            đơn giản in trên logo: <i>không ai bị bỏ lại phía sau</i>.
+            Từ những chuyến đi ấy, nhóm lớn dần và mang cái tên <b className="text-ink">Ride or Die</b>, với một lời hứa đơn giản in trên
+            logo: <i>không ai bị bỏ lại phía sau</i>.
           </p>
           {user && founder ? <Link href={`/members/${founder.id}`}>{founderCard}</Link> : founderCard}
         </section>
 
         <figure className="-mx-4">
-          <Image src={phuDieu} alt="Cả đoàn bên bức phù điêu đá" placeholder="blur" sizes="(max-width: 448px) 100vw, 448px" className="h-auto w-full" />
+          <Image
+            src={phuDieu}
+            alt="Cả đoàn bên bức phù điêu đá"
+            placeholder="blur"
+            sizes="(max-width: 448px) 100vw, 448px"
+            className="h-auto w-full"
+          />
         </figure>
 
         <section className="space-y-3">
@@ -134,7 +147,13 @@ export default async function AboutPage() {
         </section>
 
         <figure className="-mx-4">
-          <Image src={deoGiang} alt="Cả đoàn dừng chân ở đỉnh Đèo Giàng" placeholder="blur" sizes="(max-width: 448px) 100vw, 448px" className="h-auto w-full" />
+          <Image
+            src={deoGiang}
+            alt="Cả đoàn dừng chân ở đỉnh Đèo Giàng"
+            placeholder="blur"
+            sizes="(max-width: 448px) 100vw, 448px"
+            className="h-auto w-full"
+          />
           <figcaption className="px-4 pt-2 text-center text-xs text-dim">Đỉnh Đèo Giàng</figcaption>
         </figure>
 

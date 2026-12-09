@@ -98,9 +98,7 @@ export default function CoverPicker({
           </span>
         )}
         {progress !== null && (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/50 font-semibold text-white">
-            {progress}%
-          </span>
+          <span className="absolute inset-0 flex items-center justify-center bg-black/50 font-semibold text-white">{progress}%</span>
         )}
         {src && progress === null && (
           <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">Đổi ảnh</span>

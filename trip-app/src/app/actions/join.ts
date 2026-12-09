@@ -113,7 +113,11 @@ export async function reviewJoin(id: string, approve: boolean, reason = ""): Pro
         ? claim
           ? { title: "🎉 Đã bổ sung tên bạn", body: `Bạn đã có tên trong tour ${tour.name}.`, url: `/tours/${r.tourId}` }
           : { title: "🎉 Bạn đã có tên trong tour", body: `${tour.name}: hẹn gặp trên đường nhé!`, url: `/tours/${r.tourId}` }
-        : { title: `Chưa được duyệt tham gia ${tour.name}`, body: reason.trim() || "Admin chưa thể thêm bạn vào tour này.", url: "/pending" },
+        : {
+            title: `Chưa được duyệt tham gia ${tour.name}`,
+            body: reason.trim() || "Admin chưa thể thêm bạn vào tour này.",
+            url: "/pending",
+          },
     );
   }
   refresh(r.tourId);

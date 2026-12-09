@@ -32,11 +32,7 @@ export async function compressImage(file: File, maxSide = 1600, quality = 0.85):
   );
 }
 
-export async function uploadImage(
-  file: File,
-  kind: UploadKind,
-  onProgress?: (percent: number) => void,
-): Promise<UploadedImage> {
+export async function uploadImage(file: File, kind: UploadKind, onProgress?: (percent: number) => void): Promise<UploadedImage> {
   const signRes = await fetch("/api/upload/sign", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

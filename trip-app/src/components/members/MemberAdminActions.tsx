@@ -32,7 +32,6 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-
   const reset = () =>
     start(async () => {
       const res = await resetMemberPassword(userId);
@@ -154,8 +153,8 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
             </>
           ) : (
             <>
-              <b className="text-ink">{name}</b> sẽ có huy hiệu <b className="text-ember">🚩 Dẫn đoàn</b> cạnh tên, để tôn vinh. Không có thêm
-              quyền gì.
+              <b className="text-ink">{name}</b> sẽ có huy hiệu <b className="text-ember">🚩 Dẫn đoàn</b> cạnh tên, để tôn vinh. Không có
+              thêm quyền gì.
             </>
           )
         }
@@ -171,8 +170,7 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
         title="Đặt lại mật khẩu?"
         message={
           <>
-            <b className="text-ink">{name}</b> sẽ bị đăng xuất khỏi mọi thiết bị và phải đặt mật khẩu mới ở lần đăng
-            nhập tới.
+            <b className="text-ink">{name}</b> sẽ bị đăng xuất khỏi mọi thiết bị và phải đặt mật khẩu mới ở lần đăng nhập tới.
           </>
         }
         confirmLabel="Tạo mật khẩu mới"
@@ -185,8 +183,8 @@ export default function MemberAdminActions({ userId, name, canManage, canPromote
         title="Xoá thành viên?"
         message={
           <>
-            <b className="text-ink">{name}</b> sẽ không đăng nhập được nữa và ảnh đại diện bị xoá. Lịch sử chi phí ở
-            các tour cũ vẫn được giữ.
+            <b className="text-ink">{name}</b> sẽ không đăng nhập được nữa và ảnh đại diện bị xoá. Lịch sử chi phí ở các tour cũ vẫn được
+            giữ.
           </>
         }
         confirmLabel="Xoá thành viên"

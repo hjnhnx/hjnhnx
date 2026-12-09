@@ -10,6 +10,8 @@ import PushNudge from "@/components/PushNudge";
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: number };
 
 const HIDDEN_ON = ["/login", "/register", "/onboarding"];
+/** Full-screen pages: no menu, no SOS button, no nudges (the music player stays, paused by the game). */
+const FULLSCREEN = ["/game"];
 
 const ICONS = {
   home: "M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z",
@@ -31,6 +33,7 @@ const ICONS = {
 export default function BottomNavClient({ items, center, nudge = false }: { items: NavItem[]; center?: ReactNode; nudge?: boolean }) {
   const path = usePathname();
   if (HIDDEN_ON.some((p) => path.startsWith(p))) return null;
+  if (FULLSCREEN.some((p) => path === p || path.startsWith(`${p}/`))) return nudge ? <BgMusic /> : null;
   // 6 items (admin) don't fit equal-width cells on a 360px phone ("Khoảnh khắc" alone
   // needs ~70px): size cells by their label instead, with a slightly smaller font.
   const crowded = items.length > 5;

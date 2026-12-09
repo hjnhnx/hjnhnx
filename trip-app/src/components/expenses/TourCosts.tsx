@@ -63,7 +63,7 @@ export async function CostsTab({ tour, people, viewer }: Props) {
 export async function SummaryTab({ tour, people, viewer }: Props) {
   const [expenses, users] = await Promise.all([listExpenses(tour.id), listUsers()]);
   const approved = expenses.filter((e) => e.status === "approved");
-    const pendingCount = expenses.filter((e) => e.status === "pending").length;
+  const pendingCount = expenses.filter((e) => e.status === "pending").length;
   const debts = debtsByPayer(
     people.map((p) => p.id),
     approved.map((e) => ({ amount: Number(e.amount) || 0, paidBy: e.paidBy, participants: parseParticipants(e.participants) })),

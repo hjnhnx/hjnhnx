@@ -15,7 +15,14 @@ export default function AvatarZoom({ url, size, alt = "" }: { url?: string; size
 
   const img = (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={thumb} alt={alt} width={size} height={size} className="rounded-full bg-raised object-cover" style={{ width: size, height: size }} />
+    <img
+      src={thumb}
+      alt={alt}
+      width={size}
+      height={size}
+      className="rounded-full bg-raised object-cover"
+      style={{ width: size, height: size }}
+    />
   );
 
   if (!url) return img;

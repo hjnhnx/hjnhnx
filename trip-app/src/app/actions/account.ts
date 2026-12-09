@@ -22,13 +22,8 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   if (!phone || !password) return { error: "Nhập số điện thoại và mật khẩu" };
 
   // Prefer an active/pending account when the same phone was rejected before.
-  const candidates = (await listUsers()).filter(
-    (u) => u.phone === phone && u.role !== "guest" && u.status !== "deleted" && !u.mergedInto,
-  );
-  const user =
-    candidates.find((u) => u.status === "active") ??
-    candidates.find((u) => u.status === "pending") ??
-    candidates[0];
+  const candidates = (await listUsers()).filter((u) => u.phone === phone && u.role !== "guest" && u.status !== "deleted" && !u.mergedInto);
+  const user = candidates.find((u) => u.status === "active") ?? candidates.find((u) => u.status === "pending") ?? candidates[0];
 
   if (!user || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
     return { error: "Sai số điện thoại hoặc mật khẩu" };
@@ -56,10 +51,7 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   const existing = await findUserByPhone(profile.values.phone);
   if (existing && existing.status !== "rejected") {
     return {
-      error:
-        existing.status === "pending"
-          ? "Số điện thoại này đã đăng ký và đang chờ duyệt"
-          : "Số điện thoại này đã có tài khoản",
+      error: existing.status === "pending" ? "Số điện thoại này đã đăng ký và đang chờ duyệt" : "Số điện thoại này đã có tài khoản",
     };
   }
 

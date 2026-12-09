@@ -122,7 +122,8 @@ export default function ExpenseItem({ e, back }: { e: ExpenseView; back?: "pendi
         title="Xoá khoản chi?"
         message={
           <>
-            <b className="text-ink">{e.title}</b> · {formatVND(e.amount)} sẽ bị xoá hẳn{e.creatorName === "bạn" ? "." : ", người tạo không gửi lại được."}
+            <b className="text-ink">{e.title}</b> · {formatVND(e.amount)} sẽ bị xoá hẳn
+            {e.creatorName === "bạn" ? "." : ", người tạo không gửi lại được."}
           </>
         }
         confirmLabel="Xoá"

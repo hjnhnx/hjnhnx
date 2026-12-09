@@ -171,7 +171,14 @@ export default function Formation({
         <span className="flex-1">Ôm</span>
       </div>
       {editable ? (
-        <DndContext id={dndId} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={collision}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => setDragging(null)}
+        >
           <SortableContext items={bikes.map((b) => BIKE + b.rider)} strategy={verticalListSortingStrategy}>
             <ol className="space-y-2">{rows}</ol>
           </SortableContext>
@@ -240,9 +247,7 @@ function BikeRow({
     disabled: !editable,
   });
   const role = roleOf(index, count);
-  const style = editable
-    ? { transform: CSS.Translate.toString(transform), transition: transition }
-    : undefined;
+  const style = editable ? { transform: CSS.Translate.toString(transform), transition: transition } : undefined;
 
   return (
     <li
@@ -334,9 +339,7 @@ function Person({
       {...listeners}
       onClick={() => onPick(id)}
       aria-pressed={picked === id}
-      className={`block w-full rounded-xl text-left ${isDragging ? "opacity-30" : ""} ${
-        picked === id ? "ring-2 ring-ember" : ""
-      }`}
+      className={`block w-full rounded-xl text-left ${isDragging ? "opacity-30" : ""} ${picked === id ? "ring-2 ring-ember" : ""}`}
     >
       <NameChip person={person} />
     </button>
@@ -345,9 +348,7 @@ function Person({
 
 function NameChip({ person, lifted }: { person?: FormationPerson; lifted?: boolean }) {
   return (
-    <span
-      className={`flex min-h-10 items-center gap-2 rounded-xl bg-raised px-2 py-1.5 ${lifted ? "shadow-xl ring-2 ring-ember" : ""}`}
-    >
+    <span className={`flex min-h-10 items-center gap-2 rounded-xl bg-raised px-2 py-1.5 ${lifted ? "shadow-xl ring-2 ring-ember" : ""}`}>
       <Avatar url={person?.avatarUrl ?? ""} size={28} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{person?.name ?? "?"}</span>
       {person?.guest && <span className="shrink-0 text-[10px] text-dim">khách</span>}
@@ -378,11 +379,7 @@ function EmptySeat({
       onClick={onTap}
       disabled={!armed}
       className={`${base} ${
-        isOver
-          ? "border-ember bg-ember/15 text-ember"
-          : armed || highlight
-            ? "border-ember/60 text-ember"
-            : "border-line text-dim"
+        isOver ? "border-ember bg-ember/15 text-ember" : armed || highlight ? "border-ember/60 text-ember" : "border-line text-dim"
       }`}
     >
       {isOver || armed ? "Ngồi sau xe này" : "Trống"}

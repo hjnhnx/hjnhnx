@@ -3,24 +3,36 @@ import { Suspense } from "react";
 import Avatar from "@/components/Avatar";
 import BackLink from "@/components/BackLink";
 import GameHub from "@/components/game/GameHub";
+import SoloGameCards from "@/components/game/SoloGameCards";
 import { Alert, PageHeader } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
-import { bombStandings, type BombStanding } from "@/lib/db/games";
+import Link from "next/link";
+import { getCurrentUser, requireUser } from "@/lib/auth";
+import { bombStandings, weekStart, type BombStanding } from "@/lib/db/games";
 import { listUsers } from "@/lib/db/users";
-import { todayVN } from "@/lib/format";
 import { gameConfigured, signGameToken } from "@/lib/game-token";
 
 export const metadata: Metadata = { title: "Trò chơi" };
 
-/** Monday 00:00 of this week, Vietnam time, as an ISO instant. */
-function weekStart() {
-  const today = todayVN(); // YYYY-MM-DD
-  const d = new Date(`${today}T00:00:00+07:00`);
-  const dow = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // Mon = 0
-  return new Date(d.getTime() - dow * 86_400_000).toISOString();
-}
-
 export default async function GamePage() {
+  // without a login: the solo games only (the room games need to know who's who)
+  if (!(await getCurrentUser())) {
+    return (
+      <>
+        <PageHeader title="🎮 Trò chơi" back={<BackLink href="/" />} />
+        <div className="space-y-4 p-4">
+          <SoloGameCards />
+          <Link href="/login?next=%2Fgame" className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line active:bg-raised">
+            <span className="text-4xl">🔑</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-bold">Chơi cùng nhóm</p>
+              <p className="text-sm text-dim">Đăng nhập để vào phòng Chuyền lốp, Ma sói và lên bảng xếp hạng.</p>
+            </div>
+            <span className="text-xl text-ember">›</span>
+          </Link>
+        </div>
+      </>
+    );
+  }
   const user = await requireUser();
   if (!gameConfigured()) {
     return (

@@ -87,10 +87,21 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                         </span>
                       </p>
                       <p className="text-sm text-dim">
-                        {member ? "Thành viên" : <>Khách mới · <a href={`tel:${r.phone}`} className="text-ember">{r.phone}</a></>}
+                        {member ? (
+                          "Thành viên"
+                        ) : (
+                          <>
+                            Khách mới ·{" "}
+                            <a href={`tel:${r.phone}`} className="text-ember">
+                              {r.phone}
+                            </a>
+                          </>
+                        )}
                       </p>
                       {known && <p className="text-xs text-gold">Trùng SĐT với khách cũ “{known.name}”: duyệt sẽ dùng lại khách này</p>}
-                      <p className="text-xs text-faint">Xin lúc {new Date(r.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>
+                      <p className="text-xs text-faint">
+                        Xin lúc {new Date(r.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                      </p>
                     </div>
                   </div>
                   <JoinRequestActions id={r.id} name={member?.name ?? r.name} tourName={r.tour.name} />
@@ -110,8 +121,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                     <p className="truncate font-semibold">{u.name}</p>
                     <p className="text-sm text-dim">{u.phone}</p>
                     <p className="text-xs text-faint">
-                      Sinh ngày {formatDate(u.birthday)} · Đăng ký{" "}
-                      {new Date(u.createdAt).toLocaleDateString("vi-VN")}
+                      Sinh ngày {formatDate(u.birthday)} · Đăng ký {new Date(u.createdAt).toLocaleDateString("vi-VN")}
                     </p>
                   </div>
                 </div>
@@ -123,7 +133,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                       .map((g) => (
                         <p key={g.id} className="text-gold">
                           <b className="text-danger">Trùng SĐT {g.phone}</b> với khách <b>{g.name}</b>
-                          {g.tours.length > 0 && <> ({g.tours.length} tour: {g.tours.join(", ")})</>}. Ghép vào tài khoản này?
+                          {g.tours.length > 0 && (
+                            <>
+                              {" "}
+                              ({g.tours.length} tour: {g.tours.join(", ")})
+                            </>
+                          )}
+                          . Ghép vào tài khoản này?
                         </p>
                       ))}
                     <MergeGuestSheet
@@ -140,16 +156,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               </Card>
             ))
           )
+        ) : pendingExpenses.length === 0 ? (
+          <Empty>Không có khoản chi nào đang chờ duyệt</Empty>
         ) : (
-          pendingExpenses.length === 0 ? (
-            <Empty>Không có khoản chi nào đang chờ duyệt</Empty>
-          ) : (
-            <ul className="space-y-2">
-              {pendingExpenses.map((e) => (
-                <ExpenseItem key={e.id} e={e} />
-              ))}
-            </ul>
-          )
+          <ul className="space-y-2">
+            {pendingExpenses.map((e) => (
+              <ExpenseItem key={e.id} e={e} />
+            ))}
+          </ul>
         )}
       </div>
     </>
@@ -160,9 +174,7 @@ function Tab({ href, active, count, children }: { href: string; active: boolean;
   return (
     <Link
       href={href}
-      className={`-mb-px border-b-2 px-3 py-3 text-sm font-semibold ${
-        active ? "border-ember text-ember" : "border-transparent text-dim"
-      }`}
+      className={`-mb-px border-b-2 px-3 py-3 text-sm font-semibold ${active ? "border-ember text-ember" : "border-transparent text-dim"}`}
     >
       {children}
       {!!count && <span className="ml-1.5 rounded-full bg-danger px-1.5 text-xs text-white">{count}</span>}

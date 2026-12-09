@@ -29,15 +29,14 @@ export default async function HomePage() {
         title="Chuyến đi"
         action={
           <div className="flex items-center gap-2">
-            {loggedIn && (
-              <Link
-                href="/game"
-                aria-label="Trò chơi"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-base ring-1 ring-gold/40 active:bg-gold/10"
-              >
-                🎮
-              </Link>
-            )}
+            {/* for everyone: the solo games need no login */}
+            <Link
+              href="/game"
+              aria-label="Trò chơi"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-base ring-1 ring-gold/40 active:bg-gold/10"
+            >
+              🎮
+            </Link>
             <Link
               href="/guide"
               aria-label="Hướng dẫn sử dụng"

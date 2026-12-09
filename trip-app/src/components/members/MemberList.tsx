@@ -31,16 +31,16 @@ export default function MemberList({
   isAdmin: boolean;
 }) {
   const [q, setQ] = useState("");
-  const birthdays = members
-    .filter((m) => m.birthdayDay !== null)
-    .sort((a, b) => a.birthdayDay! - b.birthdayDay!);
+  const birthdays = members.filter((m) => m.birthdayDay !== null).sort((a, b) => a.birthdayDay! - b.birthdayDay!);
   const shown = q ? members.filter((m) => fold(m.name).includes(fold(q.trim()))) : members;
 
   return (
     <div className="space-y-3 p-4">
       {birthdays.length > 0 && (
         <div className="flex gap-3 rounded-2xl bg-gold/10 px-4 py-3 text-sm ring-1 ring-gold/30">
-          <span className="text-xl leading-none" aria-hidden>🎂</span>
+          <span className="text-xl leading-none" aria-hidden>
+            🎂
+          </span>
           <p className="text-ink">
             Tháng {month} có sinh nhật của{" "}
             {birthdays.map((m, i) => (
@@ -49,14 +49,22 @@ export default function MemberList({
                 <Link href={`/members/${m.id}`} className="font-semibold text-gold">
                   {m.name}
                 </Link>{" "}
-                <span className="text-dim">({String(m.birthdayDay).padStart(2, "0")}/{String(month).padStart(2, "0")})</span>
+                <span className="text-dim">
+                  ({String(m.birthdayDay).padStart(2, "0")}/{String(month).padStart(2, "0")})
+                </span>
               </span>
             ))}
           </p>
         </div>
       )}
       <div className="relative">
-        <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-faint" fill="none" stroke="currentColor" strokeWidth={2}>
+        <svg
+          viewBox="0 0 24 24"
+          className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-faint"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
         </svg>
@@ -81,7 +89,9 @@ export default function MemberList({
                   <p className="flex items-center gap-2 truncate font-semibold">
                     <span className="truncate">{m.name}</span>
                     {m.birthdayDay !== null && (
-                      <span className="shrink-0" title={`Sinh nhật ${m.birthdayDay}/${month}`} aria-label="Sinh nhật tháng này">🎂</span>
+                      <span className="shrink-0" title={`Sinh nhật ${m.birthdayDay}/${month}`} aria-label="Sinh nhật tháng này">
+                        🎂
+                      </span>
                     )}
                     {m.id === currentUserId && <span className="shrink-0 text-xs font-normal text-dim">(bạn)</span>}
                   </p>

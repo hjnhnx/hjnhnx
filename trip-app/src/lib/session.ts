@@ -22,11 +22,7 @@ function key() {
 }
 
 export async function signSession(p: SessionPayload) {
-  return new SignJWT(p)
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${MAX_AGE}s`)
-    .sign(key());
+  return new SignJWT(p).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(`${MAX_AGE}s`).sign(key());
 }
 
 export async function verifySession(token: string | undefined): Promise<SessionPayload | null> {

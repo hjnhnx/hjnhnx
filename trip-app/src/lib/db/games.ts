@@ -1,5 +1,6 @@
 import "server-only";
 import { nanoid } from "nanoid";
+import { todayVN } from "@/lib/format";
 import { appendRow, readTable } from "./sheets";
 
 const ids = (raw: string): string[] => {
@@ -11,7 +12,14 @@ const ids = (raw: string): string[] => {
   }
 };
 
-export async function addGameResult(r: { game: string; roomCode: string; playerIds: string[]; winnerId: string; boomIds: string[] }) {
+export async function addGameResult(r: {
+  game: string;
+  roomCode: string;
+  playerIds: string[];
+  winnerId: string;
+  boomIds: string[];
+  score?: number;
+}) {
   await appendRow("GameResults", {
     id: nanoid(10),
     game: r.game,
@@ -20,6 +28,7 @@ export async function addGameResult(r: { game: string; roomCode: string; playerI
     playerIds: JSON.stringify(r.playerIds),
     winnerId: r.winnerId,
     boomIds: JSON.stringify(r.boomIds),
+    score: r.score == null ? "" : String(r.score),
   });
 }
 
@@ -36,4 +45,33 @@ export async function bombStandings(since?: string): Promise<BombStanding[]> {
     for (const id of ids(g.boomIds)) row(id).booms++;
   }
   return [...by.values()];
+}
+
+/** Monday 00:00 of this week, Vietnam time, as an ISO instant. */
+export function weekStart() {
+  const today = todayVN(); // YYYY-MM-DD
+  const d = new Date(`${today}T00:00:00+07:00`);
+  const dow = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // Mon = 0
+  return new Date(d.getTime() - dow * 86_400_000).toISOString();
+}
+
+/* ----------------- games played alone (Vượt Đèo, Bốc Đầu): best scores ----------------- */
+// One row per new weekly personal best: winnerId = the player, score, and roomCode = the
+// variant played (e.g. the bike), since a solo game has no room.
+
+export type SoloScore = { userId: string; best: number; at: string; variant: string };
+
+/**
+ * Each person's best score in a solo game since a moment (ISO), or ever; best first.
+ * With `variant` (e.g. a bike): only runs on it, so each bike has its own records.
+ */
+export async function soloBests(game: string, since?: string, variant?: string): Promise<SoloScore[]> {
+  const by = new Map<string, SoloScore>();
+  for (const g of await readTable("GameResults")) {
+    if (g.game !== game || (since && g.playedAt < since) || (variant !== undefined && g.roomCode !== variant)) continue;
+    const score = Number(g.score) || 0;
+    const prev = by.get(g.winnerId);
+    if (!prev || score > prev.best) by.set(g.winnerId, { userId: g.winnerId, best: score, at: g.playedAt, variant: g.roomCode });
+  }
+  return [...by.values()].sort((a, b) => b.best - a.best || a.at.localeCompare(b.at));
 }

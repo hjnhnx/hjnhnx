@@ -43,7 +43,11 @@ export default function MomentFeed({ initial, hasMore: initialHasMore, query }: 
   }, [hasMore, items.length, query]);
 
   if (items.length === 0) {
-    return <p className="py-16 text-center text-dim">{query.q ? `Không tìm thấy khoảnh khắc nào cho “${query.q}”` : "Chưa có khoảnh khắc nào"}</p>;
+    return (
+      <p className="py-16 text-center text-dim">
+        {query.q ? `Không tìm thấy khoảnh khắc nào cho “${query.q}”` : "Chưa có khoảnh khắc nào"}
+      </p>
+    );
   }
 
   return (
@@ -52,7 +56,13 @@ export default function MomentFeed({ initial, hasMore: initialHasMore, query }: 
         <MomentCard key={m.id} m={m} />
       ))}
       <div ref={sentinel} className="py-4 text-center text-sm text-dim">
-        {loading ? "Đang tải thêm…" : error ? "Không tải được, cuộn lại để thử lần nữa" : !hasMore && items.length > 3 ? "Đã hết khoảnh khắc" : ""}
+        {loading
+          ? "Đang tải thêm…"
+          : error
+            ? "Không tải được, cuộn lại để thử lần nữa"
+            : !hasMore && items.length > 3
+              ? "Đã hết khoảnh khắc"
+              : ""}
       </div>
     </>
   );

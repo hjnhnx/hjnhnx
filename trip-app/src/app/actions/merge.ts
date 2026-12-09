@@ -52,7 +52,10 @@ export async function mergeGuest(
 
 async function loadMerge(
   mergeId: string,
-): Promise<{ error: string } | { m: NonNullable<Awaited<ReturnType<typeof findMerge>>>; guest: NonNullable<Awaited<ReturnType<typeof findUserById>>> }> {
+): Promise<
+  | { error: string }
+  | { m: NonNullable<Awaited<ReturnType<typeof findMerge>>>; guest: NonNullable<Awaited<ReturnType<typeof findUserById>>> }
+> {
   const m = await findMerge(mergeId);
   if (!m || m.undoneAt) return { error: "Lần ghép này không còn (có thể đã được tách)" };
   const guest = await findUserById(m.guestId);

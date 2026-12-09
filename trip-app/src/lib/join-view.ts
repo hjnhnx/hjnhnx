@@ -37,7 +37,10 @@ export async function joinStates(viewer: PublicUser | null, tours: TourWithPeopl
 }
 
 /** Tours whose requests can still be reviewed: not closed, or closed without expenses. */
-export function reviewableTours<T extends { id: string; closedAt: string }>(tours: T[], expenses: Parameters<typeof tourIdsWithExpenses>[0]) {
+export function reviewableTours<T extends { id: string; closedAt: string }>(
+  tours: T[],
+  expenses: Parameters<typeof tourIdsWithExpenses>[0],
+) {
   const withExpenses = tourIdsWithExpenses(expenses);
   return new Map(tours.filter((t) => !t.closedAt || !withExpenses.has(t.id)).map((t) => [t.id, t]));
 }

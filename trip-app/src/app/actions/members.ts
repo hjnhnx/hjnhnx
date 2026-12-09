@@ -105,11 +105,7 @@ export async function deleteMember(userId: string, password: string): Promise<{ 
  * Grant (any admin) or revoke (owner only) admin rights. Both require the acting
  * admin to re-enter their own password.
  */
-export async function setAdminRole(
-  userId: string,
-  makeAdmin: boolean,
-  password: string,
-): Promise<{ error: string } | { ok: true }> {
+export async function setAdminRole(userId: string, makeAdmin: boolean, password: string): Promise<{ error: string } | { ok: true }> {
   await requireAdmin();
   const actor = await getCurrentUserRow();
   if (!actor) return { error: "Phiên đăng nhập đã hết hạn" };
@@ -136,11 +132,7 @@ export async function setAdminRole(
  * Any admin gives or takes back the "Dẫn đoàn" badge: an honour shown next to the
  * name, with no extra rights. Asks for the acting admin's password, like admin rights.
  */
-export async function setLeader(
-  userId: string,
-  leader: boolean,
-  password: string,
-): Promise<{ error: string } | { ok: true }> {
+export async function setLeader(userId: string, leader: boolean, password: string): Promise<{ error: string } | { ok: true }> {
   await requireAdmin();
   const actor = await getCurrentUserRow();
   if (!actor) return { error: "Phiên đăng nhập đã hết hạn" };
@@ -158,10 +150,7 @@ export async function setLeader(
 }
 
 /** Admin sets the month a member joined Ride or Die ("YYYY-MM", or "" to clear). */
-export async function setMemberJoinedSince(
-  userId: string,
-  value: string,
-): Promise<{ error: string } | { ok: true }> {
+export async function setMemberJoinedSince(userId: string, value: string): Promise<{ error: string } | { ok: true }> {
   await requireAdmin();
   const v = value.trim();
   if (v && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) return { error: "Thời điểm tham gia không hợp lệ" };

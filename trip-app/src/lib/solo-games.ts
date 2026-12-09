@@ -1,0 +1,59 @@
+// Games played alone on the phone (no game server): their names, pages and score rules.
+// Shared by the games (client), the score check (server) and the leaderboards.
+
+export type SoloGameId = "pass" | "moto";
+
+type SoloGame = {
+  name: string;
+  icon: string;
+  url: string;
+  /** One line on the game list. */
+  pitch: string;
+  /** The most points an honest run can make per second (and a little slack): more is rejected. */
+  maxPerSecond: number;
+  slack: number;
+  /** What the player can choose (e.g. the bike), stored with the score. */
+  variants?: Record<string, string>;
+};
+
+export const MOTO_BIKES = {
+  r15: "R15",
+  mt15: "MT-15",
+  tfx: "TFX",
+  z1000: "Z1000",
+  xr190l: "XR190L",
+  cl500: "CL500",
+  rebel300: "Rebel 300",
+  h48: "Harley 48",
+  gs1250: "R 1250 GS",
+  bicycle: "Xe đạp",
+  tractor: "Máy cày",
+  wheelchair: "Xe lăn",
+} as const;
+export type MotoBike = keyof typeof MOTO_BIKES;
+
+export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
+  // a pillar every ≥ 1.05 s at top speed
+  pass: {
+    name: "Vượt Đèo",
+    icon: "⛰️",
+    url: "/game/vuot-deo",
+    pitch: "Ride or Die vượt đèo, chạm để rồ ga. Đua điểm cao với cả nhóm.",
+    maxPerSecond: 1,
+    slack: 2,
+  },
+  // ≤ 18 distance points/s (×1.5 while the R15 ducks) + flips (a super jump fits a triple, worth 40)
+  // + skill points (+5 per smash or splash)
+  moto: {
+    name: "Bốc Đầu",
+    icon: "🏍️",
+    url: "/game/boc-dau",
+    pitch: "Chọn xe, mỗi xe một kỹ năng. Nhảy qua chướng ngại, nhào lộn trên không, và coi chừng Kim Anh đố toán!",
+    maxPerSecond: 80,
+    slack: 60,
+    variants: MOTO_BIKES,
+  },
+};
+
+export const rankingUrl = (id: SoloGameId) => `${SOLO_GAMES[id].url}/xep-hang`;
+export const isSoloGame = (id: string): id is SoloGameId => id in SOLO_GAMES;

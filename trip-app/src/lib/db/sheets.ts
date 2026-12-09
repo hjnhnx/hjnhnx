@@ -34,7 +34,10 @@ const KEY: Partial<Record<TableName, string[]>> = {
   MomentLikes: ["momentId", "userId"],
 };
 const keyCols = (table: TableName) => KEY[table] ?? ["id"];
-const keyOf = (table: TableName, row: Record<string, unknown>) => keyCols(table).map((c) => String(row[c] ?? "")).join("|");
+const keyOf = (table: TableName, row: Record<string, unknown>) =>
+  keyCols(table)
+    .map((c) => String(row[c] ?? ""))
+    .join("|");
 
 function toRow<T extends TableName>(table: T, values: unknown[], rowNumber: number): Stored<T> {
   const obj = { _row: rowNumber } as Record<string, unknown>;

@@ -12,7 +12,8 @@ export async function setWeatherSpot(tourId: string, spot: WeatherSpot | null): 
   if (!tour) return { error: "Không tìm thấy tour" };
   if (spot) {
     const { lat, lng } = spot;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { error: "Vị trí không hợp lệ" };
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+      return { error: "Vị trí không hợp lệ" };
   }
   await updateTour(tour, {
     weatherLat: spot ? spot.lat.toFixed(4) : "",

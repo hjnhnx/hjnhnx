@@ -7,6 +7,7 @@ import { holdMusic } from "@/lib/bg-music";
 import TyreGame, { TyreRules } from "./TyreGame";
 import { useGameRoom, type GameId, type GameProps } from "./useGameRoom";
 import WerewolfGame, { WerewolfRules } from "./WerewolfGame";
+import SoloGameCards from "./SoloGameCards";
 
 export const GAMES: Record<GameId, { icon: string; name: string; players: string; pitch: string; rules: ReactNode }> = {
   tyre: {
@@ -40,7 +41,7 @@ export default function GameHub({
   token: string;
   me: { id: string; name: string };
   names: string[];
-  /** Chuyền lốp's leaderboards: shown on the game list and in a Chuyền lốp room only. */
+  /** Chuyền lốp's leaderboards: shown inside a Chuyền lốp room only (not on the game list). */
   tyreBoards?: ReactNode;
 }) {
   const router = useRouter();
@@ -100,21 +101,48 @@ export default function GameHub({
     }
   };
 
-  if (fatal && !room) return <Alert>{fatal}</Alert>;
-
-  if (status !== "online" && !room) {
-    return (
-      <div className="space-y-3 rounded-2xl bg-surface p-6 text-center ring-1 ring-line">
-        <p className="animate-bounce text-5xl">🎮</p>
-        <p className="font-semibold">{status === "waking" ? "Đang đánh thức máy chủ game…" : "Đang kết nối…"}</p>
-        {status === "waking" && <p className="text-sm text-dim">Máy chủ miễn phí ngủ khi không ai chơi, lần đầu có thể mất tới 1 phút.</p>}
-      </div>
-    );
-  }
-
   if (!room) {
+    // games played alone, on the phone: they don't wait for the game server
+    const solo = <SoloGameCards />;
+    if (fatal) {
+      return (
+        <div className="space-y-4">
+          {solo}
+          <Alert>{fatal}</Alert>
+        </div>
+      );
+    }
+    if (status !== "online") {
+      return (
+        <div className="space-y-4">
+          {solo}
+          <div className="space-y-3 rounded-2xl bg-surface p-6 text-center ring-1 ring-line">
+            <p className="animate-bounce text-5xl">{status === "waking" ? "😴" : "🎮"}</p>
+            <p className="font-semibold">{status === "waking" ? "Máy chủ đang ngủ say vì chưa có ai chơi" : "Đang kết nối…"}</p>
+            {status === "waking" && <p className="text-sm text-dim">Chờ đánh thức máy chủ trong giây lát nhé…</p>}
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
+        <div className="space-y-2 rounded-2xl bg-surface p-4 ring-1 ring-line">
+          <p className="text-sm font-semibold">Vào phòng của bạn bè</p>
+          <div className="flex gap-2">
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              onKeyDown={(e) => e.key === "Enter" && code.length === 4 && join()}
+              inputMode="numeric"
+              placeholder="Mã phòng 4 số"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2.5 text-center text-lg tracking-[0.4em] outline-none placeholder:text-base placeholder:tracking-normal focus:border-ember"
+            />
+            <Button variant="secondary" disabled={code.length !== 4} onClick={join}>
+              Vào
+            </Button>
+          </div>
+        </div>
+        {solo}
         {(Object.keys(GAMES) as GameId[]).map((id) => {
           const g = GAMES[id];
           return (
@@ -138,24 +166,7 @@ export default function GameHub({
             </div>
           );
         })}
-        <div className="space-y-2 rounded-2xl bg-surface p-4 ring-1 ring-line">
-          <p className="text-sm font-semibold">Vào phòng của bạn bè</p>
-          <div className="flex gap-2">
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
-              onKeyDown={(e) => e.key === "Enter" && code.length === 4 && join()}
-              inputMode="numeric"
-              placeholder="Mã phòng 4 số"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2.5 text-center text-lg tracking-[0.4em] outline-none focus:border-ember"
-            />
-            <Button variant="secondary" disabled={code.length !== 4} onClick={join}>
-              Vào
-            </Button>
-          </div>
-        </div>
         {error && <Alert>{error}</Alert>}
-        {tyreBoards && <div className="space-y-6 pt-2">{tyreBoards}</div>}
       </div>
     );
   }

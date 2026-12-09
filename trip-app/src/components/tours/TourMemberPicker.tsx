@@ -88,15 +88,12 @@ export default function TourMemberPicker({
     };
     // Already known (same phone, or same name when no phone): reuse instead of duplicating.
     const member = phone ? members.find((m) => m.phone === phone) : undefined;
-    const guest = phone
-      ? guests.find((g) => g.phone === phone)
-      : guests.find((g) => fold(g.name) === fold(name));
+    const guest = phone ? guests.find((g) => g.phone === phone) : guests.find((g) => fold(g.name) === fold(name));
     if (member) pick(member, `Số ${phone} là của thành viên “${member.name}”, đã chọn ${member.name}.`);
     else if (guest) pick(guest, `Đã chọn khách có sẵn “${guest.name}”${guest.phone ? ` (${guest.phone})` : ""}.`);
     else if (newGuests.some((g) => (phone ? g.phone === phone : fold(g.name) === fold(name)))) {
       return setGuestError(phone ? "Số này vừa được thêm ở trên" : "Tên này vừa được thêm ở trên");
-    }
-    else {
+    } else {
       setNewGuests((g) => [...g, { name, phone }]);
       setNotice(null);
     }
@@ -239,7 +236,10 @@ export default function TourMemberPicker({
         {newGuests.length > 0 && (
           <ul className="flex flex-wrap gap-2 px-3 py-2.5">
             {newGuests.map((g) => (
-              <li key={g.phone || g.name} className="flex max-w-full items-center gap-1.5 rounded-full bg-ember/15 py-1 pl-4 pr-1 text-sm ring-1 ring-ember/30">
+              <li
+                key={g.phone || g.name}
+                className="flex max-w-full items-center gap-1.5 rounded-full bg-ember/15 py-1 pl-4 pr-1 text-sm ring-1 ring-ember/30"
+              >
                 <span className="min-w-0 truncate font-medium text-ember">
                   {g.name} {g.phone && <span className="font-normal text-dim">· {g.phone}</span>}
                 </span>
@@ -301,7 +301,11 @@ export default function TourMemberPicker({
         <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line">
           {pastTours.map((t) => (
             <li key={t.id}>
-              <button type="button" onClick={() => copyFrom(t)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-raised">
+              <button
+                type="button"
+                onClick={() => copyFrom(t)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-raised"
+              >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{t.name}</span>
                   <span className="text-xs text-dim">

@@ -38,9 +38,7 @@ export default function AddMemberButton() {
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Thêm thành viên" locked={pending}>
-        <p className="mt-1 text-center text-sm text-dim">
-          Chỉ cần tên và số điện thoại. Mật khẩu sẽ được tạo tự động.
-        </p>
+        <p className="mt-1 text-center text-sm text-dim">Chỉ cần tên và số điện thoại. Mật khẩu sẽ được tạo tự động.</p>
         <form onSubmit={submit} className="mt-5 space-y-4">
           <Field label="Tên" name="name" required maxLength={60} autoComplete="off" />
           <Field label="Số điện thoại" name="phone" required type="tel" inputMode="tel" autoComplete="off" />

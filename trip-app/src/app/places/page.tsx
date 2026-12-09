@@ -62,10 +62,10 @@ export default async function PlacesPage() {
     return { members: [...members.values()], guests };
   };
   // The "chưa nhớ hết tên" line takes turns over the lists shown, top to bottom.
-  const lists = entries.flatMap((e) => (e.tour ? [{ id: e.key, ...peopleOf(e.places) }] : e.places.map((p) => ({ id: p.id, ...peopleOf([p]) }))));
-  const forgotIndex = new Map(
-    lists.filter((l) => l.members.length + l.guests.length > 0).map((l, i) => [l.id, i % FORGOT.length]),
+  const lists = entries.flatMap((e) =>
+    e.tour ? [{ id: e.key, ...peopleOf(e.places) }] : e.places.map((p) => ({ id: p.id, ...peopleOf([p]) })),
   );
+  const forgotIndex = new Map(lists.filter((l) => l.members.length + l.guests.length > 0).map((l, i) => [l.id, i % FORGOT.length]));
   const peopleBlock = (id: string, { members, guests }: { members: PlaceView["members"]; guests: string[] }) => (
     <>
       {members.length + guests.length > 0 && (
@@ -157,7 +157,9 @@ export default async function PlacesPage() {
               </span>
               <span className="block truncate text-sm text-ink/75">🏍 {days + EXTRA_DAYS} ngày cùng nhau rong ruổi</span>
             </span>
-            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-400 text-xl font-bold text-bg">›</span>
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-400 text-xl font-bold text-bg">
+              ›
+            </span>
           </Link>
           <ol className="relative space-y-5 border-l-2 border-line pl-5">
             {/* The top of the timeline: the journey goes on. */}

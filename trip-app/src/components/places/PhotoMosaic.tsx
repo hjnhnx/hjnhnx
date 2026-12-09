@@ -12,9 +12,20 @@ export default function PhotoMosaic({ urls }: { urls: string[] }) {
     <>
       <div className="grid grid-cols-4 gap-1">
         {urls.map((u, i) => (
-          <button key={u} type="button" onClick={() => setOpen(i)} aria-label={`Xem ảnh ${i + 1}`} className="aspect-square overflow-hidden rounded-md bg-raised">
+          <button
+            key={u}
+            type="button"
+            onClick={() => setOpen(i)}
+            aria-label={`Xem ảnh ${i + 1}`}
+            className="aspect-square overflow-hidden rounded-md bg-raised"
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cldUrl(u, "c_fill,g_auto,w_240,h_240")} alt="" loading="lazy" className="h-full w-full object-cover transition active:opacity-80" />
+            <img
+              src={cldUrl(u, "c_fill,g_auto,w_240,h_240")}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover transition active:opacity-80"
+            />
           </button>
         ))}
       </div>

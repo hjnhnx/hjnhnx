@@ -2,7 +2,10 @@ import { fold } from "./format";
 
 /** "  Ba   Vì " → "ba vi": how wish places are matched. */
 export function placeKey(place: string) {
-  return fold(place).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  return fold(place)
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -30,25 +33,92 @@ export function looksLike(typed: string, key: string) {
  * - Phrases are matched with or without diacritics ("khong di" = "không đi").
  */
 const NEGATIVE_WORDS = [
-  "bận", "bậnn", "kẹt", "mệt", "lười", "chán", "ốm", "đéo", "đếch", "méo", "hông", "khum", "thôi",
-  "tuỳ", "tùy",
-  "trông nhà", "trông con", // exact only: "trong nha" ~ Trong Nhà Đá
-  "pass", "skip", "busy", "nope", "dm", "đm", "vcl", "vkl", "vl", "clm", "cmn",
+  "bận",
+  "bậnn",
+  "kẹt",
+  "mệt",
+  "lười",
+  "chán",
+  "ốm",
+  "đéo",
+  "đếch",
+  "méo",
+  "hông",
+  "khum",
+  "thôi",
+  "tuỳ",
+  "tùy",
+  "trông nhà",
+  "trông con", // exact only: "trong nha" ~ Trong Nhà Đá
+  "pass",
+  "skip",
+  "busy",
+  "nope",
+  "dm",
+  "đm",
+  "vcl",
+  "vkl",
+  "vl",
+  "clm",
+  "cmn",
 ];
 const NEGATIVE_PHRASES = [
   // asked for
-  "ở nhà", "không đi", "không tham gia",
+  "ở nhà",
+  "không đi",
+  "không tham gia",
   // ways of saying no / can't
-  "ko đi", "k đi", "kh đi", "hông đi", "khum đi", "chả đi", "chẳng đi", "chưa đi được", "không đi được",
-  "ko tham gia", "k tham gia", "không muốn", "ko muốn", "không rảnh", "ko rảnh", "hết rảnh",
-  "nằm nhà", "ngủ nhà", "về nhà", "vợ không cho", "vợ ko cho", "người yêu không cho",
-  "đi làm", "tăng ca", "trực ca", "có việc", "bận việc", "bận rồi",
-  "hết tiền", "không có tiền", "ko có tiền", "cháy túi", "viêm màng túi",
-  "không biết", "ko biết", "đâu cũng được", "sao cũng được",
-  "nghỉ ở nhà", "ngủ cả ngày", "nằm ngủ", "chán đời", "chán lắm", "mệt lắm",
+  "ko đi",
+  "k đi",
+  "kh đi",
+  "hông đi",
+  "khum đi",
+  "chả đi",
+  "chẳng đi",
+  "chưa đi được",
+  "không đi được",
+  "ko tham gia",
+  "k tham gia",
+  "không muốn",
+  "ko muốn",
+  "không rảnh",
+  "ko rảnh",
+  "hết rảnh",
+  "nằm nhà",
+  "ngủ nhà",
+  "về nhà",
+  "vợ không cho",
+  "vợ ko cho",
+  "người yêu không cho",
+  "đi làm",
+  "tăng ca",
+  "trực ca",
+  "có việc",
+  "bận việc",
+  "bận rồi",
+  "hết tiền",
+  "không có tiền",
+  "ko có tiền",
+  "cháy túi",
+  "viêm màng túi",
+  "không biết",
+  "ko biết",
+  "đâu cũng được",
+  "sao cũng được",
+  "nghỉ ở nhà",
+  "ngủ cả ngày",
+  "nằm ngủ",
+  "chán đời",
+  "chán lắm",
+  "mệt lắm",
 ];
 
-const words = (s: string) => ` ${s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+const words = (s: string) =>
+  ` ${s
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
 const NEG_WORDS = NEGATIVE_WORDS.map((w) => words(w));
 const NEG_PHRASES = NEGATIVE_PHRASES.flatMap((p) => [words(p), ` ${placeKey(p)} `]);
 

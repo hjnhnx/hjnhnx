@@ -5,8 +5,7 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
 const NEEDS_LOGIN = ["/members", "/profile", "/admin", "/onboarding", "/tours/new", "/pending", "/places/new"];
 const GUEST_ONLY = ["/login", "/register"];
 
-const matches = (path: string, list: string[]) =>
-  list.some((p) => path === p || path.startsWith(p + "/"));
+const matches = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(p + "/"));
 
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;

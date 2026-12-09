@@ -14,9 +14,12 @@ const STYLE = [
 ];
 
 const infoLines = (t: PromptTour) =>
-  [`- Tiêu đề lớn: "${t.name}"`, `- Thời gian: ${t.dates}`, t.location && `- Địa điểm: ${t.location}`, t.tag && `- Hashtag: #${t.tag}`].filter(
-    Boolean,
-  ) as string[];
+  [
+    `- Tiêu đề lớn: "${t.name}"`,
+    `- Thời gian: ${t.dates}`,
+    t.location && `- Địa điểm: ${t.location}`,
+    t.tag && `- Hashtag: #${t.tag}`,
+  ].filter(Boolean) as string[];
 
 const scenery = (t: PromptTour) =>
   t.location ? `Bối cảnh: cung đường đèo và phong cảnh đặc trưng của ${t.location}.` : "Bối cảnh: cung đường đèo núi hùng vĩ.";

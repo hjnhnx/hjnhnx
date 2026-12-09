@@ -120,13 +120,14 @@ export default function PushToggle() {
       )}
       {state === "denied" && (
         <p className="text-sm text-dim">
-          Bạn đã chặn thông báo. Mở cài đặt trình duyệt (hoặc Cài đặt → Thông báo trên điện thoại), cho phép Ride or Die rồi tải lại
-          trang.
+          Bạn đã chặn thông báo. Mở cài đặt trình duyệt (hoặc Cài đặt → Thông báo trên điện thoại), cho phép Ride or Die rồi tải lại trang.
         </p>
       )}
       {state === "unsupported" && <p className="text-sm text-dim">Trình duyệt này chưa hỗ trợ thông báo.</p>}
       {state === "insecure" && (
-        <p className="text-sm text-dim">Thông báo chỉ bật được trên bản chính thức (địa chỉ https), không dùng được qua địa chỉ thử nghiệm.</p>
+        <p className="text-sm text-dim">
+          Thông báo chỉ bật được trên bản chính thức (địa chỉ https), không dùng được qua địa chỉ thử nghiệm.
+        </p>
       )}
       {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
     </div>

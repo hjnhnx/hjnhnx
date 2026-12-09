@@ -25,15 +25,7 @@ const short = (s: string) => (s.length > 14 ? s.slice(0, 13) + "…" : s);
  * "Tôi phân vân": spin a wheel of the places people want to go, then confirm the one it
  * lands on (same as "Đồng ý" on that place).
  */
-export default function WishWheel({
-  options,
-  busy,
-  onConfirm,
-}: {
-  options: Option[];
-  busy: boolean;
-  onConfirm: (o: Option) => void;
-}) {
+export default function WishWheel({ options, busy, onConfirm }: { options: Option[]; busy: boolean; onConfirm: (o: Option) => void }) {
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [picked, setPicked] = useState<Option | null>(null);

@@ -36,7 +36,9 @@ function sign(params: Record<string, string | number>, secret: string) {
     .sort()
     .map((k) => `${k}=${params[k]}`)
     .join("&");
-  return createHash("sha1").update(toSign + secret).digest("hex");
+  return createHash("sha1")
+    .update(toSign + secret)
+    .digest("hex");
 }
 
 export function signUpload(kind: UploadKind) {

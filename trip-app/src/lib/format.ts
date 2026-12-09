@@ -13,12 +13,7 @@ export function formatMonth(ym: string) {
 
 /** Vietnamese name sort/search: compare without diacritics, case-insensitive. */
 export function fold(s: string) {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase();
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 }
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -44,6 +39,9 @@ export function formatVND(n: number) {
 
 /** Digits typed in a money field → "1.250.000" (no currency sign). */
 export function groupDigits(raw: string) {
-  const d = raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 10);
+  const d = raw
+    .replace(/\D/g, "")
+    .replace(/^0+(?=\d)/, "")
+    .slice(0, 10);
   return d ? Number(d).toLocaleString("vi-VN") : "";
 }

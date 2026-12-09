@@ -14,7 +14,14 @@ export default function BackupStatus({ last }: { last: string | null }) {
   return (
     <div className="flex items-center gap-2 px-4 py-2 text-xs text-dim">
       <span className="min-w-0 flex-1 truncate">
-        💾 {msg ? <span className={msg.ok ? "text-emerald-300" : "text-danger"}>{msg.text}</span> : last ? `Sao lưu gần nhất: ${show(last)}` : "Chưa có bản sao lưu nào"}
+        💾{" "}
+        {msg ? (
+          <span className={msg.ok ? "text-emerald-300" : "text-danger"}>{msg.text}</span>
+        ) : last ? (
+          `Sao lưu gần nhất: ${show(last)}`
+        ) : (
+          "Chưa có bản sao lưu nào"
+        )}
       </span>
       <button
         type="button"
