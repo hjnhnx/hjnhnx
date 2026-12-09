@@ -8,6 +8,7 @@ import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
 import { rankingUrl, SOLO_GAMES } from "@/lib/solo-games";
 import GuestNote from "./GuestNote";
+import InviteButton from "./InviteButton";
 import { PASS_FLAP, PASS_GRAVITY, PASS_GROUND, PASS_H, PASS_PILLAR_W, PASS_SPACING, PASS_W, passGap, passSpeed } from "@/lib/pass-game";
 
 type Phase = "ready" | "playing" | "dead";
@@ -432,6 +433,7 @@ export default function PassGame({ initialBest, guest = false }: { initialBest: 
                   </Link>
                 )}
               </div>
+              {score > 0 && <InviteButton game="pass" score={score} className="w-full" />}
               {guest && <GuestNote url={SOLO_GAMES.pass.url} />}
             </div>
           </div>

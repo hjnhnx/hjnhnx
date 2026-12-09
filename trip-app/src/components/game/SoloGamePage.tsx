@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { soloBests, weekStart } from "@/lib/db/games";
 import { listUsers } from "@/lib/db/users";
 import { rankingUrl, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
+import InviteButton from "./InviteButton";
 import SoloBoard from "./SoloBoard";
 
 /**
@@ -26,7 +27,7 @@ export default async function SoloGamePage({
   if (!user) {
     return (
       <>
-        <PageHeader title={`${g.icon} ${g.name}`} back={<BackLink href="/game" />} />
+        <PageHeader title={`${g.icon} ${g.name}`} back={<BackLink href="/game" />} action={<InviteButton game={game} />} />
         <div className="space-y-6 p-4">
           {play(0, {}, true)}
           <p className="rounded-2xl bg-surface p-3 text-sm text-dim ring-1 ring-line">
@@ -55,9 +56,12 @@ export default async function SoloGamePage({
         title={`${g.icon} ${g.name}`}
         back={<BackLink href="/game" />}
         action={
-          <Link href={ranking} className="rounded-full px-3 py-1.5 text-sm font-semibold text-gold ring-1 ring-gold/40">
-            🏆 Xếp hạng
-          </Link>
+          <div className="flex items-center gap-2">
+            <InviteButton game={game} />
+            <Link href={ranking} className="rounded-full px-3 py-1.5 text-sm font-semibold text-gold ring-1 ring-gold/40">
+              🏆 Xếp hạng
+            </Link>
+          </div>
         }
       />
       <div className="space-y-6 p-4">

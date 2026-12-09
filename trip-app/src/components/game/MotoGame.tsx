@@ -10,6 +10,7 @@ import { drawBike, drawKimAnh, drawRider, wheelsOf } from "@/lib/moto-draw";
 import { MOTO_SKILLS } from "@/lib/moto-skills";
 import { MOTO_BIKES, rankingUrl, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
 import GuestNote from "./GuestNote";
+import InviteButton from "./InviteButton";
 
 /* --------------------------------- the world --------------------------------- */
 
@@ -1799,6 +1800,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
                 Đổi xe
               </Button>
             </div>
+            {score > 0 && <InviteButton game="moto" score={score} ride={MOTO_BIKES[bike]} className="w-full" />}
             {guest ? (
               <GuestNote url={SOLO_GAMES.moto.url} />
             ) : (
