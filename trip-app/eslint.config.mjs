@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // separate Node app (Socket.IO game server, deployed on Render)
+    "game-server/**",
   ]),
 ]);
 

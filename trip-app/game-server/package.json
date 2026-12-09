@@ -1,0 +1,15 @@
+{
+  "name": "ride-or-die-game-server",
+  "private": true,
+  "type": "module",
+  "description": "Socket.IO server for the Ride or Die mini games (Chuyền bom). Deployed on Render, separate from the Next.js app.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --env-file=.env server.mjs"
+  },
+  "dependencies": {
+    "jose": "^6.2.19",
+    "socket.io": "^4.8.1"
+  }
+}

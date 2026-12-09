@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import BgMusic from "@/components/BgMusic";
 import OfflineSaver from "@/components/OfflineSaver";
 import PushNudge from "@/components/PushNudge";
 
@@ -24,7 +25,8 @@ const ICONS = {
 
 /**
  * `center`: something put between the two halves of the tabs (the SOS button).
- * `nudge`: logged in, so show the "install the app / turn on notifications" line above the menu.
+ * `nudge`: logged in, so show the "install the app / turn on notifications" line above the menu
+ * and play the background music.
  */
 export default function BottomNavClient({ items, center, nudge = false }: { items: NavItem[]; center?: ReactNode; nudge?: boolean }) {
   const path = usePathname();
@@ -39,6 +41,7 @@ export default function BottomNavClient({ items, center, nudge = false }: { item
         <>
           <PushNudge />
           <OfflineSaver />
+          <BgMusic />
         </>
       )}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">

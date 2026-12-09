@@ -86,6 +86,8 @@ export const SCHEMA = {
     "deletedAt",
   ],
   MomentLikes: ["momentId", "userId", "createdAt"],
+  // Finished mini games, sent by the game server (game-server/). JSON arrays of user ids.
+  GameResults: ["id", "game", "roomCode", "playedAt", "playerIds", "winnerId", "boomIds"],
   MomentComments: ["id", "momentId", "authorId", "content", "createdAt", "deletedAt", "parentId"], // parentId: a reply (one level only)
   // "Đã ghé qua": places the group has been. A place made from a tour (tourId) follows
   // the tour's name, end date and people until an admin edits it (detached = TRUE).

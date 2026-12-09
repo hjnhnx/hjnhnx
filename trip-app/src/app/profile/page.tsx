@@ -2,6 +2,7 @@ import Link from "next/link";
 import AvatarZoom from "@/components/AvatarZoom";
 import DesignCredit from "@/components/DesignCredit";
 import LogoutButton from "@/components/LogoutButton";
+import MusicToggle from "@/components/MusicToggle";
 import PushToggle from "@/components/PushToggle";
 import SocialLinks from "@/components/SocialLinks";
 import { Card, PageHeader } from "@/components/ui";
@@ -24,9 +25,7 @@ export default async function ProfilePage() {
         <Card className="flex flex-col items-center gap-2 py-6 text-center">
           <AvatarZoom url={user.avatarUrl} size={96} alt={user.name} />
           <h2 className="mt-1 text-xl font-bold">{user.name}</h2>
-          {user.role === "admin" && (
-            <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-xs font-semibold text-ember">Admin</span>
-          )}
+          {user.role === "admin" && <span className="rounded-full bg-ember/15 px-2.5 py-0.5 text-xs font-semibold text-ember">Admin</span>}
           <div className="mt-2">
             <SocialLinks user={user} />
           </div>
@@ -45,6 +44,8 @@ export default async function ProfilePage() {
         <JoinedTours tours={myTours} />
 
         <PushToggle />
+
+        <MusicToggle />
 
         <Card className="divide-y divide-line p-0">
           <MenuLink href="/profile/edit">Sửa thông tin cá nhân</MenuLink>
