@@ -41,7 +41,6 @@ const SPEED_MAX = 720;
 const SPEED_GAIN = 4; // px/s faster every second: top speed after ~100 s
 const PX_PER_POINT = 40; // distance points
 const FLIP_POINTS = 10;
-const LAND_TOLERANCE = 0.75; // rad off upright that still lands
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
 const MUD_SLOW = 0.65; // speed in water or mud…
 const MUD_JUMP = 0.72; // … and how high you can jump out of it
@@ -134,8 +133,6 @@ const localBestKey = (b: MotoBike) => `moto-best-${b}`;
 const LOCAL_BIKE = "moto-bike";
 
 const TAU = Math.PI * 2;
-/** An angle folded into −π…π. */
-const fold = (a: number) => ((((a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const buzz = (p: number | number[]) => {
   try {
@@ -1140,40 +1137,40 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           if (st.y <= 0) {
             st.y = 0;
             st.vy = 0;
-            const off = Math.abs(fold(st.rot));
-            if (st.flipping || off > LAND_TOLERANCE) {
-              die(st.flipping || off > 1.6 ? "LỘN CỔ! 🤕" : "Tiếp đất lệch!");
-            } else {
-              for (let i = 0; i < 8; i++) {
-                st.particles.push({
-                  x: BX - 20,
-                  y: GROUND,
-                  vx: rand(-160, -40),
-                  vy: rand(-90, -20),
-                  life: 0.4,
-                  max: 0.4,
-                  size: rand(2, 4),
-                  color: "#a8a29e",
-                });
-              }
-              if (st.flips > 0) {
-                const gain = FLIP_POINTS * st.flips + (st.flips > 1 ? FLIP_POINTS : 0);
-                st.bonus += gain;
-                st.tricks += st.flips;
-                setTricks(st.tricks);
-                st.popups.push({
-                  text: `${st.flips > 1 ? `NHÀO LỘN x${st.flips}` : "NHÀO LỘN"}! +${gain}`,
-                  x: BX + 10,
-                  y: GROUND - 90,
-                  life: 1.1,
-                });
-                st.wheelie = 0.7;
-                sfx.trick();
-                buzz(40);
-              }
-              st.rot = st.flips > 0 ? 0.05 : 0;
-              st.flips = 0;
+            // every flip lands safely: one still turning as the wheels touch counts too, the ride snaps upright
+            if (st.flipping) {
+              st.flipping = false;
+              st.flips++;
             }
+            for (let i = 0; i < 8; i++) {
+              st.particles.push({
+                x: BX - 20,
+                y: GROUND,
+                vx: rand(-160, -40),
+                vy: rand(-90, -20),
+                life: 0.4,
+                max: 0.4,
+                size: rand(2, 4),
+                color: "#a8a29e",
+              });
+            }
+            if (st.flips > 0) {
+              const gain = FLIP_POINTS * st.flips + (st.flips > 1 ? FLIP_POINTS : 0);
+              st.bonus += gain;
+              st.tricks += st.flips;
+              setTricks(st.tricks);
+              st.popups.push({
+                text: `${st.flips > 1 ? `NHÀO LỘN x${st.flips}` : "NHÀO LỘN"}! +${gain}`,
+                x: BX + 10,
+                y: GROUND - 90,
+                life: 1.1,
+              });
+              st.wheelie = 0.7;
+              sfx.trick();
+              buzz(40);
+            }
+            st.rot = st.flips > 0 ? 0.05 : 0;
+            st.flips = 0;
           }
         } else if (wheelieRide) {
           // the MT-15's long wheelie
@@ -1652,7 +1649,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         <ul className="list-disc space-y-1 pl-5 text-sm text-ink/85">
           <li>Chạm để nhảy qua cọc, rào, lốp và ổ gà. Giữ lâu để nhảy cao hơn.</li>
           <li>
-            Đang bay mà chạm thêm lần nữa: <b>nhào lộn</b> 360°. Tiếp đất thẳng được <b>+10</b> và bốc đầu ăn mừng; còn nghiêng là lộn cổ!
+            Đang bay mà chạm thêm lần nữa: <b>nhào lộn</b> 360°. Mỗi cú được <b>+10</b>, luôn tiếp đất an toàn rồi bốc đầu ăn mừng. Bay càng
+            cao lộn được càng nhiều vòng!
           </li>
           <li>
             Nút tròn góc phải (máy tính: phím <b>Shift</b>) dùng <b>kỹ năng</b> của xe; dùng xong phải chờ hồi chiêu.

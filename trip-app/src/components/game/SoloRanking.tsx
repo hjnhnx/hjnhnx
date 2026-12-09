@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { soloBests, weekStart } from "@/lib/db/games";
 import { listUsers } from "@/lib/db/users";
 import { rankingUrl, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
+import RewardNote from "./RewardNote";
 import SoloBoard, { MyRank } from "./SoloBoard";
 
 const TABS = { tuan: "🏆 Tuần này", "moi-thoi-dai": "👑 Mọi thời đại" } as const;
@@ -30,6 +31,8 @@ export default async function SoloRanking({ game, tab: raw, variant: rawVariant 
     <>
       <PageHeader title={`🏆 Xếp hạng ${g.name}`} back={<BackLink href={g.url} />} />
       <div className="space-y-4 p-4">
+        {/* the prize goes to the overall board ("Tất cả xe"), not each bike's */}
+        {!variant && <RewardNote />}
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 ring-1 ring-line">
           {(Object.keys(TABS) as Tab[]).map((t) => (
             <Link
@@ -44,14 +47,14 @@ export default async function SoloRanking({ game, tab: raw, variant: rawVariant 
           ))}
         </div>
         {g.variants && (
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div className="flex flex-wrap gap-2">
             {[["", "Tất cả xe"], ...Object.entries(g.variants)].map(([v, label]) => (
               <Link
                 key={v}
                 href={href(tab, v || undefined)}
                 replace
                 scroll={false}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${
                   (variant ?? "") === v ? "bg-gold/20 text-gold ring-gold" : "text-dim ring-line"
                 }`}
               >

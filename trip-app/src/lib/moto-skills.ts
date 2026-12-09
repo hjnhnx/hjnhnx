@@ -73,7 +73,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   h48: {
     name: "Khung thép",
     icon: "🛡️",
-    desc: "Khiên đỡ một cú đâm (không đỡ được lộn cổ), giữ tối đa 8 giây.",
+    desc: "Khiên đỡ một cú đâm, giữ tối đa 8 giây.",
     duration: 8,
     cooldown: 16,
     color: "#f59e0b",
