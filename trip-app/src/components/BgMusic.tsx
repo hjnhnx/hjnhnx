@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { BG_MUSIC_EVENT, BG_MUSIC_SRC, isMusicOn, musicVolume } from "@/lib/bg-music";
+import { BG_MUSIC_EVENT, BG_MUSIC_SRC, isMusicHeld, isMusicOn, musicVolume } from "@/lib/bg-music";
 
 /**
  * Background music for logged-in people who turned it on (profile page), looping. Browsers only
  * allow sound after a tap, so it starts on the next one. Lives in the bottom nav (root layout):
- * it keeps playing across pages, stops on logout and pauses while the app is in the background.
+ * it keeps playing across pages, stops on logout, pauses while the app is in the background and
+ * while a page holds it (game rooms).
  * Volume goes through Web Audio, because iPhones ignore `audio.volume`.
  */
 export default function BgMusic() {
@@ -44,7 +45,7 @@ export default function BgMusic() {
       start();
     }
     function start() {
-      if (disposed || !isMusicOn() || document.hidden) return;
+      if (disposed || !isMusicOn() || isMusicHeld() || document.hidden) return;
       ensureGraph();
       applyVolume();
       ctx?.resume().catch(() => {});
@@ -56,7 +57,7 @@ export default function BgMusic() {
     }
     const sync = () => {
       applyVolume();
-      if (!isMusicOn()) audio.pause();
+      if (!isMusicOn() || isMusicHeld()) audio.pause();
       else if (audio.paused) start();
     };
     const onVisibility = () => (document.hidden ? audio.pause() : sync());

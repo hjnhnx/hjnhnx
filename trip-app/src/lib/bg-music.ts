@@ -9,6 +9,15 @@ export const DEFAULT_VOLUME = 0.05;
 
 export const isMusicOn = () => localStorage.getItem(ON_KEY) === "1";
 
+// Paused for a while by the page (e.g. while in a game room), whatever the setting says.
+let held = false;
+export const isMusicHeld = () => held;
+export function holdMusic(on: boolean) {
+  if (held === on) return;
+  held = on;
+  window.dispatchEvent(new Event(BG_MUSIC_EVENT));
+}
+
 /** 0–1. */
 export function musicVolume() {
   const v = Number(localStorage.getItem(VOLUME_KEY));

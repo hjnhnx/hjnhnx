@@ -435,20 +435,27 @@ export const MEMBER: Section[] = [
       },
       {
         icon: "🎮",
-        title: "Chơi Chuyền lốp",
+        title: "Chơi game cùng nhóm",
         steps: [
           <>
-            Bấm <B>🎮</B> ở góc trên Trang chủ → <B>Tạo phòng mới</B>, rồi bấm <B>Mời</B> gửi link hoặc đọc mã phòng 4 số cho mọi người.
+            Bấm <B>🎮</B> ở góc trên Trang chủ, chọn game rồi bấm <B>Tạo phòng</B>. Bấm <B>Mời</B> gửi link hoặc đọc mã phòng 4 số cho mọi
+            người.
           </>,
           <>
-            Đủ từ 2 người, chủ phòng bấm <B>Bắt đầu</B>. Mỗi ván có một chiếc lốp “của ai đó trong nhóm” sắp nổ, rơi vào tay một người;
-            không ai biết lúc nào nó nổ.
+            <B>🛞 Chuyền lốp</B> (2–12 người): lốp “của ai đó trong nhóm” sắp nổ, rơi vào tay một người. Đang cầm lốp thì trả lời đúng câu
+            hỏi nhanh rồi chuyền đi. Lốp nổ trong tay ai thì người đó bị loại; người cuối cùng thắng.
           </>,
-          <>Đang cầm lốp: trả lời đúng câu hỏi nhanh (tính nhẩm, đoán màu chữ) rồi chọn người để chuyền. Sai thì bị khoá 2 giây.</>,
-          <>Lốp nổ trong tay ai thì người đó bị loại; người cuối cùng còn trụ lại thắng.</>,
+          <>
+            <B>🐺 Ma sói</B> (4–16 người, ngồi cùng nhau): chủ phòng chọn có quản trò thật hay để app tự dẫn, rồi bấm <B>Chia vai</B>. Giữ
+            ngón tay lên thẻ để xem vai.
+          </>,
+          <>
+            Ma sói, ban đêm: ai cũng chọn một người rồi bấm <B>Xác nhận</B>, sau đó đọc kết quả và bấm <B>Đã xem</B>. Ai cũng bấm như nhau
+            nên không lộ vai. Ban ngày: thảo luận 45 giây rồi bỏ phiếu công khai.
+          </>,
         ],
         notes: [
-          <>Bảng xếp hạng tuần và mọi thời đại ở cuối trang game.</>,
+          <>Bảng xếp hạng Chuyền lốp ở cuối trang game.</>,
           <>Không ai chơi một lúc thì máy chủ game ngủ; lần vào đầu có thể chờ tới 1 phút.</>,
         ],
       },

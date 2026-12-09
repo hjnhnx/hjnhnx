@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Avatar from "@/components/Avatar";
 import BackLink from "@/components/BackLink";
-import BombGame from "@/components/game/BombGame";
+import GameHub from "@/components/game/GameHub";
 import { Alert, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { bombStandings, type BombStanding } from "@/lib/db/games";
@@ -10,7 +10,7 @@ import { listUsers } from "@/lib/db/users";
 import { todayVN } from "@/lib/format";
 import { gameConfigured, signGameToken } from "@/lib/game-token";
 
-export const metadata: Metadata = { title: "Chuyền lốp" };
+export const metadata: Metadata = { title: "Trò chơi" };
 
 /** Monday 00:00 of this week, Vietnam time, as an ISO instant. */
 function weekStart() {
@@ -25,7 +25,7 @@ export default async function GamePage() {
   if (!gameConfigured()) {
     return (
       <>
-        <PageHeader title="🛞 Chuyền lốp" back={<BackLink href="/" />} />
+        <PageHeader title="🎮 Trò chơi" back={<BackLink href="/" />} />
         <div className="p-4">
           <Alert kind="info">Máy chủ game chưa được cài đặt.</Alert>
         </div>
@@ -37,18 +37,22 @@ export default async function GamePage() {
 
   return (
     <>
-      <PageHeader title="🛞 Chuyền lốp" back={<BackLink href="/" />} />
+      <PageHeader title="🎮 Trò chơi" back={<BackLink href="/" />} />
       <div className="space-y-6 p-4">
         <Suspense>
-          <BombGame
+          <GameHub
             serverUrl={process.env.NEXT_PUBLIC_GAME_URL!}
             token={token}
             me={{ id: user.id, name: user.name }}
             names={users.filter((u) => u.status === "active" && u.role !== "guest" && !u.mergedInto).map((u) => u.name)}
+            tyreBoards={
+              <>
+                <Board title="🛞 Chuyền lốp · 🏆 Tuần này" rows={week} byId={byId} />
+                <Board title="🛞 Chuyền lốp · 👑 Mọi thời đại" rows={ever} byId={byId} />
+              </>
+            }
           />
         </Suspense>
-        <Board title="🏆 Tuần này" rows={week} byId={byId} />
-        <Board title="👑 Mọi thời đại" rows={ever} byId={byId} />
       </div>
     </>
   );

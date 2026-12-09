@@ -32,7 +32,7 @@ export default async function HomePage() {
             {loggedIn && (
               <Link
                 href="/game"
-                aria-label="Chơi game Chuyền lốp"
+                aria-label="Trò chơi"
                 className="flex h-9 w-9 items-center justify-center rounded-full text-base ring-1 ring-gold/40 active:bg-gold/10"
               >
                 🎮
