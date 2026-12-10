@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
-import { motoBank, motoBuy, motoRevive, motoUnlockExciter, motoUseItems, type WalletResult } from "@/app/actions/moto";
+import { motoBank, motoBuy, motoCheckIn, motoRevive, motoUnlockExciter, motoUseItems, type WalletResult } from "@/app/actions/moto";
 import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
+import { todayVN } from "@/lib/format";
 import { drawBike, drawKimAnh, drawRider, drawVinh, wheelsOf } from "@/lib/moto-draw";
 import { MOTO_SKILLS } from "@/lib/moto-skills";
 import {
   BK,
   COIN,
+  DAILY_GIFT,
   DOG_BIG,
   DOG_SMALL,
   emptyWallet,
@@ -484,6 +486,7 @@ function useWallet(guest: boolean, initial: MotoWallet | null) {
         (w) => add(w, 0, Object.fromEntries(its.map((it) => [it, -1]))),
         () => motoUseItems(its),
       ),
+    checkIn: () => change((w) => (w.day === todayVN() ? null : { ...add(w, DAILY_GIFT), day: todayVN() }), motoCheckIn),
     revive: () => change((w) => (w.coins >= REVIVE_COST ? add(w, -REVIVE_COST) : null), motoRevive),
     unlock: () =>
       !guest &&
@@ -624,6 +627,9 @@ export default function MotoGame({
     localStorage.setItem(LOCAL_GEAR, JSON.stringify(next));
   };
   const locked = bike === "exciter" && !wallet.exciter;
+  const [today, setToday] = useState("");
+  useEffect(() => void setTimeout(() => setToday(todayVN()), 0), []); // after hydration: the phone's clock
+  const checkedIn = !today || wallet.day === today;
   /** Bá khí picked up since the last bank, into the wallet. */
   const bank = useCallback(() => {
     const st = s.current;
@@ -2125,6 +2131,13 @@ export default function MotoGame({
           </b>
           {guest && <span className="text-dim"> · lưu trên máy này</span>}
         </p>
+        {checkedIn ? (
+          <p className="text-center text-xs text-dim">✅ Hôm nay đã điểm danh · mai quay lại nhận tiếp {DAILY_GIFT} bá khí</p>
+        ) : (
+          <Button className="w-full !bg-violet-600" onClick={() => purse.checkIn()}>
+            📅 Điểm danh hôm nay: +{DAILY_GIFT} {BK}
+          </Button>
+        )}
         <div className="flex flex-wrap justify-center gap-x-2 gap-y-3 pt-2">
           {(Object.keys(MOTO_BIKES) as MotoBike[]).map((b) => (
             <button
@@ -2231,7 +2244,7 @@ export default function MotoGame({
           </li>
           <li>
             Bị đâm mà có từ <b>{REVIVE_COST}</b> bá khí thì được <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Bá khí còn để
-            mua đồ ở cửa hàng và mở khoá Exciter.
+            mua đồ ở cửa hàng và mở khoá Exciter. Mỗi ngày điểm danh được tặng <b>{DAILY_GIFT}</b> bá khí.
           </li>
         </ul>
       </div>

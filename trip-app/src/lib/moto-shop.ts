@@ -7,6 +7,7 @@ export const DOG_BIG = 5; // … a big one
 export const REVIVE_COST = 300; // back on the road after a crash, 3 s untouchable
 export const REVIVE_SAFE = 3;
 export const EXCITER_COST = 6368; // the Exciter, once, logged in only
+export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
 export const PICKUP_TIME = 10; // s a magnet or a magnifier lasts (another one adds as much)
 
 // How often the road offers them, per obstacle: rare enough that the shop's prices mean something
@@ -48,12 +49,15 @@ export type MotoWallet = {
   coins: number;
   items: Record<ShopItem, number>;
   exciter: boolean;
+  /** The last day (YYYY-MM-DD, Vietnam) the daily gift was taken. */
+  day: string;
 };
 
 export const emptyWallet = (): MotoWallet => ({
   coins: 0,
   items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0 },
   exciter: false,
+  day: "",
 });
 
 const count = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
@@ -66,6 +70,7 @@ export function parseWallet(raw: string | null | undefined): MotoWallet {
     w.coins = count(v.coins);
     for (const it of SHOP_ITEMS) w.items[it] = count(v.items?.[it]);
     w.exciter = v.exciter === true;
+    w.day = typeof v.day === "string" ? v.day : "";
   } catch {
     /* nothing yet */
   }

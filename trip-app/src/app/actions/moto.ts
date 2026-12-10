@@ -1,8 +1,19 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
+import { todayVN } from "@/lib/format";
 import { changeMotoWallet } from "@/lib/db/moto";
-import { EARN_PER_SECOND, EARN_SLACK, EXCITER_COST, REVIVE_COST, SHOP, SHOP_ITEMS, type MotoWallet, type ShopItem } from "@/lib/moto-shop";
+import {
+  DAILY_GIFT,
+  EARN_PER_SECOND,
+  EARN_SLACK,
+  EXCITER_COST,
+  REVIVE_COST,
+  SHOP,
+  SHOP_ITEMS,
+  type MotoWallet,
+  type ShopItem,
+} from "@/lib/moto-shop";
 
 // Bốc Đầu's wallet, for a logged-in player (a guest's stays on the phone). Each call answers
 // with the wallet as now stored, or an error.
@@ -18,6 +29,15 @@ export async function motoBank(earned: number, ms: number): Promise<WalletResult
     const allowed = Math.floor((Math.max(0, since) / 1000) * EARN_PER_SECOND + EARN_SLACK);
     return { ...w, coins: w.coins + Math.min(earned, allowed), t: now };
   });
+}
+
+/** Điểm danh: the daily gift, once per day. */
+export async function motoCheckIn(): Promise<WalletResult> {
+  const user = await requireUser();
+  const today = todayVN();
+  return changeMotoWallet(user.id, (w) =>
+    w.day === today ? "Hôm nay đã điểm danh rồi" : { ...w, coins: w.coins + DAILY_GIFT, day: today },
+  );
 }
 
 export async function motoBuy(item: ShopItem): Promise<WalletResult> {
