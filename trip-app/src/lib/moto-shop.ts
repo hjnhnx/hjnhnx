@@ -10,13 +10,14 @@ export const EXCITER_COST = 3000; // the Exciter, once, logged in only
 export const PICKUP_TIME = 10; // s a magnet or a magnifier lasts (another one adds as much)
 
 // How often the road offers them, per obstacle: rare enough that the shop's prices mean something
-// (about 1 orb every 10 s of riding; a magnet or a magnifier every minute or so).
-export const ORB_CHANCE = 0.12;
+// (bá khí above about every other obstacle, 3 in an arc; a magnet or a magnifier every minute or so).
+export const ORB_CHANCE = 0.48;
+export const ORBS = 3; // bá khí comes in threes
 export const MAGNET_CHANCE = 0.018;
 export const LENS_CHANCE = 0.018;
 
 /** The most an honest run can bank: per second since the last bank (or purchase), and a little slack. */
-export const EARN_PER_SECOND = 4;
+export const EARN_PER_SECOND = 24;
 export const EARN_SLACK = 30;
 
 export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster";

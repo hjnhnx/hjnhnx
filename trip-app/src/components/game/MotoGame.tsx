@@ -20,6 +20,7 @@ import {
   LENS_CHANCE,
   MAGNET_CHANCE,
   ORB_CHANCE,
+  ORBS,
   parseWallet,
   PICKUP_TIME,
   REVIVE_COST,
@@ -1290,7 +1291,15 @@ export default function MotoGame({
         const r = Math.random();
         const kind =
           r < ORB_CHANCE ? "orb" : r < ORB_CHANCE + MAGNET_CHANCE ? "magnet" : r < ORB_CHANCE + MAGNET_CHANCE + LENS_CHANCE ? "lens" : null;
-        if (kind) st.pickups.push({ kind, x: o.x + o.w / 2, y: o.h + rand(70, 100), t: 0 });
+        const x0 = o.x + o.w / 2;
+        const y0 = o.h + rand(70, 100);
+        // bá khí in an arc of three over the obstacle (the middle one highest), the rest alone
+        if (kind === "orb")
+          for (let i = 0; i < ORBS; i++) {
+            const off = i - (ORBS - 1) / 2;
+            st.pickups.push({ kind, x: x0 + off * 26, y: y0 + 12 - Math.abs(off) * 12, t: i * 0.3 });
+          }
+        else if (kind) st.pickups.push({ kind, x: x0, y: y0, t: 0 });
       }
       // room to land and jump again, more at speed; sometimes a quick pair
       const after =
