@@ -18,6 +18,7 @@ import {
   DOG_SMALL,
   emptyWallet,
   EXCITER_COST,
+  FLIP_BK,
   HELD_JUMP,
   HELD_JUMP_BK,
   INSURE_COOLDOWN,
@@ -61,6 +62,7 @@ const BX = 96; // the bike's x (centre of its wheelbase)
 const SCALE = 0.95; // bike drawing scale
 const RIDER_H = 68; // the ride's height with its rider, in drawing units
 const DUCK_H = 40; // … lying flat on the tank (R15)
+const CHIPS_ABOVE = 95; // the countdowns sit this far above the road: over the ride's head
 const AHEAD = 260; // obstacles appear this far past the screen's edge (the GS's lamp, a magnifier, a Monster see them coming)
 
 const GRAVITY = 2500; // px/s²
@@ -1502,12 +1504,10 @@ export default function MotoGame({
               const fp = st.gear.michelin ? 30 : FLIP_POINTS; // Michelin tyres
               const gain = fp * st.flips + (st.flips > 1 ? fp : 0);
               st.bonus += gain;
-              if (st.gear.michelin) {
-                // … and bá khí for each flip
-                const bk = MICHELIN_FLIP_BK * st.flips;
-                st.earn += bk;
-                st.popups.push({ text: `+${bk} ${BK}`, x: BX + 10, y: GROUND - 120, life: 1.1, color: "#c4b5fd" });
-              }
+              // … and bá khí for each flip (more on Michelin tyres)
+              const bk = (st.gear.michelin ? MICHELIN_FLIP_BK : FLIP_BK) * st.flips;
+              st.earn += bk;
+              st.popups.push({ text: `+${bk} ${BK}`, x: BX + 10, y: GROUND - 120, life: 1.1, color: "#c4b5fd" });
               st.tricks += st.flips;
               setTricks(st.tricks);
               st.popups.push({
@@ -2125,9 +2125,11 @@ export default function MotoGame({
       }
       ctx.globalAlpha = 1;
 
-      // the countdowns sit just under the road's lower edge (on a short sideways screen: as low as still shows)
-      const under = ((GROUND + ROAD * st.zoom) * canvas.clientWidth) / baseW + 8;
-      chipsRef.current?.style.setProperty("top", `${Math.min(under, canvas.clientHeight - 34)}px`);
+      // the countdowns' column ends just above the ride standing on the road (it follows the road as the view zooms)
+      const above = ((GROUND - CHIPS_ABOVE * st.zoom) * canvas.clientWidth) / baseW;
+      chipsRef.current?.style.setProperty("bottom", `${Math.max(0, canvas.clientHeight - above)}px`);
+      // a phone on its side has too little sky for a column: a row then
+      chipsRef.current?.style.setProperty("flex-direction", canvas.clientWidth > canvas.clientHeight ? "row" : "column");
       W = baseW;
       H = baseH;
       raf = requestAnimationFrame(frame);
@@ -2267,7 +2269,8 @@ export default function MotoGame({
           <li>
             <b>Bá khí</b> {BK} lơ lửng trên vật cản, nhảy lên chạm là được <b>+{COIN}</b>. Thỉnh thoảng có <b>nam châm</b> 🧲 (hút bá khí
             trên màn hình) và <b>kính lúp</b> 🔍 (nhìn xa hơn), mỗi món {PICKUP_TIME} giây, ăn trùng thì cộng thêm giờ. Mỗi cú{" "}
-            <b>giữ tay nhảy cao</b> (không phải chạm nhanh) được thêm <b>+{HELD_JUMP_BK}</b> bá khí.
+            <b>giữ tay nhảy cao</b> (không phải chạm nhanh) được thêm <b>+{HELD_JUMP_BK}</b> bá khí, mỗi cú nhào lộn <b>+{FLIP_BK}</b> bá
+            khí.
           </li>
           <li>
             Bị đâm mà có từ <b>{REVIVE_COST}</b> bá khí thì được <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Bá khí còn để
@@ -2317,18 +2320,27 @@ export default function MotoGame({
         </div>
       </div>
 
-      {/* the pickups' countdowns and the items brought along, just under the road (follows it as the view zooms) */}
+      {/* the pickups' countdowns and the items brought along: a column at the left edge, above the road and the ride */}
       <div
         ref={chipsRef}
-        className="pointer-events-none absolute inset-x-0 flex flex-wrap gap-1.5 px-3 text-sm font-semibold text-white"
-        style={{ top: "70%" }}
+        className="pointer-events-none absolute left-2 flex flex-col items-start gap-1.5 text-sm font-semibold text-white"
+        style={{ bottom: "45%" }}
       >
         {buffs.magnet > 0 && <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">🧲 {buffs.magnet}s</span>}
         {buffs.lens > 0 && <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">🔍 {buffs.lens}s</span>}
         {buffs.safe > 0 && <span className="rounded-full bg-violet-600/80 px-2 py-0.5 ring-1 ring-white/15">✨ bất tử {buffs.safe}s</span>}
         {buffs.insure >= 0 && (
-          <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">
-            {SHOP.insure.icon} {buffs.insure > 0 ? `${buffs.insure}s` : "sẵn sàng"}
+          // ready: it lights up; after a claim: dim, with the seconds left
+          <span
+            className={`rounded-full px-2 py-0.5 ring-1 ${
+              buffs.insure > 0
+                ? "bg-black/60 text-white/60 ring-white/15"
+                : "bg-emerald-500/30 ring-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.8)]"
+            }`}
+            title={SHOP.insure.name}
+          >
+            <span className={buffs.insure > 0 ? "opacity-50" : ""}>{SHOP.insure.icon}</span>
+            {buffs.insure > 0 && ` ${buffs.insure}s`}
           </span>
         )}
         {runGear

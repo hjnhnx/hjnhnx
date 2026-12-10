@@ -8,7 +8,8 @@ export const REVIVE_COST = 300; // back on the road after a crash, 3 s untouchab
 export const REVIVE_SAFE = 3;
 export const EXCITER_COST = 6368; // the Exciter, once, logged in only
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
-export const MICHELIN_FLIP_BK = 5; // each flip on Michelin tyres
+export const FLIP_BK = 2; // each flip…
+export const MICHELIN_FLIP_BK = 5; // … on Michelin tyres
 export const HELD_JUMP_BK = 1; // each jump held for height (not a tap)…
 export const HELD_JUMP = 0.2; // … held at least this long (s) on the way up
 export const PICKUP_TIME = 10; // s a magnet or a magnifier lasts (another one adds as much)
@@ -36,7 +37,12 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
     price: 120,
     desc: "Đâm vào vật cản thì bảo hiểm đền: không sao, chỉ rung màn hình. Hồi chiêu 15 giây.",
   },
-  michelin: { name: "Lốp Michelin", icon: "🛞", price: 80, desc: "Bám đường: mỗi cú nhào lộn +30 điểm thay vì +10, và +5 bá khí." },
+  michelin: {
+    name: "Lốp Michelin",
+    icon: "🛞",
+    price: 80,
+    desc: "Bám đường: mỗi cú nhào lộn +30 điểm thay vì +10, và +5 bá khí thay vì +2.",
+  },
   redbull: {
     name: "Bò húc",
     icon: "🐂",
