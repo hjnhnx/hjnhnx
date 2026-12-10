@@ -17,10 +17,12 @@ export const PACT_REVIVE = 1.3;
 export const REVIVE_SAFE = 3;
 export const EXCITER_COST = 8386; // the Exciter, once, logged in only
 export const DIBO_COST = 1111; // 2 cẳng, once
+export const GS_COST = 2555; // the R 1250 GS, once
 /** The rides bought with bá khí (once, for good): their price, and whether it takes an account. */
 export const LOCKED = {
   exciter: { cost: EXCITER_COST, login: true },
   dibo: { cost: DIBO_COST, login: false },
+  gs1250: { cost: GS_COST, login: false },
 } as const;
 export type LockedRide = keyof typeof LOCKED;
 export const isLockedRide = (b: string): b is LockedRide => b in LOCKED;
@@ -29,8 +31,8 @@ export const FLIP_BK = 10; // each flip…
 export const MICHELIN_FLIP_BK = 30; // … on Michelin tyres
 export const HELD_JUMP_BK = 1; // each jump held for height (not a tap)…
 export const HELD_JUMP = 0.2; // … held at least this long (s) on the way up
-export const PICKUP_TIME = 15; // s a magnet, a magnifier, a shield or a bamboo propeller lasts (another one adds as much)
-export const SHORT_PICKUP_TIME = 8; // … the rain of bá khí and the x2
+export const PICKUP_TIME = 15; // s a magnet, a magnifier or a bamboo propeller lasts (another one starts it afresh)
+export const SHORT_PICKUP_TIME = 8; // … a shield, the rain of bá khí and the x2
 export const RAIN_BK = 5; // each bá khí an obstacle turns into, in the rain (5 of them)
 
 // How often the road offers them, per obstacle: rare enough that the shop's prices mean something
@@ -48,7 +50,7 @@ export const DOUBLE_CHANCE = 0.0198;
 export const EARN_PER_SECOND = 90; // (room for flips on Michelin tyres, or a rain of bá khí, under an x2)
 export const EARN_SLACK = 200;
 
-export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster" | "pact";
+export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster" | "lamp" | "pact";
 export type ShopSpec = { name: string; icon: string; price: number; desc: string };
 
 /** One of each item chosen is used up per run (a revive keeps the same run). */
@@ -78,6 +80,12 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
     price: 200,
     desc: "Tỉnh táo 10 tiếng: nhìn xa hơn (cộng dồn với kính lúp), sương mù mờ đi một nửa.",
   },
+  lamp: {
+    name: "Đèn trợ sáng giá rẻ",
+    icon: "🔦",
+    price: 150,
+    desc: "Tự bật khi sương mù xuống (3 giây, xua sạch sương) và khi trời tối (5 giây, bớt tối nhiều). Kém đèn của R 1250 GS một chút.",
+  },
   pact: {
     name: "Khế ước quỷ dữ",
     icon: "📜",
@@ -93,15 +101,17 @@ export type MotoWallet = {
   items: Record<ShopItem, number>;
   exciter: boolean;
   dibo: boolean;
+  gs1250: boolean;
   /** The last day (YYYY-MM-DD, Vietnam) the daily gift was taken. */
   day: string;
 };
 
 export const emptyWallet = (): MotoWallet => ({
   coins: 0,
-  items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0, pact: 0 },
+  items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0, lamp: 0, pact: 0 },
   exciter: false,
   dibo: false,
+  gs1250: false,
   day: "",
 });
 
@@ -116,6 +126,7 @@ export function parseWallet(raw: string | null | undefined): MotoWallet {
     for (const it of SHOP_ITEMS) w.items[it] = count(v.items?.[it]);
     w.exciter = v.exciter === true;
     w.dibo = v.dibo === true;
+    w.gs1250 = v.gs1250 === true;
     w.day = typeof v.day === "string" ? v.day : "";
   } catch {
     /* nothing yet */

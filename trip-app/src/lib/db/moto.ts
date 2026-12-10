@@ -23,7 +23,7 @@ const read = (raw: string | undefined): Stored => {
   }
   return w;
 };
-const publicOf = ({ coins, items, exciter, dibo, day }: Stored): MotoWallet => ({ coins, items, exciter, dibo, day });
+const publicOf = ({ coins, items, exciter, dibo, gs1250, day }: Stored): MotoWallet => ({ coins, items, exciter, dibo, gs1250, day });
 
 /** My wallet, as of the shared snapshot. */
 export async function motoWalletOf(userId: string): Promise<MotoWallet> {

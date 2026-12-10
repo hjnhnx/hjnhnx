@@ -27,11 +27,11 @@ export const MOTO_BIKES = {
   cl500: "CL500",
   rebel300: "Rebel 300",
   h48: "Harley 48",
-  gs1250: "R 1250 GS",
   bicycle: "Xe đạp",
   tractor: "Máy cày",
   wheelchair: "Xe lăn",
-  // the two special ones, bought with bá khí: last, side by side
+  // the special ones, bought with bá khí: last, side by side
+  gs1250: "R 1250 GS",
   exciter: "Exciter",
   dibo: "2 cẳng",
 } as const;
