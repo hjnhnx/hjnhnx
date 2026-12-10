@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { addGameResult, soloBests, weekStart } from "@/lib/db/games";
 import { motoWalletOf } from "@/lib/db/moto";
+import { isLockedRide } from "@/lib/moto-shop";
 import { isSoloGame, rankingUrl, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
 
 export type SoloResult = { error: string } | { best: number; weekBest: number; rank: number | null; record: boolean };
@@ -22,7 +23,8 @@ export async function submitSoloScore(game: SoloGameId, score: number, ms: numbe
   if (score > (ms / 1000) * g.maxPerSecond + g.slack) return { error: "Điểm không hợp lệ" };
   if (g.variants ? !(variant in g.variants) : variant !== "") return { error: "Lựa chọn không hợp lệ" };
   // the Exciter is bought with bá khí
-  if (game === "moto" && variant === "exciter" && !(await motoWalletOf(user.id)).exciter) return { error: "Chưa mở khoá Exciter" };
+  // the Exciter and 2 cẳng are bought with bá khí
+  if (game === "moto" && isLockedRide(variant) && !(await motoWalletOf(user.id))[variant]) return { error: "Chưa mở khoá xe này" };
 
   // a game with variants (bikes) keeps records per variant
   const v = g.variants ? variant : undefined;

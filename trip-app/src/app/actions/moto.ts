@@ -7,8 +7,9 @@ import {
   DAILY_GIFT,
   EARN_PER_SECOND,
   EARN_SLACK,
-  EXCITER_COST,
-  REVIVE_COST,
+  isLockedRide,
+  LOCKED,
+  reviveCost,
   SHOP,
   SHOP_ITEMS,
   type MotoWallet,
@@ -49,12 +50,13 @@ export async function motoBuy(item: ShopItem): Promise<WalletResult> {
   );
 }
 
-/** One of each item chosen for a run (those I have). */
-export async function motoUseItems(items: ShopItem[]): Promise<WalletResult> {
+/** A new run: one of each item chosen (those I have) is used up, and revives are back to their first price. */
+export async function motoStartRun(items: ShopItem[]): Promise<WalletResult> {
   const user = await requireUser();
   const use = SHOP_ITEMS.filter((it) => items.includes(it));
   return changeMotoWallet(user.id, (w) => ({
     ...w,
+    rv: 0,
     items: Object.fromEntries(
       SHOP_ITEMS.map((it) => [it, use.includes(it) ? Math.max(0, w.items[it] - 1) : w.items[it]]),
     ) as MotoWallet["items"],
@@ -63,14 +65,19 @@ export async function motoUseItems(items: ShopItem[]): Promise<WalletResult> {
 
 export async function motoRevive(): Promise<WalletResult> {
   const user = await requireUser();
-  return changeMotoWallet(user.id, (w) =>
-    w.coins < REVIVE_COST ? `Chưa đủ ${REVIVE_COST} bá khí` : { ...w, coins: w.coins - REVIVE_COST },
-  );
+  // the price follows the revives already bought in this run
+  return changeMotoWallet(user.id, (w) => {
+    const cost = reviveCost(w.rv ?? 0);
+    return w.coins < cost ? `Chưa đủ ${cost} bá khí` : { ...w, coins: w.coins - cost, rv: (w.rv ?? 0) + 1 };
+  });
 }
 
-export async function motoUnlockExciter(): Promise<WalletResult> {
+/** A ride bought with bá khí (the Exciter, 2 cẳng), once for good. */
+export async function motoUnlock(ride: string): Promise<WalletResult> {
   const user = await requireUser();
+  if (!isLockedRide(ride)) return { error: "Xe này không cần mở khoá" };
+  const { cost } = LOCKED[ride];
   return changeMotoWallet(user.id, (w) =>
-    w.exciter ? w : w.coins < EXCITER_COST ? `Chưa đủ ${EXCITER_COST} bá khí` : { ...w, coins: w.coins - EXCITER_COST, exciter: true },
+    w[ride] ? w : w.coins < cost ? `Chưa đủ ${cost} bá khí` : { ...w, coins: w.coins - cost, [ride]: true },
   );
 }

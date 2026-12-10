@@ -22,7 +22,6 @@ export const MOTO_BIKES = {
   r15: "R15",
   mt15: "MT-15",
   tfx: "TFX",
-  exciter: "Exciter",
   z1000: "Z1000",
   xr190l: "XR190L",
   cl500: "CL500",
@@ -32,6 +31,8 @@ export const MOTO_BIKES = {
   bicycle: "Xe đạp",
   tractor: "Máy cày",
   wheelchair: "Xe lăn",
+  // the two special ones, bought with bá khí: last, side by side
+  exciter: "Exciter",
   dibo: "2 cẳng",
 } as const;
 export type MotoBike = keyof typeof MOTO_BIKES;

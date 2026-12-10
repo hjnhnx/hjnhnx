@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
-import { motoBank, motoBuy, motoCheckIn, motoRevive, motoUnlockExciter, motoUseItems, type WalletResult } from "@/app/actions/moto";
+import { motoBank, motoBuy, motoCheckIn, motoRevive, motoStartRun, motoUnlock, type WalletResult } from "@/app/actions/moto";
 import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
 import { todayVN } from "@/lib/format";
@@ -17,7 +17,8 @@ import {
   DOG_BIG,
   DOG_SMALL,
   emptyWallet,
-  EXCITER_COST,
+  isLockedRide,
+  LOCKED,
   FLIP_BK,
   HELD_JUMP,
   HELD_JUMP_BK,
@@ -29,7 +30,7 @@ import {
   ORBS,
   parseWallet,
   PICKUP_TIME,
-  REVIVE_COST,
+  reviveCost,
   REVIVE_SAFE,
   SHOP,
   SHOP_ITEMS,
@@ -485,17 +486,24 @@ function useWallet(guest: boolean, initial: MotoWallet | null) {
         (w) => (w.coins >= SHOP[it].price ? add(w, -SHOP[it].price, { [it]: 1 }) : null),
         () => motoBuy(it),
       ),
-    use: (its: ShopItem[]) =>
-      its.length > 0 &&
+    /** A new run: items used up, and (after a run with revives) their price back to the first one. */
+    start: (its: ShopItem[], revived: boolean) =>
+      (its.length > 0 || revived) &&
       change(
         (w) => add(w, 0, Object.fromEntries(its.map((it) => [it, -1]))),
-        () => motoUseItems(its),
+        () => motoStartRun(its),
       ),
     checkIn: () => change((w) => (w.day === todayVN() ? null : { ...add(w, DAILY_GIFT), day: todayVN() }), motoCheckIn),
-    revive: () => change((w) => (w.coins >= REVIVE_COST ? add(w, -REVIVE_COST) : null), motoRevive),
-    unlock: () =>
-      !guest &&
-      change((w) => (w.coins >= EXCITER_COST && !w.exciter ? { ...add(w, -EXCITER_COST), exciter: true } : null), motoUnlockExciter),
+    /** `n`: revives already bought in this run. */
+    revive: (n: number) => change((w) => (w.coins >= reviveCost(n) ? add(w, -reviveCost(n)) : null), motoRevive),
+    /** A ride bought with bá khí (the Exciter needs an account). */
+    unlock: (ride: MotoBike) =>
+      isLockedRide(ride) &&
+      !(guest && LOCKED[ride].login) &&
+      change(
+        (w) => (w.coins >= LOCKED[ride].cost && !w[ride] ? { ...add(w, -LOCKED[ride].cost), [ride]: true } : null),
+        () => motoUnlock(ride),
+      ),
   };
 }
 
@@ -535,6 +543,9 @@ export default function MotoGame({
   const [buffs, setBuffs] = useState<Buffs>({ earn: 0, magnet: 0, lens: 0, insure: -1, safe: 0 });
   const [gearOn, setGearOn] = useState<ShopItem[]>([]); // the items chosen for the next runs
   const [runGear, setRunGear] = useState<ShopItem[]>([]); // … used in this one
+  const [revives, setRevives] = useState(0); // bought in this run: each next one costs 20% more
+  // revived since the last run started: the server's count then needs resetting (true at first: a past visit may have left one)
+  const revivedRef = useRef(true);
   const gearRef = useRef(gearOn);
   const sfx = useSfx();
   const purse = useWallet(guest, initialWallet);
@@ -586,7 +597,8 @@ export default function MotoGame({
     nextDog: 0,
     magnet: 0, // s left of each pickup's effect
     lens: 0,
-    zoom: 1, // the view: < 1 shows more road
+    zoom: 1, // the view: < 1 shows more road…
+    zoomTo: 1, // … going towards this
     gear: noGear(), // the shop's items in use this run
     mult: 1, // Motul
     insureCd: 0,
@@ -637,7 +649,7 @@ export default function MotoGame({
   const buy = (it: ShopItem) => {
     if (purse.buy(it) && !gearOn.includes(it)) toggleGear(it);
   };
-  const locked = bike === "exciter" && !wallet.exciter;
+  const locked = isLockedRide(bike) && !wallet[bike];
   const [today, setToday] = useState("");
   useEffect(() => void setTimeout(() => setToday(todayVN()), 0), []); // after hydration: the phone's clock
   const checkedIn = !today || wallet.day === today;
@@ -687,6 +699,8 @@ export default function MotoGame({
       magnet: 0,
       lens: 0,
       gear: noGear(),
+      zoom: 1,
+      zoomTo: 1,
       mult: 1,
       insureCd: 0,
       immortal: 0,
@@ -765,10 +779,12 @@ export default function MotoGame({
     [sfx, router, guest, bank],
   );
 
-  /** Back on the road for 300 bá khí, untouchable for a moment: the same run goes on. */
+  /** Back on the road (150 bá khí, each next time in the run 20% more), untouchable for a moment: the same run goes on. */
   const revive = () => {
     const st = s.current;
-    if (st.phase !== "dead" || !purse.revive()) return;
+    if (st.phase !== "dead" || !purse.revive(revives)) return;
+    revivedRef.current = true;
+    setRevives(revives + 1);
     Object.assign(st, { phase: "playing", y: 0, vy: 0, rot: 0, flipping: false, flips: 0, holding: false, wheelie: 0, shake: 0 });
     st.immortal = REVIVE_SAFE;
     st.popups.push({ text: "HỒI SINH! ✨", x: BX + 40, y: GROUND - 110, life: 1.4, color: "#c4b5fd" });
@@ -802,7 +818,9 @@ export default function MotoGame({
       const use = gearRef.current.filter((it) => p.ref.current.items[it] > 0);
       st.gear = Object.fromEntries(SHOP_ITEMS.map((it) => [it, use.includes(it)])) as Gear;
       st.mult = st.gear.motul ? 1.1 : 1;
-      p.use(use);
+      p.start(use, revivedRef.current);
+      revivedRef.current = false;
+      setRevives(0);
       setRunGear(use);
       setPhase("playing");
     }
@@ -1305,7 +1323,8 @@ export default function MotoGame({
       }
       st.obstacles.push(o);
       // now and then something to pick up above it, just in reach of a jump: bá khí, rarer a magnet or a magnifier
-      if (o.kind !== "gate" && o.kind !== "rock") {
+      // (none on foot: bá khí only shows up once Vinh has handed over a ride)
+      if (o.kind !== "gate" && o.kind !== "rock" && st.bike !== "dibo") {
         const r = Math.random();
         const kind =
           r < ORB_CHANCE ? "orb" : r < ORB_CHANCE + MAGNET_CHANCE ? "magnet" : r < ORB_CHANCE + MAGNET_CHANCE + LENS_CHANCE ? "lens" : null;
@@ -1534,7 +1553,7 @@ export default function MotoGame({
 
         // obstacles
         st.nextAt -= dx;
-        if (st.nextAt <= 0) spawn(st);
+        if (st.nextAt <= 0 && Math.abs(st.zoom - st.zoomTo) < 0.01) spawn(st); // none while the view zooms
         for (const o of st.obstacles) {
           o.t = (o.t ?? 0) + gdt;
           o.x -= dx + (o.flee ? -(st.speed + 260) : (o.vx ?? 0)) * gdt;
@@ -1825,6 +1844,15 @@ export default function MotoGame({
       }
       // seeing further: a magnifier, a Monster (both: further still)
       const zoomTo = st.phase === "playing" ? (st.lens > 0 ? LENS_ZOOM : 1) * (st.gear.monster ? MONSTER_ZOOM : 1) : st.zoom;
+      if (st.phase === "playing" && zoomTo !== st.zoomTo) {
+        // the view starts zooming: the road is cleared (in a puff), and nothing new comes until it has settled
+        for (const o of st.obstacles) {
+          if (o.gone) continue;
+          if (o.x < W / st.zoom) burst(st, o.x + o.w / 2, GROUND - rockAlt(o) - Math.max(o.h, 8) / 2, ["#e5e7eb", "#a1a1aa"], 10, 0.5);
+          o.gone = true;
+        }
+      }
+      st.zoomTo = zoomTo;
       st.zoom += (zoomTo - st.zoom) * Math.min(1, dt * 3);
 
       /* ---- draw ---- */
@@ -2174,11 +2202,11 @@ export default function MotoGame({
               type="button"
               onClick={() => choose(b)}
               className={`relative flex w-[calc((100%-1.5rem)/4)] flex-col items-center gap-0.5 rounded-2xl p-1 pb-1.5 transition ${
-                b === "exciter" ? "bg-gradient-to-b from-violet-900/80 via-blue-950/70 to-surface" : "bg-surface"
-              } ${b === "exciter" ? "" : bike === b ? "ring-[3px] ring-ember" : "ring-1 ring-line"}`}
-              // the Exciter, the one bought with bá khí: a gold and violet frame that glows, always
+                isLockedRide(b) ? "bg-gradient-to-b from-violet-900/80 via-blue-950/70 to-surface" : "bg-surface"
+              } ${isLockedRide(b) ? "" : bike === b ? "ring-[3px] ring-ember" : "ring-1 ring-line"}`}
+              // the rides bought with bá khí (Exciter, 2 cẳng): a gold and violet frame that glows, always
               style={
-                b === "exciter"
+                isLockedRide(b)
                   ? {
                       boxShadow:
                         bike === b
@@ -2188,7 +2216,7 @@ export default function MotoGame({
                   : undefined
               }
             >
-              {b === "exciter" && (
+              {isLockedRide(b) && (
                 <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-300 to-fuchsia-400 px-1.5 text-[9px] font-black uppercase tracking-wide text-black shadow">
                   ★ Đặc biệt
                 </span>
@@ -2196,12 +2224,12 @@ export default function MotoGame({
               {/* a light "showroom" backdrop: no part of the ride or rider gets lost in the dark card */}
               <span className="relative flex w-full justify-center rounded-xl bg-gradient-to-b from-zinc-100 to-zinc-300">
                 <BikePreview bike={b} />
-                {b === "exciter" && !wallet.exciter && (
+                {isLockedRide(b) && !wallet[b] && (
                   <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">🔒</span>
                 )}
               </span>
               <span
-                className={`text-xs font-semibold ${b === "exciter" ? "bg-gradient-to-r from-amber-200 to-fuchsia-300 bg-clip-text font-black text-transparent" : ""}`}
+                className={`text-xs font-semibold ${isLockedRide(b) ? "bg-gradient-to-r from-amber-200 to-fuchsia-300 bg-clip-text font-black text-transparent" : ""}`}
               >
                 {MOTO_BIKES[b]}
               </span>
@@ -2218,29 +2246,35 @@ export default function MotoGame({
           </p>
           <p className="mt-0.5 text-ink/85">{skill.desc}</p>
         </div>
-        {locked && (
+        {locked && isLockedRide(bike) && (
           <div className="space-y-2 rounded-2xl bg-violet-500/10 p-3 text-sm ring-1 ring-violet-400/40">
-            <p className="font-semibold">🔒 Exciter chưa mở khoá</p>
+            <p className="font-semibold">🔒 {MOTO_BIKES[bike]} chưa mở khoá</p>
             <p className="text-ink/85">
-              Cần <b>đăng nhập</b> và <b>{EXCITER_COST.toLocaleString("vi-VN")} bá khí</b> {BK} (trả một lần, mở mãi mãi).
+              Cần{" "}
+              {LOCKED[bike].login && (
+                <>
+                  <b>đăng nhập</b> và{" "}
+                </>
+              )}
+              <b>{LOCKED[bike].cost.toLocaleString("vi-VN")} bá khí</b> {BK} (trả một lần, mở mãi mãi).
             </p>
-            {guest ? (
+            {guest && LOCKED[bike].login ? (
               <Link href={`/login?next=${encodeURIComponent(SOLO_GAMES.moto.url)}`} className="block font-semibold text-gold">
                 🔑 Đăng nhập để mở khoá ›
               </Link>
-            ) : wallet.coins >= EXCITER_COST ? (
-              <Button className="w-full" onClick={() => purse.unlock()}>
-                Mở khoá Exciter (−{EXCITER_COST.toLocaleString("vi-VN")} {BK})
+            ) : wallet.coins >= LOCKED[bike].cost ? (
+              <Button className="w-full" onClick={() => purse.unlock(bike)}>
+                Mở khoá {MOTO_BIKES[bike]} (−{LOCKED[bike].cost.toLocaleString("vi-VN")} {BK})
               </Button>
             ) : (
               <p className="text-dim">
-                Còn thiếu <b className="text-ink">{(EXCITER_COST - wallet.coins).toLocaleString("vi-VN")}</b> bá khí.
+                Còn thiếu <b className="text-ink">{(LOCKED[bike].cost - wallet.coins).toLocaleString("vi-VN")}</b> bá khí.
               </p>
             )}
           </div>
         )}
         <Button className="w-full !py-3.5 text-lg" onClick={ride} disabled={locked}>
-          {locked ? "🔒" : bike === "dibo" ? "🚶 Lên đường" : "🏍️"} {bike === "dibo" ? "bằng 2 cẳng" : `Lên xe ${MOTO_BIKES[bike]}`}
+          {locked ? `🔒 ${MOTO_BIKES[bike]} chưa mở khoá` : bike === "dibo" ? "🚶 Lên đường bằng 2 cẳng" : `🏍️ Lên xe ${MOTO_BIKES[bike]}`}
         </Button>
         {purse.note && <p className="text-center text-sm text-danger">{purse.note}</p>}
         <MotoShop wallet={wallet} gearOn={gearOn} onToggle={toggleGear} onBuy={buy} />
@@ -2262,9 +2296,10 @@ export default function MotoGame({
             xe, <b>−{QUIZ_PENALTY}</b> điểm, rồi chạy tiếp.
           </li>
           <li>
-            <b>2 cẳng</b> 🚶: xuyên mọi vật cản tới 1000 điểm và chắc chắn gặp Kim Anh. Sau đó Vinh 🧢 chặn đường hỏi “Sao lại gặp Kim
-            Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới được nhận một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó. 2 cẳng có
-            bảng xếp hạng riêng, không tính vào bảng chung.
+            <b>2 cẳng</b> 🚶 (mở khoá bằng {LOCKED.dibo.cost.toLocaleString("vi-VN")} bá khí): xuyên mọi vật cản tới 1000 điểm và chắc chắn
+            gặp Kim Anh. Sau đó Vinh 🧢 chặn đường hỏi “Sao lại gặp Kim Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới được nhận
+            một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó. 2 cẳng có bảng xếp hạng riêng, không tính vào bảng chung. Đi bộ thì chưa có bá
+            khí, nhận xe rồi mới có.
           </li>
           <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
           <li>
@@ -2274,8 +2309,9 @@ export default function MotoGame({
             khí.
           </li>
           <li>
-            Bị đâm mà có từ <b>{REVIVE_COST}</b> bá khí thì được <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Bá khí còn để
-            mua đồ ở cửa hàng và mở khoá Exciter. Mỗi ngày điểm danh được tặng <b>{DAILY_GIFT}</b> bá khí.
+            Bị đâm thì bỏ bá khí để <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Lần đầu <b>{reviveCost(0)}</b> bá khí, mỗi
+            lần sau trong cùng ván đắt hơn 20% (ván mới lại từ {reviveCost(0)}). Bá khí còn để mua đồ ở cửa hàng và mở khoá Exciter. Mỗi
+            ngày điểm danh được tặng <b>{DAILY_GIFT}</b> bá khí.
           </li>
         </ul>
       </div>
@@ -2444,10 +2480,10 @@ export default function MotoGame({
                 +{buffs.earn} bá khí ván này · đang có {BK} {wallet.coins.toLocaleString("vi-VN")}
               </p>
             )}
-            <Button className="w-full !bg-violet-600" onClick={revive} disabled={wallet.coins < REVIVE_COST}>
-              ✨ Hồi sinh ({REVIVE_COST} {BK})
+            <Button className="w-full !bg-violet-600" onClick={revive} disabled={wallet.coins < reviveCost(revives)}>
+              ✨ Hồi sinh{revives > 0 ? ` lần ${revives + 1}` : ""} ({reviveCost(revives)} {BK})
             </Button>
-            {wallet.coins < REVIVE_COST && <p className="-mt-2 text-xs text-dim">Cần {REVIVE_COST} bá khí để hồi sinh</p>}
+            {wallet.coins < reviveCost(revives) && <p className="-mt-2 text-xs text-dim">Cần {reviveCost(revives)} bá khí để hồi sinh</p>}
             {saving ? (
               <p className="text-sm text-dim">Đang lưu điểm…</p>
             ) : result && "error" in result ? (

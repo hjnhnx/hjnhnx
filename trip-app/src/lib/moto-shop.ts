@@ -4,9 +4,21 @@
 export const COIN = 15; // one bá khí orb
 export const DOG_SMALL = 10; // a small roadside dog caught on the Exciter…
 export const DOG_BIG = 20; // … a big one (30% of them): ~200 bá khí a minute
-export const REVIVE_COST = 300; // back on the road after a crash, 3 s untouchable
+// back on the road after a crash, 3 s untouchable: 150 bá khí the first time in a run, each next one 20% more
+export const REVIVE_BASE = 150;
+export const REVIVE_STEP = 1.2;
+/** What the revive after `n` earlier ones (in the same run) costs: 150, 180, 216, 259, 311… */
+export const reviveCost = (n: number) => Math.round(REVIVE_BASE * REVIVE_STEP ** Math.max(0, n));
 export const REVIVE_SAFE = 3;
 export const EXCITER_COST = 8386; // the Exciter, once, logged in only
+export const DIBO_COST = 1111; // 2 cẳng, once
+/** The rides bought with bá khí (once, for good): their price, and whether it takes an account. */
+export const LOCKED = {
+  exciter: { cost: EXCITER_COST, login: true },
+  dibo: { cost: DIBO_COST, login: false },
+} as const;
+export type LockedRide = keyof typeof LOCKED;
+export const isLockedRide = (b: string): b is LockedRide => b in LOCKED;
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
 export const FLIP_BK = 2; // each flip…
 export const MICHELIN_FLIP_BK = 5; // … on Michelin tyres
@@ -58,6 +70,7 @@ export type MotoWallet = {
   coins: number;
   items: Record<ShopItem, number>;
   exciter: boolean;
+  dibo: boolean;
   /** The last day (YYYY-MM-DD, Vietnam) the daily gift was taken. */
   day: string;
 };
@@ -66,6 +79,7 @@ export const emptyWallet = (): MotoWallet => ({
   coins: 0,
   items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0 },
   exciter: false,
+  dibo: false,
   day: "",
 });
 
@@ -79,6 +93,7 @@ export function parseWallet(raw: string | null | undefined): MotoWallet {
     w.coins = count(v.coins);
     for (const it of SHOP_ITEMS) w.items[it] = count(v.items?.[it]);
     w.exciter = v.exciter === true;
+    w.dibo = v.dibo === true;
     w.day = typeof v.day === "string" ? v.day : "";
   } catch {
     /* nothing yet */

@@ -4,21 +4,25 @@ import { updateRowWith } from "./sheets";
 import { findUserById } from "./users";
 
 // Bốc Đầu's wallet lives in the user's row (Users.moto, JSON): bá khí, shop items, the Exciter,
-// and `t`, when bá khí was last banked or spent (what a run may bank is capped by the time since).
+// `t`, when bá khí was last banked or spent (what a run may bank is capped by the time since), and
+// `rv`, the revives in the current run (each costs more).
 
-type Stored = MotoWallet & { t?: number };
+type Stored = MotoWallet & { t?: number; rv?: number };
 
 const read = (raw: string | undefined): Stored => {
   const w: Stored = parseWallet(raw);
   try {
-    const t = Number(JSON.parse(raw || "{}").t);
+    const v = JSON.parse(raw || "{}");
+    const t = Number(v.t);
     if (Number.isFinite(t)) w.t = t;
+    const rv = Number(v.rv);
+    if (Number.isInteger(rv) && rv > 0) w.rv = rv;
   } catch {
     /* none */
   }
   return w;
 };
-const publicOf = ({ coins, items, exciter, day }: Stored): MotoWallet => ({ coins, items, exciter, day });
+const publicOf = ({ coins, items, exciter, dibo, day }: Stored): MotoWallet => ({ coins, items, exciter, dibo, day });
 
 /** My wallet, as of the shared snapshot. */
 export async function motoWalletOf(userId: string): Promise<MotoWallet> {

@@ -113,7 +113,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   dibo: {
     name: "Chạy nước rút",
     icon: "🏃",
-    desc: "Đi bộ xuyên mọi vật cản tới 1000 điểm, gặp Kim Anh, rồi bị Vinh hỏi tội và đấm bay sạch điểm… xong được nhận một xe ngẫu nhiên, chơi lại từ đầu bằng xe đó. Kỹ năng: 4 giây chạy nhanh gấp đôi, điểm ×1,5; dùng liên tục thì gặp Kim Anh sau khoảng 30 giây. Bảng xếp hạng riêng.",
+    desc: "Mở khoá: 1.111 bá khí (không cần đăng nhập). Đi bộ xuyên mọi vật cản tới 1000 điểm, gặp Kim Anh, rồi bị Vinh hỏi tội và đấm bay sạch điểm… xong được nhận một xe ngẫu nhiên, chơi lại từ đầu bằng xe đó. Kỹ năng: 4 giây chạy nhanh gấp đôi, điểm ×1,5; dùng liên tục thì gặp Kim Anh sau khoảng 30 giây. Bảng xếp hạng riêng.",
     duration: 4,
     cooldown: 6,
     color: "#34d399",
