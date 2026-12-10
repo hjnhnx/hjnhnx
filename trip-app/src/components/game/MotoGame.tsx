@@ -63,7 +63,8 @@ const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a highe
 const FLIP_TIME = 0.5; // s for a full backflip
 const SPEED_MIN = 320;
 const SPEED_MAX = 720;
-const SPEED_GAIN = 3; // px/s faster every second: top speed after ~133 s
+const SPEED_GAIN = 3; // px/s faster every second, once past FAST_FROM points: top speed ~133 s later
+const FAST_FROM = 1000; // until then the speed stays as it starts
 const PX_PER_POINT = 40; // distance points
 const FLIP_POINTS = 10;
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
@@ -136,8 +137,8 @@ type Kim = {
   /** Vinh's present */
   prize?: MotoBike;
 };
-const WALK_PACE = 1.5; // on foot, ×the world's speed
-const WALK_SPRINT = 3; // … while sprinting (its points ×1.5 too)
+const WALK_PACE = 1.8; // on foot, ×the world's speed (which stays put until Kim Anh)
+const WALK_SPRINT = 3.7; // … while sprinting (its points ×1.5 too)
 const GIFT_TIME = 1.2; // s showing off the new ride before Vinh walks off
 /** Any ride but walking, at random. */
 const randomRide = (): MotoBike => {
@@ -1421,7 +1422,7 @@ export default function MotoGame({
         // on foot nothing stops you, so it goes faster still, and much faster sprinting: Kim Anh in ~30 s at best
         const walk = st.bike === "dibo" ? (on ? WALK_SPRINT : WALK_PACE) : 1;
         const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (st.bike === "bicycle" && on ? 0.5 : 1) * walk;
-        st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
+        if (pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
         const dx = st.speed * pace * gdt;
         st.dist += dx;
         st.scroll += dx;
@@ -2214,7 +2215,7 @@ export default function MotoGame({
             Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới được nhận một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó. 2 cẳng có
             bảng xếp hạng riêng, không tính vào bảng chung.
           </li>
-          <li>Xe chạy càng lâu càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
+          <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
           <li>
             <b>Bá khí</b> {BK} lơ lửng trên vật cản, nhảy lên chạm là được <b>+{COIN}</b>. Thỉnh thoảng có <b>nam châm</b> 🧲 (hút bá khí
             trên màn hình) và <b>kính lúp</b> 🔍 (nhìn xa hơn), mỗi món {PICKUP_TIME} giây, ăn trùng thì cộng thêm giờ.
