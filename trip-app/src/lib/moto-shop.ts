@@ -24,18 +24,24 @@ export const FLIP_BK = 2; // each flip…
 export const MICHELIN_FLIP_BK = 5; // … on Michelin tyres
 export const HELD_JUMP_BK = 1; // each jump held for height (not a tap)…
 export const HELD_JUMP = 0.2; // … held at least this long (s) on the way up
-export const PICKUP_TIME = 10; // s a magnet or a magnifier lasts (another one adds as much)
+export const PICKUP_TIME = 15; // s a magnet, a magnifier, a shield or a bamboo propeller lasts (another one adds as much)
+export const SHORT_PICKUP_TIME = 8; // … the rain of bá khí and the x2
+export const RAIN_BK = 5; // each bá khí an obstacle turns into, in the rain (5 of them)
 
 // How often the road offers them, per obstacle: rare enough that the shop's prices mean something
-// (bá khí above about every other obstacle, 2 side by side; a magnet or a magnifier every minute or so).
+// (bá khí above about every other obstacle, 2 side by side; each of the items about once a minute).
 export const ORB_CHANCE = 0.528;
 export const ORBS = 2; // bá khí comes in pairs
-export const MAGNET_CHANCE = 0.018;
-export const LENS_CHANCE = 0.018;
+export const MAGNET_CHANCE = 0.0198;
+export const LENS_CHANCE = 0.0198;
+export const SHIELD_CHANCE = 0.0198;
+export const FLY_CHANCE = 0.0198;
+export const RAIN_CHANCE = 0.0198;
+export const DOUBLE_CHANCE = 0.0198;
 
 /** The most an honest run can bank: per second since the last bank (or purchase), and a little slack. */
-export const EARN_PER_SECOND = 24;
-export const EARN_SLACK = 30;
+export const EARN_PER_SECOND = 30; // (room for a rain of bá khí under an x2)
+export const EARN_SLACK = 200;
 
 export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster";
 export type ShopSpec = { name: string; icon: string; price: number; desc: string };
