@@ -1387,7 +1387,11 @@ export default function MotoGame({
     /** A little figure waving both arms, and what they're shouting in a bubble over them. */
     const shout = (x: number, foot: number, who: { name: string; text: string; color: string }, now: number) => {
       const wave = Math.sin(now / 160) * 0.35;
+      // fading in as it comes in from the right, rather than popping up
+      const fade = Math.max(0, Math.min(1, (W - x) / (W * 0.4)));
+      if (fade <= 0) return;
       ctx.save();
+      ctx.globalAlpha = fade;
       ctx.strokeStyle = who.color;
       ctx.fillStyle = who.color;
       ctx.lineWidth = 2.5;
@@ -1412,8 +1416,18 @@ export default function MotoGame({
       const labelW = ctx.measureText(label).width;
       const bw = labelW + ctx.measureText(who.text).width + 16;
       const bh = 22;
-      const bx = Math.min(Math.max(4, x - bw / 2), W - bw - 4);
-      const by = foot - 36 - bh - Math.abs(Math.sin(now / 300)) * 3;
+      const bx = Math.max(4, x - bw / 2);
+      // high in the sky, out of the way of the jumps and what's to pick up, a dotted line down to whoever it is
+      const by = Math.max(GROUND * 0.12, GROUND - 280) - Math.abs(Math.sin(now / 300)) * 3;
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, by + bh + 7);
+      ctx.lineTo(x, foot - 32);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = fade * 0.9;
       ctx.fillStyle = "rgba(255,255,255,0.94)";
       ctx.beginPath();
       ctx.roundRect(bx, by, bw, bh, 8);
