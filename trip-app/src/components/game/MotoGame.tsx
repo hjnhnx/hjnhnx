@@ -24,6 +24,7 @@ import {
   HELD_JUMP_BK,
   INSURE_COOLDOWN,
   MICHELIN_FLIP_BK,
+  MICHELIN_FLIP_POINTS,
   DOUBLE_CHANCE,
   FLY_CHANCE,
   LENS_CHANCE,
@@ -92,12 +93,17 @@ const PX_PER_POINT = 40; // distance points
 const DAY_LENGTH = 1000; // points of day…
 const NIGHT_LENGTH = 500; // … then of night (no speeding up), and day again…
 const NIGHT_SIGHT = 2 / 3; // … and at night only this much of the road ahead shows clearly
-const NIGHT_DARK = 0.65; // how dark the night gets (1: pitch black past NIGHT_SIGHT)
+const NIGHT_DARK = 0.7; // how dark the night gets (1: pitch black past NIGHT_SIGHT)
 // the cheap lamp (the shop's): on by itself as night falls and as fog comes down
 const CHEAP_LAMP_NIGHT = 5; // s…
 const CHEAP_LAMP_FOG = 3;
 const CHEAP_LAMP_DARK = 0.25; // … the night only a quarter as dark (the GS's lamp: none), the fog gone
 const FLIP_POINTS = 10;
+const ROAR_BK = 20; // the Z1000's roar: each obstacle on screen, shattered
+const STOMP_BK = 30; // the TFX coming down from its double jump onto one
+const H48_HITS = 2; // crashes the Harley's steel frame takes
+const TRACTOR_BK = 10; // each one the tractor ploughs through
+const EXCITER_DOGS = 0.4; // of the Exciter's skill-made dogs, this many are big ones
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
 const MUD_SLOW = 0.65; // speed in water or mud…
 const MUD_JUMP = 0.72; // … and how high you can jump out of it
@@ -344,6 +350,14 @@ function scatter(st: World, o: Obstacle) {
   }
   o.gone = true;
   burst(st, o.x + o.w / 2, GROUND - rockAlt(o) - Math.max(o.h, 8) / 2, DEBRIS[o.kind]);
+}
+
+/** Gone in pieces, and bá khí for it. */
+function breakFor(st: World & { earn: number }, o: Obstacle, bk: number) {
+  o.gone = true;
+  burst(st, o.x + o.w / 2, GROUND - rockAlt(o) - Math.max(o.h, 8) / 2, DEBRIS[o.kind]);
+  st.earn += bk;
+  st.popups.push({ text: `+${bk} 💠`, x: o.x + o.w / 2, y: GROUND - Math.max(o.h, 20) - 30, life: 0.9, color: "#c4b5fd" });
 }
 
 /** The tops under the ride's wheels it can stand on: a truck's box and cab, a bridge's deck (x from, x to, height). */
@@ -751,11 +765,12 @@ export default function MotoGame({
     crashRot: 0,
     cd: 0, // s before the skill is back
     active: 0, // s left of the skill's effect
-    shield: false, // Harley's
+    shield: 0, // Harley's: crashes it still takes
     fog: 0, // s left of the fog
     fogCd: 0,
     fogVis: 0, // how thick it looks (fades in and out)
     isNight: false,
+    stomp: 0, // the TFX's double jump: s left of landing on things safely
     floor: 0, // what the ride stands on: the road (0), or a truck's top, a bridge
     cheapLamp: 0, // s left of the cheap lamp
     nightVis: 0, // how dark it is (0 day, 1 night)
@@ -858,12 +873,13 @@ export default function MotoGame({
       shake: 0,
       cd: 0,
       active: 0,
-      shield: false,
+      shield: 0,
       fog: 0,
       fogCd: 0,
       fogVis: 0,
       nightVis: 0,
       isNight: false,
+      stomp: 0,
       floor: 0,
       cheapLamp: 0,
       mud: 0,
@@ -1095,6 +1111,7 @@ export default function MotoGame({
     switch (st.bike) {
       case "tfx":
         st.vy = JUMP * 0.95;
+        st.stomp = 99; // until it lands (and a moment after)
         burst(st, BX, GROUND - st.y, [sk.color, "#f8fafc"], 10, 0.6);
         break;
       case "xr190l":
@@ -1105,22 +1122,12 @@ export default function MotoGame({
         st.wheelie = 0;
         break;
       case "h48":
-        st.shield = true;
+        st.shield = H48_HITS;
         break;
       case "z1000":
         st.waves.push({ x: BX, y: GROUND - st.y - 30, r: 20, life: 0.6, color: sk.color });
-        for (const o of onScreen) {
-          if (o.kind === "dog" || o.kind === "buffalo" || o.kind === "rock") {
-            scatter(st, o);
-            st.popups.push({
-              text: o.kind === "rock" ? "VỠ!" : "CHẠY!",
-              x: o.x + o.w / 2,
-              y: GROUND - o.h - 30,
-              life: 0.9,
-              color: sk.color,
-            });
-          }
-        }
+        // everything on the road shatters into bá khí (not the crack)
+        for (const o of onScreen) if (o.kind !== "chasm") breakFor(st, o, ROAR_BK);
         break;
       case "wheelchair":
         st.waves.push({ x: BX, y: GROUND - st.y - 30, r: 20, life: 0.8, color: sk.color });
@@ -1965,7 +1972,7 @@ export default function MotoGame({
             st.bike = prize;
             st.cd = 0;
             st.active = 0;
-            st.shield = false;
+            st.shield = 0;
             setRiding(prize);
             st.popups.push({
               text: `🎁 NHẬN XE ${MOTO_BIKES[prize].toUpperCase()}!`,
@@ -1974,6 +1981,18 @@ export default function MotoGame({
               life: 1.6,
               color: "#7dd3fc",
             });
+            // … and, to make up for the punch, two different items at random (none under the devil's pact)
+            if (!st.gear.pact) {
+              const two = [...ITEM_KINDS].sort(() => Math.random() - 0.5).slice(0, 2);
+              for (const k of two) grant(st, k);
+              st.popups.push({
+                text: `BỒI THƯỜNG: ${two.map((k) => `${ITEMS[k].icon} ${ITEMS[k].name}`).join(" + ")}`,
+                x: W / 2,
+                y: GROUND - 120,
+                life: 2.2,
+                color: "#fde68a",
+              });
+            }
             burst(st, BX, GROUND - 40, ["#7dd3fc", "#fde047", "#f8fafc"], 24);
             sfx.trick();
           } else if (kim.t >= KIM_LUNGE + FLY + 0.15) {
@@ -2031,7 +2050,7 @@ export default function MotoGame({
         }
         if (st.active > 0) {
           st.active = Math.max(0, st.active - dt);
-          if (st.active === 0) st.shield = false;
+          if (st.active === 0) st.shield = 0;
         }
         st.fog = Math.max(0, st.fog - dt);
         st.fogCd = Math.max(0, st.fogCd - dt);
@@ -2039,6 +2058,7 @@ export default function MotoGame({
         st.cheapLamp = Math.max(0, st.cheapLamp - dt);
         st.insureCd = Math.max(0, st.insureCd - dt);
         st.immortal = Math.max(0, st.immortal - dt);
+        st.stomp = Math.max(0, st.stomp - dt);
 
         const gdt = dt * (st.bike === "rebel300" && on ? 0.6 : 1); // the world's time
         // the bicycle's skill, or on foot (up to the first thousand: then comes a ride)
@@ -2063,6 +2083,7 @@ export default function MotoGame({
         st.scroll += dx;
         st.spin += dx / 12;
         if (ducking || (st.bike === "dibo" && on)) st.bonus += (dx / PX_PER_POINT) * 0.5;
+        if (wheelieRide) st.bonus += (dx / PX_PER_POINT) * 0.3; // the MT-15 up on the back wheel: +30%
 
         // jump (from the road, or a truck's top, a bridge: off its end the ride falls)
         st.floor = floorOf(st);
@@ -2090,13 +2111,14 @@ export default function MotoGame({
               st.flips++;
             }
           } else {
-            // bốc đầu on the way up, nose down on the way down
-            const target = Math.max(-0.3, Math.min(0.5, st.vy / 1500));
+            // bốc đầu on the way up, nose down on the way down (the MT-15 on its skill stays up on the back wheel)
+            const target = wheelieRide ? 0.5 : Math.max(-0.3, Math.min(0.5, st.vy / 1500));
             st.rot += (target - st.rot) * Math.min(1, gdt * 8);
           }
           if (st.y <= st.floor) {
             st.y = st.floor;
             st.vy = 0;
+            st.stomp = Math.min(st.stomp, 0.2); // (still stamping what it lands on)
             // every flip lands safely: one still turning as the wheels touch counts too, the ride snaps upright
             if (st.flipping) {
               st.flipping = false;
@@ -2121,7 +2143,7 @@ export default function MotoGame({
             }
             st.holdT = 0;
             if (st.flips > 0) {
-              const fp = st.gear.michelin ? 30 : FLIP_POINTS; // Michelin tyres
+              const fp = st.gear.michelin ? MICHELIN_FLIP_POINTS : FLIP_POINTS; // Michelin tyres
               const gain = fp * st.flips + (st.flips > 1 ? fp : 0);
               st.bonus += gain;
               // … and bá khí for each flip (more on Michelin tyres)
@@ -2152,6 +2174,15 @@ export default function MotoGame({
           st.rot = Math.sin(Math.max(0, st.wheelie / 0.7) * Math.PI) * 0.45;
         } else st.rot = 0;
 
+        // the Exciter's skill: whatever comes on screen turns into a dog, big or small, to be caught (not the crack)
+        if (st.bike === "exciter" && on)
+          for (const o of st.obstacles) {
+            if (o.gone || o.flee || o.kind === "chasm" || o.x > W / st.zoom) continue;
+            o.gone = true;
+            st.dogs.push({ x: o.x + o.w / 2, big: Math.random() < EXCITER_DOGS, t: 0 });
+            burst(st, o.x + o.w / 2, GROUND - 20, ["#fde68a", "#f8fafc"], 8, 0.5);
+          }
+
         // obstacles
         st.nextAt -= dx;
         if (st.nextAt <= 0 && Math.abs(st.zoom - st.zoomTo) < 0.01) spawn(st); // none while the view zooms
@@ -2173,6 +2204,13 @@ export default function MotoGame({
         /** Something hard in the way: the skills may save the ride. */
         const hit = (o: Obstacle, why: string) => {
           if (ghost || st.immortal > 0) return;
+          if (st.stomp > 0) {
+            // down from the TFX's double jump: stamped to bits, bá khí for it
+            breakFor(st, o, STOMP_BK);
+            st.shake = Math.max(st.shake, 0.12);
+            sfx.smash();
+            return;
+          }
           if (st.bike === "exciter" && on && o.kind === "dog") {
             // into the bag
             o.gone = true;
@@ -2184,8 +2222,13 @@ export default function MotoGame({
           if ((st.bike === "tractor" || ducking) && on && SMASHABLE.has(o.kind)) {
             // the tractor ploughs through, the R15 lying flat on the tank smashes through too
             scatter(st, o);
-            st.bonus += 5;
-            st.popups.push({ text: "+5 💥", x: o.x + o.w / 2, y: GROUND - o.h - 30, life: 0.9, color: sk.color });
+            if (st.bike === "tractor") {
+              st.earn += TRACTOR_BK;
+              st.popups.push({ text: `+${TRACTOR_BK} ${BK}`, x: o.x + o.w / 2, y: GROUND - o.h - 30, life: 0.9, color: "#c4b5fd" });
+            } else {
+              st.bonus += 5;
+              st.popups.push({ text: "+5 💥", x: o.x + o.w / 2, y: GROUND - o.h - 30, life: 0.9, color: sk.color });
+            }
             st.shake = Math.max(st.shake, 0.1);
             sfx.smash();
             return;
@@ -2200,12 +2243,18 @@ export default function MotoGame({
             sfx.smash();
             return;
           }
-          if (st.shield) {
-            st.shield = false;
-            st.active = 0;
+          if (st.shield > 0) {
+            st.shield--;
+            if (st.shield === 0) st.active = 0;
             if (SMASHABLE.has(o.kind)) scatter(st, o);
             else o.safe = true;
-            st.popups.push({ text: "KHUNG THÉP ĐỠ! 🛡️", x: BX + 50, y: GROUND - st.y - 100, life: 1.2, color: sk.color });
+            st.popups.push({
+              text: st.shield > 0 ? `KHUNG THÉP ĐỠ! 🛡️ (còn ${st.shield})` : "KHUNG THÉP ĐỠ! 🛡️",
+              x: BX + 50,
+              y: GROUND - st.y - 100,
+              life: 1.2,
+              color: sk.color,
+            });
             st.waves.push({ x: BX, y: GROUND - st.y - 30, r: 30, life: 0.4, color: sk.color });
             st.shake = 0.25;
             sfx.clang();
@@ -2268,6 +2317,17 @@ export default function MotoGame({
                   if (st.bike === "cl500" && on) {
                     st.bonus += 5;
                     st.popups.push({ text: "+5 🌊", x: BX + 30, y: GROUND - 90, life: 0.9, color: sk.color });
+                    // the CL500 wading through: every item on now starts afresh
+                    const fresh = ITEM_KINDS.filter((k) => st[k] > 0);
+                    for (const k of fresh) grant(st, k);
+                    if (fresh.length)
+                      st.popups.push({
+                        text: `🔄 ${fresh.map((k) => ITEMS[k].icon).join(" ")} MỚI TINH`,
+                        x: BX + 40,
+                        y: GROUND - 120,
+                        life: 1.2,
+                        color: "#67e8f9",
+                      });
                   } else if (!dry) st.popups.push({ text: o.mud ? "Sa lầy! 🐌" : "Lội nước! 🐌", x: BX + 40, y: GROUND - 90, life: 0.9 });
                 }
                 if (!dry) st.mud = 2;
@@ -2500,7 +2560,7 @@ export default function MotoGame({
         hud.cd = cd;
         setCdLeft(cd);
       }
-      const lit = (on && sk.duration > 0) || st.shield;
+      const lit = (on && sk.duration > 0) || st.shield > 0;
       if (lit !== hud.on) {
         hud.on = lit;
         setSkillOn(lit);
@@ -2821,7 +2881,7 @@ export default function MotoGame({
 
       // the skill's glow round the ride
       const cy = GROUND - st.y - 34;
-      if (st.phase === "playing" && (lit || st.shield)) {
+      if (st.phase === "playing" && (lit || st.shield > 0)) {
         const pulse = 0.75 + Math.sin(now / 120) * 0.25;
         const glow = ctx.createRadialGradient(BX, cy, 10, BX, cy, 62);
         glow.addColorStop(0, `${sk.color}00`);
@@ -2834,7 +2894,7 @@ export default function MotoGame({
         glow.addColorStop(1, `${sk.color}00`);
         ctx.fillStyle = glow;
         ctx.fillRect(BX - 70, cy - 70, 140, 140);
-        if (st.shield) {
+        if (st.shield > 0) {
           ctx.strokeStyle = sk.color;
           ctx.lineWidth = 3;
           ctx.globalAlpha = pulse;
@@ -3148,8 +3208,8 @@ export default function MotoGame({
           <li>
             <b>2 cẳng</b> 🚶 (mở khoá bằng {LOCKED.dibo.cost.toLocaleString("vi-VN")} bá khí): xuyên mọi vật cản tới 1000 điểm và chắc chắn
             gặp Kim Anh. Sau đó Vinh 🧢 chặn đường hỏi “Sao lại gặp Kim Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới được nhận
-            một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó. 2 cẳng có bảng xếp hạng riêng, không tính vào bảng chung. Đi bộ thì chưa có bá
-            khí, nhận xe rồi mới có.
+            một xe ngẫu nhiên cùng 2 vật phẩm ngẫu nhiên khác nhau làm bồi thường, và chơi lại từ đầu bằng xe đó. 2 cẳng có bảng xếp hạng
+            riêng, không tính vào bảng chung. Đi bộ thì chưa có bá khí, nhận xe rồi mới có.
           </li>
           <li>
             <b>Dẫn đoàn</b> 🚩 (không dùng được với 2 cẳng): xuất phát một mình, nhảy lên đón người 🙋 lơ lửng trên vật cản (hiếm hơn bá

@@ -27,8 +27,9 @@ export const LOCKED = {
 export type LockedRide = keyof typeof LOCKED;
 export const isLockedRide = (b: string): b is LockedRide => b in LOCKED;
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
-export const FLIP_BK = 10; // each flip…
-export const MICHELIN_FLIP_BK = 30; // … on Michelin tyres
+export const FLIP_BK = 5; // each flip…
+export const MICHELIN_FLIP_BK = 15;
+export const MICHELIN_FLIP_POINTS = 20; // … on Michelin tyres
 export const HELD_JUMP_BK = 1; // each jump held for height (not a tap)…
 export const HELD_JUMP = 0.2; // … held at least this long (s) on the way up
 export const PICKUP_TIME = 15; // s a magnet, a magnifier or a bamboo propeller lasts (another one starts it afresh)
@@ -66,7 +67,7 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
     name: "Lốp Michelin",
     icon: "🛞",
     price: 200,
-    desc: "Bám đường: mỗi cú nhào lộn +30 điểm thay vì +10, và +30 bá khí thay vì +10.",
+    desc: "Bám đường: mỗi cú nhào lộn +20 điểm thay vì +10, và +15 bá khí thay vì +5.",
   },
   redbull: {
     name: "Bò húc",
