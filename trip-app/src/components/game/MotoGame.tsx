@@ -85,10 +85,12 @@ const JUMP = 800; // px/s
 const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a higher jump
 const FLIP_TIME = 0.5; // s for a full backflip
 const SPEED_MIN = 320;
-const SPEED_MAX = 720;
-const SPEED_GAIN = 3; // px/s faster every second, once past FAST_FROM points: top speed ~133 s later
+const SPEED_MAX = 620;
+const SPEED_GAIN = 1.2; // px/s faster every second, once past FAST_FROM points: top speed ~250 s later (~8000 points)
 const FAST_FROM = 1000; // until then the speed stays as it starts
 const PX_PER_POINT = 40; // distance points
+const NIGHT_EVERY = 4000; // points: day, then night, then day again…
+const NIGHT_SIGHT = 2 / 3; // … and at night only this much of the road ahead shows
 const FLIP_POINTS = 10;
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
 const MUD_SLOW = 0.65; // speed in water or mud…
@@ -693,6 +695,7 @@ export default function MotoGame({
     fog: 0, // s left of the fog
     fogCd: 0,
     fogVis: 0, // how thick it looks (fades in and out)
+    nightVis: 0, // how dark it is (0 day, 1 night)
     mud: 0, // s left of the slow, low jumps after water or mud
     flat: 0, // s left of the slow after nails
     kim: null as Kim | null,
@@ -796,6 +799,7 @@ export default function MotoGame({
       fog: 0,
       fogCd: 0,
       fogVis: 0,
+      nightVis: 0,
       mud: 0,
       flat: 0,
       kim: null,
@@ -1170,6 +1174,7 @@ export default function MotoGame({
     const far = hills(10, 50, 105);
     const near = hills(9, 25, 70);
     const clouds = Array.from({ length: 6 }, () => ({ x: rand(0, W), y: rand(0.1, 0.6), w: rand(40, 90) }));
+    const stars = Array.from({ length: 45 }, () => ({ x: rand(0, 1), y: rand(0, 0.75), r: rand(0.6, 1.7), tw: rand(0, TAU) }));
 
     const fit = () => {
       const w = canvas.clientWidth;
@@ -2211,6 +2216,24 @@ export default function MotoGame({
       sky.addColorStop(1, "#f59e0b");
       ctx.fillStyle = sky;
       ctx.fillRect(-20, top - 20, W + 40, H - top + 40);
+      // night falls every other NIGHT_EVERY points (and the sun becomes a moon)
+      const night = st.phase !== "pick" && Math.floor(pointsOf(st) / NIGHT_EVERY) % 2 === 1;
+      st.nightVis += ((night ? 1 : 0) - st.nightVis) * Math.min(1, dt * 0.8);
+      if (st.nightVis > 0.01) {
+        const nightSky = ctx.createLinearGradient(0, top, 0, GROUND);
+        nightSky.addColorStop(0, `rgba(2,6,23,${0.97 * st.nightVis})`);
+        nightSky.addColorStop(1, `rgba(30,41,59,${0.9 * st.nightVis})`);
+        ctx.fillStyle = nightSky;
+        ctx.fillRect(-20, top - 20, W + 40, GROUND - top + 20);
+        ctx.fillStyle = "#f8fafc";
+        for (const star of stars) {
+          ctx.globalAlpha = st.nightVis * (0.55 + 0.45 * Math.sin(now / 500 + star.tw));
+          ctx.beginPath();
+          ctx.arc(star.x * W, top + star.y * (GROUND - top), star.r, 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
       // the sun is hjnhnx's photo (public/game/hjnhnx.jpg), with a plain disc until it has loaded
       const sunX = W * 0.78;
       const sunY = GROUND - 70;
@@ -2388,6 +2411,19 @@ export default function MotoGame({
         ctx.fillRect(-20, top - 20, W + 40, GROUND + ROAD + 20 - top);
         ctx.fillStyle = `rgba(203,213,225,${0.18 * st.fogVis})`;
         ctx.fillRect(-20, top - 20, W + 40, GROUND + ROAD + 20 - top);
+      }
+
+      // night: the far third of the road is dark (the GS's lamp lights it all)
+      const dark = st.nightVis * (lamp ? 0 : 1);
+      if (dark > 0.01) {
+        const edge = W * NIGHT_SIGHT;
+        const shade = ctx.createLinearGradient(edge - 70, 0, edge + 10, 0);
+        shade.addColorStop(0, "rgba(2,6,23,0)");
+        shade.addColorStop(1, `rgba(2,6,23,${0.97 * dark})`);
+        ctx.fillStyle = shade;
+        ctx.fillRect(edge - 70, top - 20, W - edge + 90, H - top + 40);
+        ctx.fillStyle = `rgba(2,6,23,${0.2 * dark})`; // and the rest a little darker too
+        ctx.fillRect(-20, top - 20, edge, H - top + 40);
       }
 
       // the GS's early warnings, at the screen's edge
@@ -2757,6 +2793,10 @@ export default function MotoGame({
             hạng riêng, kèm tỉnh xa nhất.
           </li>
           <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
+          <li>
+            Cứ {NIGHT_EVERY} điểm trời lại đổi ngày ↔ đêm. Ban đêm chỉ nhìn thấy {Math.round(NIGHT_SIGHT * 3)}/3 quãng đường phía trước (đèn
+            của R 1250 GS soi được hết).
+          </li>
           <li>
             <b>Bá khí</b> {BK} lơ lửng trên vật cản, nhảy lên chạm là được <b>+{COIN}</b>. Thỉnh thoảng có <b>nam châm</b> 🧲 (hút bá khí
             trên màn hình), <b>kính lúp</b> 🔍 (nhìn xa hơn), <b>khiên</b> 🛡️ (đâm vật cản nào cũng hất văng nó, cả đinh, nước, bùn) và{" "}
