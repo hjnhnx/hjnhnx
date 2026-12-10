@@ -25,7 +25,7 @@ export default function MotoShop({
           {BK} {wallet.coins.toLocaleString("vi-VN")}
         </p>
       </div>
-      <p className="text-xs text-dim">Bật “Mang theo” cho món muốn dùng: mỗi ván tốn 1 cái.</p>
+      <p className="text-xs text-dim">Món vừa mua tự bật “Mang theo”: mỗi ván tốn 1 cái. Tắt đi nếu muốn để dành.</p>
       <ul className="space-y-2">
         {SHOP_ITEMS.map((it) => {
           const spec = SHOP[it];

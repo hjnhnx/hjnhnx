@@ -18,7 +18,10 @@ import {
   DOG_SMALL,
   emptyWallet,
   EXCITER_COST,
+  HELD_JUMP,
+  HELD_JUMP_BK,
   INSURE_COOLDOWN,
+  MICHELIN_FLIP_BK,
   LENS_CHANCE,
   MAGNET_CHANCE,
   ORB_CHANCE,
@@ -515,6 +518,7 @@ export default function MotoGame({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const skillRef = useRef<HTMLButtonElement | null>(null);
   const quizBar = useRef<HTMLDivElement | null>(null);
+  const chipsRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<Phase>("pick");
   const [bike, setBike] = useState<MotoBike>("r15"); // picked: the board the run counts for
   const [riding, setRiding] = useState<MotoBike>("r15"); // ridden now (a walker gets a ride on the way)
@@ -588,6 +592,7 @@ export default function MotoGame({
     earn: 0, // bá khí picked up this run…
     banked: 0, // … of which already in the wallet
     bankedAt: 0,
+    holdT: 0, // s the finger stayed down on the way up, this jump
   });
 
   useEffect(() => {
@@ -625,6 +630,10 @@ export default function MotoGame({
     const next = gearOn.includes(it) ? gearOn.filter((g) => g !== it) : [...gearOn, it];
     setGearOn(next);
     localStorage.setItem(LOCAL_GEAR, JSON.stringify(next));
+  };
+  /** Buy one; a bought item is taken along by default. */
+  const buy = (it: ShopItem) => {
+    if (purse.buy(it) && !gearOn.includes(it)) toggleGear(it);
   };
   const locked = bike === "exciter" && !wallet.exciter;
   const [today, setToday] = useState("");
@@ -773,6 +782,7 @@ export default function MotoGame({
       const st = s.current;
       st.vy = JUMP * power;
       st.flips = 0;
+      st.holdT = 0;
       st.wheelie = 0;
       sfx.jump();
     },
@@ -1446,6 +1456,7 @@ export default function MotoGame({
 
         // jump
         const g = st.holding && st.vy > 0 ? GRAVITY * HOLD_GRAVITY : GRAVITY;
+        if (st.holding && st.vy > 0 && st.y > 0) st.holdT += gdt;
         if (st.y > 0 || st.vy > 0) {
           st.vy -= g * gdt;
           st.y += st.vy * gdt;
@@ -1481,10 +1492,22 @@ export default function MotoGame({
                 color: "#a8a29e",
               });
             }
+            // a held (higher) jump, not a tap: +1 bá khí
+            if (st.holdT >= HELD_JUMP) {
+              st.earn += HELD_JUMP_BK;
+              st.popups.push({ text: `+${HELD_JUMP_BK} ${BK}`, x: BX - 10, y: GROUND - 60, life: 0.7, color: "#c4b5fd" });
+            }
+            st.holdT = 0;
             if (st.flips > 0) {
               const fp = st.gear.michelin ? 30 : FLIP_POINTS; // Michelin tyres
               const gain = fp * st.flips + (st.flips > 1 ? fp : 0);
               st.bonus += gain;
+              if (st.gear.michelin) {
+                // … and bá khí for each flip
+                const bk = MICHELIN_FLIP_BK * st.flips;
+                st.earn += bk;
+                st.popups.push({ text: `+${bk} ${BK}`, x: BX + 10, y: GROUND - 120, life: 1.1, color: "#c4b5fd" });
+              }
               st.tricks += st.flips;
               setTricks(st.tricks);
               st.popups.push({
@@ -2102,6 +2125,9 @@ export default function MotoGame({
       }
       ctx.globalAlpha = 1;
 
+      // the countdowns sit just under the road's lower edge (on a short sideways screen: as low as still shows)
+      const under = ((GROUND + ROAD * st.zoom) * canvas.clientWidth) / baseW + 8;
+      chipsRef.current?.style.setProperty("top", `${Math.min(under, canvas.clientHeight - 34)}px`);
       W = baseW;
       H = baseH;
       raf = requestAnimationFrame(frame);
@@ -2214,7 +2240,7 @@ export default function MotoGame({
           {locked ? "🔒" : bike === "dibo" ? "🚶 Lên đường" : "🏍️"} {bike === "dibo" ? "bằng 2 cẳng" : `Lên xe ${MOTO_BIKES[bike]}`}
         </Button>
         {purse.note && <p className="text-center text-sm text-danger">{purse.note}</p>}
-        <MotoShop wallet={wallet} gearOn={gearOn} onToggle={toggleGear} onBuy={(it) => purse.buy(it)} />
+        <MotoShop wallet={wallet} gearOn={gearOn} onToggle={toggleGear} onBuy={buy} />
         <ul className="list-disc space-y-1 pl-5 text-sm text-ink/85">
           <li>Chạm để nhảy qua cọc, rào, lốp và ổ gà. Giữ lâu để nhảy cao hơn.</li>
           <li>
@@ -2240,7 +2266,8 @@ export default function MotoGame({
           <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
           <li>
             <b>Bá khí</b> {BK} lơ lửng trên vật cản, nhảy lên chạm là được <b>+{COIN}</b>. Thỉnh thoảng có <b>nam châm</b> 🧲 (hút bá khí
-            trên màn hình) và <b>kính lúp</b> 🔍 (nhìn xa hơn), mỗi món {PICKUP_TIME} giây, ăn trùng thì cộng thêm giờ.
+            trên màn hình) và <b>kính lúp</b> 🔍 (nhìn xa hơn), mỗi món {PICKUP_TIME} giây, ăn trùng thì cộng thêm giờ. Mỗi cú{" "}
+            <b>giữ tay nhảy cao</b> (không phải chạm nhanh) được thêm <b>+{HELD_JUMP_BK}</b> bá khí.
           </li>
           <li>
             Bị đâm mà có từ <b>{REVIVE_COST}</b> bá khí thì được <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Bá khí còn để
@@ -2287,24 +2314,30 @@ export default function MotoGame({
             {BK} {wallet.coins.toLocaleString("vi-VN")}
             {buffs.earn > 0 && <span className="text-violet-300/80"> (+{buffs.earn})</span>}
           </p>
-          <div className="mt-0.5 flex flex-wrap justify-end gap-1 text-xs font-semibold text-white">
-            {buffs.magnet > 0 && <span className="rounded-full bg-black/50 px-1.5">🧲 {buffs.magnet}s</span>}
-            {buffs.lens > 0 && <span className="rounded-full bg-black/50 px-1.5">🔍 {buffs.lens}s</span>}
-            {buffs.safe > 0 && <span className="rounded-full bg-violet-600/70 px-1.5">✨ bất tử {buffs.safe}s</span>}
-            {buffs.insure >= 0 && (
-              <span className="rounded-full bg-black/50 px-1.5">
-                {SHOP.insure.icon} {buffs.insure > 0 ? `${buffs.insure}s` : "sẵn sàng"}
-              </span>
-            )}
-            {runGear
-              .filter((it) => it !== "insure")
-              .map((it) => (
-                <span key={it} className="rounded-full bg-black/50 px-1.5" title={SHOP[it].name}>
-                  {SHOP[it].icon}
-                </span>
-              ))}
-          </div>
         </div>
+      </div>
+
+      {/* the pickups' countdowns and the items brought along, just under the road (follows it as the view zooms) */}
+      <div
+        ref={chipsRef}
+        className="pointer-events-none absolute inset-x-0 flex flex-wrap gap-1.5 px-3 text-sm font-semibold text-white"
+        style={{ top: "70%" }}
+      >
+        {buffs.magnet > 0 && <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">🧲 {buffs.magnet}s</span>}
+        {buffs.lens > 0 && <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">🔍 {buffs.lens}s</span>}
+        {buffs.safe > 0 && <span className="rounded-full bg-violet-600/80 px-2 py-0.5 ring-1 ring-white/15">✨ bất tử {buffs.safe}s</span>}
+        {buffs.insure >= 0 && (
+          <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">
+            {SHOP.insure.icon} {buffs.insure > 0 ? `${buffs.insure}s` : "sẵn sàng"}
+          </span>
+        )}
+        {runGear
+          .filter((it) => it !== "insure")
+          .map((it) => (
+            <span key={it} className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15" title={SHOP[it].name}>
+              {SHOP[it].icon}
+            </span>
+          ))}
       </div>
 
       {/* Kim Anh's quick sum, or Vinh's question */}
