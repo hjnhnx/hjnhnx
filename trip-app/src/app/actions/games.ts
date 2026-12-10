@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { addGameResult, soloBests, weekStart } from "@/lib/db/games";
 import { motoWalletOf } from "@/lib/db/moto";
@@ -15,6 +16,17 @@ export type SoloResult = { error: string } | { best: number; weekBest: number; r
  * the best of those rows. The answer is about that bike too.
  */
 export async function submitSoloScore(game: SoloGameId, score: number, ms: number, variant = ""): Promise<SoloResult> {
+  try {
+    return await saveSoloScore(game, score, ms, variant);
+  } catch (e) {
+    unstable_rethrow(e); // a redirect (to log in) goes on as one
+    // anything else is said on the game's screen (not a bare "network error"), and logged
+    console.error("submitSoloScore", game, variant, score, e);
+    return { error: `Máy chủ lỗi: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}` };
+  }
+}
+
+async function saveSoloScore(game: SoloGameId, score: number, ms: number, variant: string): Promise<SoloResult> {
   const user = await requireUser();
   if (!isSoloGame(game)) return { error: "Không có game này" };
   const g = SOLO_GAMES[game];
@@ -22,7 +34,6 @@ export async function submitSoloScore(game: SoloGameId, score: number, ms: numbe
   // more points than an honest run can make in that time
   if (score > (ms / 1000) * g.maxPerSecond + g.slack) return { error: "Điểm không hợp lệ" };
   if (g.variants ? !(variant in g.variants) : variant !== "") return { error: "Lựa chọn không hợp lệ" };
-  // the Exciter is bought with bá khí
   // the Exciter and 2 cẳng are bought with bá khí
   if (game === "moto" && isLockedRide(variant) && !(await motoWalletOf(user.id))[variant]) return { error: "Chưa mở khoá xe này" };
 

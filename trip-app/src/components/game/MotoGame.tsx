@@ -832,12 +832,15 @@ export default function MotoGame({
       setBests((b) => ({ ...b, [st.board]: Math.max(b[st.board] ?? 0, final) }));
       if (final > 0 && !guest) {
         setSaving(true);
-        submitSoloScore("moto", final, ms, st.board)
+        // a dropped request is tried once more before giving up
+        const save = () => submitSoloScore("moto", final, ms, st.board);
+        save()
+          .catch(() => new Promise((ok) => setTimeout(ok, 1500)).then(save))
           .then((r) => {
             setResult(r);
             if ("record" in r && r.weekBest === final) router.refresh();
           })
-          .catch(() => setResult({ error: "Không lưu được điểm (mất mạng?)" }))
+          .catch((e: unknown) => setResult({ error: `Không lưu được điểm (${e instanceof Error ? e.message : "mất mạng?"})` }))
           .finally(() => setSaving(false));
       }
     },
