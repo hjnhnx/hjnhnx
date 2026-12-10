@@ -464,7 +464,8 @@ export const MEMBER: Section[] = [
             <B>Dẫn đoàn</B> (không có cho 2 cẳng) để xuất phát một mình rồi nhảy lên đón người 🙋 dọc đường, mỗi người thêm một xe ngẫu
             nhiên vào đoàn (tối đa 8); đâm vật cản thì rớt một xe ở cuối, xe dẫn đoàn rớt sau cùng, rớt nốt là thua; không gặp Kim Anh mà cứ
             500 điểm qua một tỉnh, từ Hà Giang tới Cà Mau (63 tỉnh), mỗi tỉnh +50 bá khí, đi hết lần đầu nhận huy hiệu 🏅 Xuyên Việt; tốc độ
-            không tăng, điểm +20%, bá khí nhặt được ít hơn, bảo hiểm không dùng được; có bảng xếp hạng riêng, kèm tỉnh xa nhất đã tới.
+            tăng dần như chạy một mình (tối đa 650), điểm +20% (R 1250 GS dẫn đoàn thêm 15% nữa), bá khí nhặt được ít hơn, bảo hiểm không
+            dùng được; có bảng xếp hạng riêng, kèm tỉnh xa nhất đã tới.
           </>,
           <>
             <B>💠 Bá khí</B> trong Bốc Đầu: lơ lửng trên vật cản, nhảy lên chạm là +15. Thỉnh thoảng có nam châm 🧲 (hút bá khí trên màn

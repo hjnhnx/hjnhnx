@@ -89,7 +89,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   gs1250: {
     name: "Đèn trợ sáng",
     icon: "🔦",
-    desc: "Mở khoá: 2.555 bá khí (không cần đăng nhập). 10 giây xua sương mù, soi sáng màn đêm, soi rõ đinh và báo trước vật cản ở mép màn hình.",
+    desc: "Mở khoá: 2.555 bá khí (không cần đăng nhập). 10 giây xua sương mù, soi sáng màn đêm, soi rõ đinh và báo trước vật cản ở mép màn hình. Dẫn đoàn: điểm thêm 15%.",
     duration: 10,
     cooldown: 16,
     color: "#fde047",

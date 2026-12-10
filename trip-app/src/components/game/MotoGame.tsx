@@ -125,6 +125,7 @@ const RIDERS_3 = 0.05; // … or three
 const CONVOY_MAX = 8; // rides in a convoy, the leader too
 const DROP_SAFE = 1.5; // s untouchable after losing one
 const CONVOY_POINTS = 1.2; // points +20%…
+const CONVOY_GS = 1.15; // … and 15% more again led by the R 1250 GS (built for the long road)
 const CONVOY_BK = 0.4; // … bá khí 60% rarer…
 // … and a province crossed every PLACE_EVERY (500) points, no Kim Anh: +50 bá khí each
 const PLACE_BK = 50;
@@ -1025,7 +1026,10 @@ export default function MotoGame({
       // (no insurance when leading a convoy: it isn't used up either)
       const use = gearRef.current.filter((it) => p.ref.current.items[it] > 0 && !(st.convoy && it === "insure"));
       st.gear = Object.fromEntries(SHOP_ITEMS.map((it) => [it, use.includes(it)])) as Gear;
-      st.mult = (st.gear.motul ? 1.1 : 1) * (st.convoy ? CONVOY_POINTS : 1) * (st.gear.pact ? PACT_POINTS : 1);
+      st.mult =
+        (st.gear.motul ? 1.1 : 1) *
+        (st.convoy ? CONVOY_POINTS * (st.bike === "gs1250" ? CONVOY_GS : 1) : 1) *
+        (st.gear.pact ? PACT_POINTS : 1);
       p.start(use, revivedRef.current);
       revivedRef.current = false;
       setRevives(0);
@@ -2046,7 +2050,6 @@ export default function MotoGame({
         // on foot nothing stops you, so it goes faster still, and much faster sprinting: Kim Anh in ~30 s at best
         const walk = st.bike === "dibo" ? (on ? WALK_SPRINT : WALK_PACE) : 1;
         const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (st.bike === "bicycle" && on ? 0.5 : 1) * walk;
-        // (a convoy keeps one speed all the way)
         // day and night (the cheap lamp comes on as night falls); no speeding up at night
         const isNight = pointsOf(st) % (DAY_LENGTH + NIGHT_LENGTH) >= DAY_LENGTH;
         if (isNight && !st.isNight && st.gear.lamp) {
@@ -2054,7 +2057,7 @@ export default function MotoGame({
           st.popups.push({ text: "🔦 BẬT ĐÈN!", x: BX + 40, y: GROUND - 120, life: 1.2, color: "#fde047" });
         }
         st.isNight = isNight;
-        if (!st.convoy && !isNight && pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
+        if (!isNight && pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
         const dx = st.speed * pace * gdt;
         st.dist += dx;
         st.scroll += dx;
@@ -3153,8 +3156,8 @@ export default function MotoGame({
             khí) để thêm một xe ngẫu nhiên vào đoàn, tối đa {CONVOY_MAX} xe. Mỗi lần đâm vật cản rớt một xe ở cuối; xe dẫn đoàn rớt sau
             cùng, rớt nốt là thua. Không gặp Kim Anh: cứ {PLACE_EVERY} điểm qua một tỉnh, từ Hà Giang tới Cà Mau, đủ {PROVINCES.length}{" "}
             tỉnh, mỗi tỉnh <b>+{PLACE_BK}</b> bá khí; lần đầu đi hết cả {PROVINCES.length} tỉnh nhận huy hiệu {XUYEN_VIET} Xuyên Việt. Xe
-            sau nhảy theo đúng đường xe dẫn. Tốc độ không tăng, điểm +20%, bá khí nhặt được ít hơn 60%, bảo hiểm không có tác dụng. Bảng xếp
-            hạng riêng, kèm tỉnh xa nhất.
+            sau nhảy theo đúng đường xe dẫn. Tốc độ tăng dần như chạy một mình (tối đa {SPEED_MAX}), điểm +20% (R 1250 GS dẫn đoàn thêm 15%
+            nữa), bá khí nhặt được ít hơn 60%, bảo hiểm không có tác dụng. Bảng xếp hạng riêng, kèm tỉnh xa nhất.
           </li>
           <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
           <li>
