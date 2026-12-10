@@ -454,7 +454,7 @@ export const MEMBER: Section[] = [
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản, Harley có khiên, xe lăn được ưu tiên dọn đường… Càng xa
-            càng nhiều thử thách: đinh, nước, barie, chó và trâu, xe tải, đá rơi, sương mù; cứ 4000 điểm trời đổi ngày ↔ đêm, ban đêm chỉ
+            càng nhiều thử thách: đinh, nước, barie, chó và trâu, xe tải, đá rơi, sương mù; cứ 2000 điểm trời đổi ngày ↔ đêm, ban đêm chỉ
             thấy 2/3 quãng đường phía trước. Mỗi 1000 điểm Kim Anh ra đố một phép tính: đúng được chọn một vật phẩm dùng ngay, sai là bị đấm
             văng khỏi xe, −300 điểm. Chọn <B>2 cẳng</B> (đi bộ, mở khoá bằng 1.111 bá khí, không cần đăng nhập) thì xuyên mọi vật cản tới
             1000 điểm, gặp Kim Anh, rồi bị Vinh hỏi “Sao lại gặp Kim Anh?” và đấm bay hết điểm (trả lời gì cũng vậy), sau đó mới được nhận

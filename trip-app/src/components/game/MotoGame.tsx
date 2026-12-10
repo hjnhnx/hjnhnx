@@ -89,7 +89,7 @@ const SPEED_MAX = 620;
 const SPEED_GAIN = 1.2; // px/s faster every second, once past FAST_FROM points: top speed ~250 s later (~8000 points)
 const FAST_FROM = 1000; // until then the speed stays as it starts
 const PX_PER_POINT = 40; // distance points
-const NIGHT_EVERY = 4000; // points: day, then night, then day again…
+const NIGHT_EVERY = 2000; // points: day, then night, then day again…
 const NIGHT_SIGHT = 2 / 3; // … and at night only this much of the road ahead shows
 const FLIP_POINTS = 10;
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
