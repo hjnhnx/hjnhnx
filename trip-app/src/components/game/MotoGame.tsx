@@ -8,7 +8,7 @@ import { motoBank, motoBuy, motoCheckIn, motoRevive, motoStartRun, motoUnlock, t
 import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
 import { todayVN } from "@/lib/format";
-import { drawBike, drawKimAnh, drawRider, drawVinh, wheelsOf } from "@/lib/moto-draw";
+import { drawBike, drawKimAnh, drawRider, drawVinh, headOf, wheelsOf } from "@/lib/moto-draw";
 import { MOTO_SKILLS } from "@/lib/moto-skills";
 import {
   BK,
@@ -101,6 +101,12 @@ const FLIP_POINTS = 10;
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
 const MUD_SLOW = 0.65; // speed in water or mud…
 const MUD_JUMP = 0.72; // … and how high you can jump out of it
+const STEP = 8; // how far below a top the wheels can still be and get up onto it (a truck, the bridge)
+const CHASM_FROM = 1500; // points: cracks in the road from here
+const BRIDGE_H = 66; // the rope bridge's deck over the road (a plain jump, even out of mud, gets up there)
+const BRIDGE_IN = 220; // deck before the crack
+const BRIDGE_OUT = 160; // … and after it
+const CHASM_W = 2.3; // the crack, in s of road: too wide for any jump
 const FLAT_SLOW = 0.6; // speed with a nail in the tyre
 const QUIZ_EVERY = 1000; // Kim Anh shows up at every thousand points…
 const QUIZ_TIME = 7; // … gives this long to answer (10 s with a Red Bull)…
@@ -190,14 +196,17 @@ function grant(st: Record<ItemKind, number> & { flipping: boolean }, k: ItemKind
 const FLY_HIGH = 170;
 const FLY_LOW = 45;
 const FLY_SPEED = 380; // px/s up or down
-type ObstacleKind = "cone" | "cones" | "barrier" | "tyres" | "pothole" | "nails" | "water" | "gate" | "truck" | "dog" | "buffalo" | "rock";
+type ObstacleKind =
+  "cone" | "cones" | "barrier" | "tyres" | "pothole" | "nails" | "water" | "gate" | "truck" | "dog" | "buffalo" | "rock" | "chasm";
 type Obstacle = {
   kind: ObstacleKind;
   x: number;
   w: number;
   h: number;
-  /** gate: the bar's underside, above the road */
+  /** gate: the bar's underside, above the road; chasm: the bridge's deck */
   top?: number;
+  /** chasm: where the crack starts and ends, from x (the bridge spans the whole w) */
+  gap?: [number, number];
   /** animals: their own speed towards the ride */
   vx?: number;
   /** rock: seconds before it hits the road */
@@ -271,6 +280,7 @@ const CRASH: Partial<Record<ObstacleKind, string>> = {
   rock: "Đá rơi trúng! 🪨",
   gate: "Đập barie! 🚧",
   pothole: "Sập ổ gà! 🕳️",
+  chasm: "Rơi xuống vực nứt! 🕳️",
 };
 const DEBRIS: Record<ObstacleKind, string[]> = {
   cone: ["#f97316", "#f8fafc"],
@@ -285,6 +295,7 @@ const DEBRIS: Record<ObstacleKind, string[]> = {
   dog: ["#d97706"],
   buffalo: ["#52525b"],
   rock: ["#a8a29e", "#e7e5e4", "#78716c"],
+  chasm: ["#a16207", "#78716c"],
 };
 
 /** My best on a bike, on this phone. */
@@ -333,6 +344,32 @@ function scatter(st: World, o: Obstacle) {
   o.gone = true;
   burst(st, o.x + o.w / 2, GROUND - rockAlt(o) - Math.max(o.h, 8) / 2, DEBRIS[o.kind]);
 }
+
+/** The tops under the ride's wheels it can stand on: a truck's box and cab, a bridge's deck (x from, x to, height). */
+function tops(o: Obstacle): [number, number, number][] {
+  if (o.gone) return [];
+  if (o.kind === "truck")
+    return [
+      [o.x, o.x + o.w - 34, o.h],
+      [o.x + o.w - 34, o.x + o.w, 80],
+    ];
+  if (o.kind === "chasm") return [[o.x, o.x + o.w, o.top ?? BRIDGE_H]];
+  return [];
+}
+const UNDER = 24; // the ride's wheels, either side of BX
+
+/** What the ride stands on: the road, or a top it's on or above (one it's coming up through doesn't count yet). */
+function floorOf(st: { obstacles: Obstacle[]; y: number; vy: number }): number {
+  let f = 0;
+  for (const o of st.obstacles)
+    for (const [a, b, h] of tops(o))
+      if (a < BX + UNDER && b > BX - UNDER && st.y >= h - STEP && (st.vy <= 0 || st.y >= h)) f = Math.max(f, h);
+  return f;
+}
+
+/** A crack in the road right under the ride. */
+const overCrack = (st: { obstacles: Obstacle[] }) =>
+  st.obstacles.some((o) => o.kind === "chasm" && o.gap && !o.gone && BX > o.x + o.gap[0] + 10 && BX < o.x + o.gap[1] - 10);
 
 /* ---------------------------------- sounds ---------------------------------- */
 
@@ -703,6 +740,7 @@ export default function MotoGame({
     fogCd: 0,
     fogVis: 0, // how thick it looks (fades in and out)
     isNight: false,
+    floor: 0, // what the ride stands on: the road (0), or a truck's top, a bridge
     cheapLamp: 0, // s left of the cheap lamp
     nightVis: 0, // how dark it is (0 day, 1 night)
     mud: 0, // s left of the slow, low jumps after water or mud
@@ -810,6 +848,7 @@ export default function MotoGame({
       fogVis: 0,
       nightVis: 0,
       isNight: false,
+      floor: 0,
       cheapLamp: 0,
       mud: 0,
       flat: 0,
@@ -938,6 +977,7 @@ export default function MotoGame({
     revivedRef.current = true;
     setRevives(revives + 1);
     Object.assign(st, { phase: "playing", y: 0, vy: 0, rot: 0, flipping: false, flips: 0, holding: false, wheelie: 0, shake: 0 });
+    if (overCrack(st)) st.y = BRIDGE_H; // back up on the bridge, not down in the crack
     st.immortal = REVIVE_SAFE;
     st.popups.push({ text: "HỒI SINH! ✨", x: BX + 40, y: GROUND - 110, life: 1.4, color: "#c4b5fd" });
     st.waves.push({ x: BX, y: GROUND - 34, r: 20, life: 0.7, color: "#a78bfa" });
@@ -980,8 +1020,8 @@ export default function MotoGame({
     if (st.phase !== "playing" || st.kim || st.paused || st.resume > 0) return;
     st.holding = true;
     if (st.fly > 0) return; // flying: the finger down only takes the ride lower
-    if (st.y <= 0.5 && st.vy <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
-    else if (!st.flipping && st.y > 12 && st.guard <= 0) {
+    if (st.y <= st.floor + 0.5 && st.vy <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
+    else if (!st.flipping && st.y > st.floor + 12 && st.guard <= 0) {
       // (no flips behind a shield)
       st.flipping = true;
       sfx.flip();
@@ -1021,7 +1061,7 @@ export default function MotoGame({
     const st = s.current;
     if (st.phase !== "playing" || st.cd > 0 || st.kim || st.paused || st.resume > 0) return;
     const sk = MOTO_SKILLS[st.bike];
-    const grounded = st.y <= 0.5 && st.vy <= 0;
+    const grounded = st.y <= st.floor + 0.5 && st.vy <= 0;
     // the TFX's second jump needs a first one: on the road it's a plain jump, the skill kept
     if (st.bike === "tfx" && grounded) {
       jump(st.mud > 0 ? MUD_JUMP : 1);
@@ -1396,6 +1436,60 @@ export default function MotoGame({
           ctx.fillText("CHUI ⬇", x + o.w / 2, bar - 16);
           break;
         }
+        case "chasm": {
+          const [g0, g1] = o.gap ?? [0, o.w];
+          const deck = GROUND - (o.top ?? BRIDGE_H);
+          ctx.shadowBlur = 0;
+          // the crack: a dark jagged hole right through the road
+          ctx.fillStyle = "#0c0a09";
+          ctx.strokeStyle = "#57534e";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + g0, GROUND);
+          for (let i = 1; i <= 6; i++) ctx.lineTo(x + g0 + (i % 2 ? 14 : 4), GROUND + ((H - GROUND) * i) / 6);
+          ctx.lineTo(x + g1 - 6, H);
+          for (let i = 5; i >= 0; i--) ctx.lineTo(x + g1 - (i % 2 ? 16 : 2), GROUND + ((H - GROUND) * i) / 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // the deck: planks on two ropes, the whole way
+          ctx.fillStyle = "#713f12";
+          ctx.fillRect(x, deck, o.w, 7);
+          ctx.fillStyle = "#a16207";
+          for (let i = 0; i < o.w; i += 16) ctx.fillRect(x + i + 1, deck, 13, 5);
+          // posts at the ends and at the edges of the crack, the hand ropes sagging between them
+          const posts = [x + 4, x + g0 - 6, x + g1 + 6, x + o.w - 4];
+          ctx.fillStyle = "#57340f";
+          for (const px of posts) ctx.fillRect(px - 3, deck - 34, 6, GROUND - deck + 34);
+          ctx.strokeStyle = "#d6b98a";
+          ctx.lineWidth = 2;
+          for (let i = 0; i < posts.length - 1; i++) {
+            const [a, b] = [posts[i], posts[i + 1]];
+            ctx.beginPath();
+            ctx.moveTo(a, deck - 32);
+            ctx.quadraticCurveTo((a + b) / 2, deck - 32 + Math.min(26, (b - a) / 12), b, deck - 32);
+            ctx.stroke();
+          }
+          // the hangers down to the deck over the crack
+          ctx.lineWidth = 1;
+          for (let hx = posts[1] + 30; hx < posts[2]; hx += 30) {
+            const u = (hx - posts[1]) / (posts[2] - posts[1]);
+            ctx.beginPath();
+            ctx.moveTo(hx, deck - 32 + 4 * u * (1 - u) * Math.min(26, (posts[2] - posts[1]) / 12) * 0.5);
+            ctx.lineTo(hx, deck);
+            ctx.stroke();
+          }
+          // a sign at the start: up onto the bridge
+          ctx.fillStyle = "#d4d4d8";
+          ctx.fillRect(x - 22, GROUND - 40, 2.5, 40);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(x - 46, GROUND - 58, 50, 18);
+          ctx.fillStyle = "#111";
+          ctx.font = "900 9px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("VỰC ⬆ CẦU", x - 21, GROUND - 45);
+          break;
+        }
         case "truck": {
           const box = o.w - 34;
           ctx.fillStyle = "#f1f5f9";
@@ -1497,11 +1591,18 @@ export default function MotoGame({
       if (p >= 500) pool.push(Math.random() < 0.6 ? "dog" : "buffalo");
       if (p >= 600) pool.push("truck");
       if (p >= 800) pool.push("rock");
+      if (p >= CHASM_FROM && st.bike !== "dibo" && Math.random() < 0.5) pool.push("chasm"); // rarer than the rest
       const kind = pool[Math.floor(Math.random() * pool.length)];
       const base = spawnEdge(st);
       // a gate or a truck needs a clear run up: no jump still in the air, no quick pair
       const lastEnd = Math.max(-Infinity, ...st.obstacles.map((o) => o.x + o.w));
-      const x = kind === "gate" || kind === "truck" ? Math.max(base, lastEnd + st.speed * 0.8 + 60) : base;
+      // (a crack more still: time to land and get up on the bridge)
+      const x =
+        kind === "chasm"
+          ? Math.max(base, lastEnd + st.speed * 1.2 + 160)
+          : kind === "gate" || kind === "truck"
+            ? Math.max(base, lastEnd + st.speed * 0.8 + 60)
+            : base;
       let extra = x - base;
       const make = (): Obstacle => {
         switch (kind) {
@@ -1527,6 +1628,11 @@ export default function MotoGame({
             return { kind, x, w: 30, h: 22, vx: 130, t: 0 };
           case "buffalo":
             return { kind, x, w: 56, h: 40, vx: 35, t: 0 };
+          case "chasm": {
+            // a crack too wide to jump, and a rope bridge over it to jump up onto
+            const gap = Math.round(Math.max(700, st.speed * CHASM_W));
+            return { kind, x, w: BRIDGE_IN + gap + BRIDGE_OUT, h: 0, top: BRIDGE_H, gap: [BRIDGE_IN, BRIDGE_IN + gap], t: 0 };
+          }
           case "rock":
             // lands about 40% of the way across the screen
             return { kind, x, w: 34, h: 28, fall: Math.max(0.5, (x - (BX + 0.45 * W)) / st.speed) };
@@ -1540,9 +1646,13 @@ export default function MotoGame({
         extra += o.x - x;
       }
       st.obstacles.push(o);
+      // over the crack, a few bá khí along the bridge
+      if (o.kind === "chasm" && o.gap)
+        for (let i = 0; i < 3; i++)
+          st.pickups.push({ kind: "orb", x: o.x + (o.gap[0] + o.gap[1]) / 2 + (i - 1) * 40, y: BRIDGE_H + 30, t: i * 0.3 });
       // now and then something to pick up above it, just in reach of a jump: bá khí, rarer a magnet or a magnifier
       // (none on foot: bá khí only shows up once Vinh has handed over a ride)
-      if (o.kind !== "gate" && o.kind !== "rock" && st.bike !== "dibo") {
+      if (o.kind !== "gate" && o.kind !== "rock" && o.kind !== "chasm" && st.bike !== "dibo") {
         const r = Math.random();
         const orb = ORB_CHANCE * (st.convoy ? CONVOY_BK : 1); // a convoy finds less…
         const rider = st.convoy && st.convoy.bikes.length < CONVOY_MAX ? RIDER_CHANCE : 0; // … and riders to pick up
@@ -1574,10 +1684,13 @@ export default function MotoGame({
         } else if (kind) st.pickups.push({ kind, x: x0, y: y0, t: 0 });
       }
       // room to land and jump again, more at speed; sometimes a quick pair
+      // (nothing at all on or round the bridge)
       const after =
-        kind === "truck" || kind === "gate"
-          ? st.speed * rand(1.1, 1.6)
-          : st.speed * rand(0.75, 1.5) + (Math.random() < 0.15 ? -st.speed * 0.25 : 120);
+        kind === "chasm"
+          ? st.speed * rand(1.3, 1.7)
+          : kind === "truck" || kind === "gate"
+            ? st.speed * rand(1.1, 1.6)
+            : st.speed * rand(0.75, 1.5) + (Math.random() < 0.15 ? -st.speed * 0.25 : 120);
       st.nextAt = after + extra + Math.max(0, o.w - 30);
     };
 
@@ -1757,9 +1870,10 @@ export default function MotoGame({
         st.spin += dx / 12;
         if (ducking || (st.bike === "dibo" && on)) st.bonus += (dx / PX_PER_POINT) * 0.5;
 
-        // jump
+        // jump (from the road, or a truck's top, a bridge: off its end the ride falls)
+        st.floor = floorOf(st);
         const g = st.holding && st.vy > 0 ? GRAVITY * HOLD_GRAVITY : GRAVITY;
-        if (st.holding && st.vy > 0 && st.y > 0) st.holdT += gdt;
+        if (st.holding && st.vy > 0 && st.y > st.floor) st.holdT += gdt;
         if (st.convoy) {
           st.trail.push({ d: st.dist, y: st.y, rot: st.rot });
           while (st.trail.length > 2 && st.trail[1].d < st.dist - FOLLOW_FIRST - FOLLOW_STEP * CONVOY_MAX) st.trail.shift();
@@ -1771,7 +1885,7 @@ export default function MotoGame({
           st.vy = st.fly <= gdt ? -1 : 0;
           st.holdT = 0;
           st.rot += (Math.max(-0.15, Math.min(0.15, (to - st.y) / 400)) - st.rot) * Math.min(1, gdt * 6);
-        } else if (st.y > 0 || st.vy > 0) {
+        } else if (st.y > st.floor || st.vy > 0) {
           st.vy -= g * gdt;
           st.y += st.vy * gdt;
           if (st.flipping) {
@@ -1786,8 +1900,8 @@ export default function MotoGame({
             const target = Math.max(-0.3, Math.min(0.5, st.vy / 1500));
             st.rot += (target - st.rot) * Math.min(1, gdt * 8);
           }
-          if (st.y <= 0) {
-            st.y = 0;
+          if (st.y <= st.floor) {
+            st.y = st.floor;
             st.vy = 0;
             // every flip lands safely: one still turning as the wheels touch counts too, the ride snaps upright
             if (st.flipping) {
@@ -1797,7 +1911,7 @@ export default function MotoGame({
             for (let i = 0; i < 8; i++) {
               st.particles.push({
                 x: BX - 20,
-                y: GROUND,
+                y: GROUND - st.y,
                 vx: rand(-160, -40),
                 vy: rand(-90, -20),
                 life: 0.4,
@@ -2001,12 +2115,14 @@ export default function MotoGame({
               if (rb > bottom - tall + 4 && rb - o.h < bottom - 5) hit(o, CRASH.rock!);
               break;
             }
-            case "truck": {
-              // the tall box, then the lower cab
-              const h = o.x + o.w - 34 > left + 6 ? o.h : 80;
-              if (bottom > GROUND - h + 5) hit(o, CRASH.truck!);
+            case "truck":
+              // into the side of the box or the cab; up on top is fine, and off the end
+              for (const [a, b, h] of tops(o)) if (a < right - 6 && b > left + 6 && st.y < h - STEP) hit(o, CRASH.truck!);
               break;
-            }
+            case "chasm":
+              // down in the crack: the bridge was the way over (no shield, no insurance holds anyone up)
+              if (grounded && !ghost && st.immortal <= 0 && overCrack(st)) die(CRASH.chasm!);
+              break;
             default:
               if (bottom > GROUND - o.h + 5) hit(o, CRASH[o.kind] ?? "Đâm rồi! 💥");
           }
@@ -2084,7 +2200,7 @@ export default function MotoGame({
         st.dogs = st.dogs.filter((d) => (d.got ? d.t < 0.6 : d.x > -40));
 
         // exhaust puffs
-        if (st.y < 1 && st.bike !== "dibo" && Math.random() < 0.5) {
+        if (st.y <= st.floor + 0.5 && st.bike !== "dibo" && Math.random() < 0.5) {
           const [rw] = wheelsOf(st.bike);
           st.particles.push({
             x: BX + (rw.x - 8) * SCALE,
@@ -2124,7 +2240,7 @@ export default function MotoGame({
         if (!st.convoy && st.phase === "playing" && pointsOf(st) >= st.nextQuiz && st.y < 1 && st.vy <= 0 && !st.flipping) {
           st.nextQuiz += QUIZ_EVERY;
           for (const o of st.obstacles) {
-            if (o.x < W) scatter(st, o);
+            if (o.x < W && o.kind !== "chasm") scatter(st, o);
             else o.gone = true;
           }
           st.nextAt = st.speed * 1.2;
@@ -2153,9 +2269,10 @@ export default function MotoGame({
         st.spin += dt * 3;
       } else if (st.phase === "dead") {
         // the bike tumbles to the road
-        if (st.y > 0 || st.vy > 0) {
+        const pit = overCrack(st) ? -160 : 0; // down into the crack
+        if (st.y > pit || st.vy > 0) {
           st.vy -= GRAVITY * dt;
-          st.y = Math.max(0, st.y + st.vy * dt);
+          st.y = Math.max(pit, st.y + st.vy * dt);
         }
         st.crashRot += dt * 4;
       }
@@ -2554,8 +2671,9 @@ export default function MotoGame({
         const ending = (t: number) => t < 3 && Math.floor(now / 150) % 2 === 0; // blinks in its last seconds
         // the bamboo propeller over the rider's head, spinning
         if (st.fly > 0 && !ending(st.fly)) {
-          const hx = BX + 4;
-          const hy = GROUND - st.y - RIDER_H * SCALE - 4;
+          const [headX, headY] = headOf(st.bike);
+          const hx = BX + headX * SCALE;
+          const hy = GROUND - st.y + (headY - 8) * SCALE - 12; // a stick's length over the helmet
           ctx.save();
           ctx.strokeStyle = "#a16207";
           ctx.lineWidth = 3;
@@ -2796,7 +2914,8 @@ export default function MotoGame({
           </li>
           <li>
             Càng đi xa đường càng khó: đinh 📌 (thủng lốp, chậm), nước và bùn 🌊 (chậm, nhảy thấp), barie 🚧 (đừng nhảy, chui qua), chó và
-            trâu 🐕, xe tải 🚛 (giữ để nhảy cao), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️.
+            trâu 🐕, xe tải 🚛 (giữ để nhảy cao, lên được nóc thì chạy trên đó rồi xuống), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️, và
+            từ 1500 điểm vệt nứt 🕳️ quá rộng để nhảy qua: phải nhảy lên cầu treo mà đi.
           </li>
           <li>
             Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một phép tính hai chữ số, 7 giây để trả lời. Đúng thì được{" "}

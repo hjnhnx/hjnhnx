@@ -34,6 +34,23 @@ export const BIKE_SPECS: Record<MotoBike, Spec> = {
   dibo: { kind: "walk", main: "#22c55e", accent: "#f8fafc", rim: "#e5e7eb", helmet: "#fde68a", jacket: "#34d399" },
 };
 
+/** The rider's head centre (local drawing units, before scaling), for things worn over it. */
+const HEADS: Record<Kind, [number, number]> = {
+  sport: [13, -51],
+  underbone: [6, -57],
+  naked: [-1, -60],
+  scrambler: [-5, -62],
+  cruiser: [-18, -53],
+  adv: [-6, -70],
+  dirt: [-3, -71],
+  bobber: [-13, -55],
+  bicycle: [8, -63],
+  tractor: [-11, -65],
+  wheelchair: [-11, -59],
+  walk: [3, -63],
+};
+export const headOf = (bike: MotoBike): [number, number] => HEADS[BIKE_SPECS[bike].kind];
+
 /** Wheels: centre x, radius (the centre sits at y = -r). */
 export function wheelsOf(bike: MotoBike): { x: number; r: number }[] {
   switch (BIKE_SPECS[bike].kind) {
