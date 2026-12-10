@@ -46,7 +46,7 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
   insure: {
     name: "Bảo hiểm xe máy",
     icon: "📄",
-    price: 120,
+    price: 210,
     desc: "Đâm vào vật cản thì bảo hiểm đền: không sao, chỉ rung màn hình. Hồi chiêu 15 giây.",
   },
   michelin: {
