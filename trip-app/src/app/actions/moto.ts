@@ -57,6 +57,7 @@ export async function motoStartRun(items: ShopItem[]): Promise<WalletResult> {
   return changeMotoWallet(user.id, (w) => ({
     ...w,
     rv: 0,
+    pk: use.includes("pact") && w.items.pact > 0,
     items: Object.fromEntries(
       SHOP_ITEMS.map((it) => [it, use.includes(it) ? Math.max(0, w.items[it] - 1) : w.items[it]]),
     ) as MotoWallet["items"],
@@ -67,7 +68,7 @@ export async function motoRevive(): Promise<WalletResult> {
   const user = await requireUser();
   // the price follows the revives already bought in this run
   return changeMotoWallet(user.id, (w) => {
-    const cost = reviveCost(w.rv ?? 0);
+    const cost = reviveCost(w.rv ?? 0, w.pk);
     return w.coins < cost ? `Chưa đủ ${cost} bá khí` : { ...w, coins: w.coins - cost, rv: (w.rv ?? 0) + 1 };
   });
 }

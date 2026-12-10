@@ -36,6 +36,8 @@ import {
   RAIN_CHANCE,
   SHIELD_CHANCE,
   SHORT_PICKUP_TIME,
+  PACT_BK,
+  PACT_POINTS,
   reviveCost,
   REVIVE_SAFE,
   SHOP,
@@ -129,6 +131,7 @@ type Convoy = { bikes: MotoBike[]; pool: MotoBike[] };
 type Sign = { x: number; name: string; n: number };
 
 const LENS_ZOOM = 0.8; // a magnifier shows 25% more road…
+const MONSTER_FOG = 0.5; // … and the fog half as thick
 const MONSTER_ZOOM = 0.85; // … a Monster 18% more, both together ~47%
 
 type Phase = "pick" | "ready" | "playing" | "dead";
@@ -138,7 +141,7 @@ type Pickup = { kind: "orb" | ItemKind | "rider"; x: number; y: number; t: numbe
 /** A dog by the roadside (Exciter): caught on the way past. */
 type RoadDog = { x: number; big: boolean; t: number; got?: boolean };
 type Gear = Record<ShopItem, boolean>;
-const noGear = (): Gear => ({ motul: false, insure: false, michelin: false, redbull: false, monster: false });
+const noGear = (): Gear => ({ motul: false, insure: false, michelin: false, redbull: false, monster: false, pact: false });
 /** The items on the road (not bá khí): what they show, what they're called, how long they last, how often they come. */
 const ITEMS = {
   magnet: { icon: "🧲", name: "NAM CHÂM", time: PICKUP_TIME, chance: MAGNET_CHANCE },
@@ -149,6 +152,17 @@ const ITEMS = {
   double: { icon: "x2", name: "NHÂN ĐÔI", time: SHORT_PICKUP_TIME, chance: DOUBLE_CHANCE },
 } as const;
 type ItemKind = keyof typeof ITEMS;
+/** … and as the picker for Kim Anh's present says them. */
+const ITEM_NAMES: Record<ItemKind, string> = {
+  magnet: "Nam châm",
+  lens: "Kính lúp",
+  guard: "Khiên",
+  fly: "Chong chóng tre",
+  rain: "Mưa bá khí",
+  double: "Nhân đôi",
+};
+const PICK_TIME = 6; // s to choose Kim Anh's present
+const RESUME_TIME = 3; // s of countdown before a paused run goes on
 const ITEM_KINDS = Object.keys(ITEMS) as ItemKind[];
 type Buffs = { earn: number; insure: number; safe: number; place: number } & Record<ItemKind, number>;
 const NO_BUFFS: Buffs = {
@@ -204,7 +218,7 @@ const VINH_REPLY: Record<string, string> = { "Vô tình": "VÔ TÌNH À? 😤", 
 type Kim = {
   /** Kim Anh asks a sum; Vinh (for a walker) asks why, knocks every point away, then hands over a random ride. */
   who: "kim" | "vinh";
-  stage: "in" | "ask" | "gift" | "punch" | "out";
+  stage: "in" | "ask" | "pick" | "gift" | "punch" | "out";
   t: number;
   x: number;
   quiz?: Quiz;
@@ -497,6 +511,7 @@ function useWallet(guest: boolean, initial: MotoWallet | null) {
   const ref = useRef(wallet);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
+  const pacted = useRef(true); // the last run was under the pact (as far as the server may know): the next one tells it
   const put = useCallback(
     (w: MotoWallet) => {
       ref.current = w;
@@ -555,15 +570,20 @@ function useWallet(guest: boolean, initial: MotoWallet | null) {
         () => motoBuy(it),
       ),
     /** A new run: items used up, and (after a run with revives) their price back to the first one. */
-    start: (its: ShopItem[], revived: boolean) =>
-      (its.length > 0 || revived) &&
-      change(
-        (w) => add(w, 0, Object.fromEntries(its.map((it) => [it, -1]))),
-        () => motoStartRun(its),
-      ),
+    start: (its: ShopItem[], revived: boolean) => {
+      const was = pacted.current;
+      pacted.current = its.includes("pact");
+      return (
+        (its.length > 0 || revived || was) &&
+        change(
+          (w) => add(w, 0, Object.fromEntries(its.map((it) => [it, -1]))),
+          () => motoStartRun(its),
+        )
+      );
+    },
     checkIn: () => change((w) => (w.day === todayVN() ? null : { ...add(w, DAILY_GIFT), day: todayVN() }), motoCheckIn),
     /** `n`: revives already bought in this run. */
-    revive: (n: number) => change((w) => (w.coins >= reviveCost(n) ? add(w, -reviveCost(n)) : null), motoRevive),
+    revive: (n: number, pact: boolean) => change((w) => (w.coins >= reviveCost(n, pact) ? add(w, -reviveCost(n, pact)) : null), motoRevive),
     /** A ride bought with bá khí (the Exciter needs an account). */
     unlock: (ride: MotoBike) =>
       isLockedRide(ride) &&
@@ -602,6 +622,8 @@ export default function MotoGame({
   const [riding, setRiding] = useState<MotoBike>("r15"); // ridden now (a walker gets a ride on the way)
   const [score, setScore] = useState(0);
   const [result, setResult] = useState<SoloResult | null>(null);
+  const [picking, setPicking] = useState(false); // choosing Kim Anh's present
+  const [pauseUi, setPauseUi] = useState<"off" | "paused" | number>("off"); // paused, or the seconds before it goes on
   const [saving, setSaving] = useState(false);
   const [bests, setBests] = useState<Record<string, number>>(initialBests); // my record per bike
   const bestsRef = useRef(bests);
@@ -615,6 +637,7 @@ export default function MotoGame({
   const [buffs, setBuffs] = useState<Buffs>(NO_BUFFS);
   const [gearOn, setGearOn] = useState<ShopItem[]>([]); // the items chosen for the next runs
   const [runGear, setRunGear] = useState<ShopItem[]>([]); // … used in this one
+  const pactRun = runGear.includes("pact"); // under the devil's pact: revives dearer
   const [team, setTeam] = useState<MotoBike[] | null>(null); // leading a convoy: its rides
   const [revives, setRevives] = useState(0); // bought in this run: each next one costs 20% more
   // revived since the last run started: the server's count then needs resetting (true at first: a past visit may have left one)
@@ -639,6 +662,8 @@ export default function MotoGame({
     nextPlace: PLACE_EVERY,
     signs: [] as Sign[],
     firstRider: true, // a convoy's first obstacle always has a rider over it
+    paused: false, // the world stands still…
+    resume: 0, // … or s left of the countdown back into the run
     trail: [] as Track[], // where the leader was (its road, height, tilt): the convoy behind rides the same line
     y: 0, // height above the road
     vy: 0,
@@ -738,9 +763,9 @@ export default function MotoGame({
   /** Bá khí picked up since the last bank, into the wallet. */
   const bank = useCallback(() => {
     const st = s.current;
-    const earned = st.earn - st.banked;
+    const earned = Math.floor(st.earn - st.banked); // (bá khí x1.5 leaves halves: they wait for the next bank)
     if (earned <= 0) return;
-    st.banked = st.earn;
+    st.banked += earned;
     const now = Date.now();
     purseRef.current.bank(earned, now - st.bankedAt);
     st.bankedAt = now;
@@ -795,6 +820,8 @@ export default function MotoGame({
       place: 0,
       nextPlace: PLACE_EVERY,
       signs: [],
+      paused: false,
+      resume: 0,
       trail: [],
       firstRider: true,
     });
@@ -813,6 +840,7 @@ export default function MotoGame({
     setSkillOn(false);
     setResult(null);
     setRunGear([]);
+    setPauseUi("off");
     setBuffs(NO_BUFFS);
     setPhase("ready");
   }, []);
@@ -891,7 +919,7 @@ export default function MotoGame({
   /** Back on the road (150 bá khí, each next time in the run 20% more), untouchable for a moment: the same run goes on. */
   const revive = () => {
     const st = s.current;
-    if (st.phase !== "dead" || !purse.revive(revives)) return;
+    if (st.phase !== "dead" || !purse.revive(revives, st.gear.pact)) return;
     revivedRef.current = true;
     setRevives(revives + 1);
     Object.assign(st, { phase: "playing", y: 0, vy: 0, rot: 0, flipping: false, flips: 0, holding: false, wheelie: 0, shake: 0 });
@@ -927,14 +955,14 @@ export default function MotoGame({
       // (no insurance when leading a convoy: it isn't used up either)
       const use = gearRef.current.filter((it) => p.ref.current.items[it] > 0 && !(st.convoy && it === "insure"));
       st.gear = Object.fromEntries(SHOP_ITEMS.map((it) => [it, use.includes(it)])) as Gear;
-      st.mult = (st.gear.motul ? 1.1 : 1) * (st.convoy ? CONVOY_POINTS : 1);
+      st.mult = (st.gear.motul ? 1.1 : 1) * (st.convoy ? CONVOY_POINTS : 1) * (st.gear.pact ? PACT_POINTS : 1);
       p.start(use, revivedRef.current);
       revivedRef.current = false;
       setRevives(0);
       setRunGear(use);
       setPhase("playing");
     }
-    if (st.phase !== "playing" || st.kim) return;
+    if (st.phase !== "playing" || st.kim || st.paused || st.resume > 0) return;
     st.holding = true;
     if (st.fly > 0) return; // flying: the finger down only takes the ride lower
     if (st.y <= 0.5 && st.vy <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
@@ -947,10 +975,35 @@ export default function MotoGame({
     s.current.holding = false;
   }, []);
 
+  /** Pause at once; going on again after a 3 s countdown. */
+  const pause = useCallback(() => {
+    const st = s.current;
+    if (st.phase !== "playing" || st.paused) return;
+    st.paused = true;
+    st.resume = 0;
+    st.holding = false;
+    sfx.engine(null);
+    setPauseUi("paused");
+  }, [sfx]);
+  const unpause = useCallback(() => {
+    const st = s.current;
+    if (!st.paused) return;
+    st.paused = false;
+    st.resume = RESUME_TIME;
+    setPauseUi(RESUME_TIME);
+  }, []);
+
+  // leaving the app (another tab, the phone locked) pauses the run
+  useEffect(() => {
+    const away = () => document.hidden && pause();
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, [pause]);
+
   /** The ride's own skill (the round button, or Shift). */
   const fire = useCallback(() => {
     const st = s.current;
-    if (st.phase !== "playing" || st.cd > 0 || st.kim) return;
+    if (st.phase !== "playing" || st.cd > 0 || st.kim || st.paused || st.resume > 0) return;
     const sk = MOTO_SKILLS[st.bike];
     const grounded = st.y <= 0.5 && st.vy <= 0;
     // the TFX's second jump needs a first one: on the road it's a plain jump, the skill kept
@@ -1002,6 +1055,24 @@ export default function MotoGame({
     }
   }, [sfx, jump]);
 
+  /** Kim Anh's present, chosen (or one at random, when time runs out): on at once, or on for longer. */
+  const takeGift = useCallback(
+    (k: ItemKind | null) => {
+      const st = s.current;
+      const kim = st.kim;
+      if (kim?.stage !== "pick") return;
+      const item = k ?? ITEM_KINDS[Math.floor(Math.random() * ITEM_KINDS.length)];
+      grant(st, item);
+      const it = ITEMS[item];
+      st.popups.push({ text: `🎁 ${it.icon} ${it.name} +${it.time}s`, x: W / 2, y: GROUND - 160, life: 1.8, color: "#fde68a" });
+      sfx.item();
+      setPicking(false);
+      kim.stage = "out";
+      kim.t = 0;
+    },
+    [sfx],
+  );
+
   /** An answer to Kim Anh (or none, when time runs out). */
   const answer = useCallback(
     (n: number | string | null) => {
@@ -1015,18 +1086,14 @@ export default function MotoGame({
         kim.stage = "punch";
         st.popups.push({ text: VINH_REPLY[n ?? ""] ?? VINH_REPLY[""], x: kim.x, y: GROUND - 125, life: 1.4, color: "#7dd3fc" });
       } else if (n === kim.quiz.answer) {
-        kim.stage = "out";
+        // and a present: an item of my choice (on at once, or on for longer); none under the devil's pact
+        if (st.gear.pact) kim.stage = "out";
+        else {
+          kim.stage = "pick";
+          kim.left = PICK_TIME;
+          setPicking(true);
+        }
         st.popups.push({ text: "ĐÚNG RỒI! 👍", x: kim.x, y: GROUND - 120, life: 1.2, color: "#4ade80" });
-        // and a present: an item at random, on at once (or longer, if it's on already)
-        const k = ITEM_KINDS[Math.floor(Math.random() * ITEM_KINDS.length)];
-        grant(st, k);
-        st.popups.push({
-          text: `🎁 ${ITEMS[k].icon} ${ITEMS[k].name} +${ITEMS[k].time}s`,
-          x: W / 2,
-          y: GROUND - 160,
-          life: 1.8,
-          color: "#fde68a",
-        });
         sfx.trick();
       } else {
         kim.stage = "punch";
@@ -1046,9 +1113,18 @@ export default function MotoGame({
     const down = (e: KeyboardEvent) => {
       // keys 1–4 answer Kim Anh
       const kim = s.current.kim;
+      if (kim?.stage === "pick" && /^Digit[1-6]$/.test(e.code)) {
+        takeGift(ITEM_KINDS[Number(e.code.slice(5)) - 1]);
+        return;
+      }
       if (kim?.quiz && kim.stage === "ask" && /^Digit[1-4]$/.test(e.code)) {
         const c = kim.quiz.choices[Number(e.code.slice(5)) - 1];
         if (c !== undefined) answer(c);
+        return;
+      }
+      if (e.code === "KeyP" || e.code === "Escape") {
+        if (s.current.paused) unpause();
+        else pause();
         return;
       }
       if (e.key === "Shift") {
@@ -1070,7 +1146,7 @@ export default function MotoGame({
       removeEventListener("keydown", down);
       removeEventListener("keyup", up);
     };
-  }, [press, release, toReady, fire, answer]);
+  }, [press, release, toReady, fire, answer, takeGift, pause, unpause]);
 
   // the loop
   useEffect(() => {
@@ -1457,7 +1533,7 @@ export default function MotoGame({
           at += ITEMS[ITEM_KINDS[k]].chance;
           if (r < at) item = ITEM_KINDS[k];
         }
-        const kind = first ? "rider" : r < orb ? "orb" : r < orb + rider ? "rider" : item;
+        const kind = first ? "rider" : r < orb ? "orb" : r < orb + rider ? "rider" : st.gear.pact ? null : item; // (no items under the pact)
         const x0 = o.x + o.w / 2;
         const y0 = o.h + rand(70, 100);
         // bá khí in a pair over the obstacle (a little arc if there were more), the rest alone
@@ -1485,9 +1561,20 @@ export default function MotoGame({
     };
 
     const frame = (now: number) => {
-      const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 30));
+      const real = Math.max(0, Math.min((now - last) / 1000, 1 / 30));
       last = now;
       const st = s.current;
+      // paused, or counting down back into the run: the world stands still (and is still drawn)
+      if (st.resume > 0) {
+        const before = Math.ceil(st.resume);
+        st.resume = Math.max(0, st.resume - real);
+        const left = Math.ceil(st.resume);
+        if (left !== before) {
+          setPauseUi(left > 0 ? left : "off");
+          if (left > 0) sfx.ready();
+        }
+      }
+      const dt = st.paused || st.resume > 0 ? 0 : real;
       const sk = MOTO_SKILLS[st.bike];
       const on = st.active > 0;
       const lamp = st.bike === "gs1250" && on;
@@ -1514,6 +1601,10 @@ export default function MotoGame({
             kim.stage = "out";
             kim.t = 0;
           }
+        } else if (kim.stage === "pick") {
+          kim.left -= dt;
+          quizBar.current?.style.setProperty("width", `${Math.max(0, kim.left / PICK_TIME) * 100}%`);
+          if (kim.left <= 0) takeGift(null);
         } else if (kim.stage === "ask") {
           kim.left -= dt;
           quizBar.current?.style.setProperty("width", `${Math.max(0, kim.left / quizTime) * 100}%`);
@@ -2013,14 +2104,16 @@ export default function MotoGame({
           st.rot = 0;
           st.kim = { who: "kim", stage: "in", t: 0, x: W + 40, quiz: makeQuiz(), left: quizTime, hit: false };
         }
-        if (st.phase === "playing" && st.bike === "dibo")
-          sfx.engine(null); // no engine on foot
+        if (st.phase === "playing" && (st.bike === "dibo" || dt === 0))
+          sfx.engine(null); // no engine on foot (nor while paused)
         else if (st.phase === "playing") sfx.engine((st.speed * pace - SPEED_MIN) / (SPEED_MAX - SPEED_MIN) + (st.y > 0 ? 0.25 : 0));
         // x2: what this frame brought (the road, the tricks, the bá khí) counts twice
         if (st.double > 0) {
           st.bonus += dx / PX_PER_POINT + Math.max(0, st.bonus - bonus0);
           st.earn += Math.max(0, st.earn - earn0);
         }
+        // the devil's pact: bá khí x1.5 (the points are x3 through the multiplier)
+        if (st.gear.pact) st.earn += Math.max(0, st.earn - earn0) * (PACT_BK - 1);
         const p = pointsOf(st);
         if (p !== shownScore) {
           shownScore = p;
@@ -2056,7 +2149,9 @@ export default function MotoGame({
       }
       st.waves = st.waves.filter((w) => w.life > 0);
       st.shake = Math.max(0, st.shake - dt);
-      st.fogVis += ((st.fog > 0 && !lamp && st.phase === "playing" ? 1 : 0) - st.fogVis) * Math.min(1, dt * 3);
+      // (half as thick with a Monster: wide awake)
+      const fogTo = st.fog > 0 && !lamp && st.phase === "playing" ? (st.gear.monster ? MONSTER_FOG : 1) : 0;
+      st.fogVis += (fogTo - st.fogVis) * Math.min(1, dt * 3);
 
       // the skill button: its ring fills as the skill comes back
       const cd = Math.ceil(st.cd);
@@ -2071,7 +2166,7 @@ export default function MotoGame({
       }
       skillRef.current?.style.setProperty("--p", String(1 - st.cd / sk.cooldown));
       const b: Buffs = {
-        earn: st.earn,
+        earn: Math.floor(st.earn),
         ...(Object.fromEntries(ITEM_KINDS.map((k) => [k, Math.ceil(st[k])])) as Record<ItemKind, number>),
         insure: st.gear.insure ? Math.ceil(st.insureCd) : -1,
         safe: Math.ceil(st.immortal),
@@ -2498,7 +2593,7 @@ export default function MotoGame({
     };
     // the loop runs for the whole visit to the game screen (not the bike picker)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase === "pick", die, sfx, answer]);
+  }, [phase === "pick", die, sfx, answer, takeGift]);
 
   /* ---------------------------------- screens ---------------------------------- */
 
@@ -2643,9 +2738,9 @@ export default function MotoGame({
             trâu 🐕, xe tải 🚛 (giữ để nhảy cao), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️.
           </li>
           <li>
-            Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một phép tính hai chữ số, 7 giây để trả lời. Đúng thì được tặng ngay{" "}
-            <b>một vật phẩm ngẫu nhiên</b> 🎁 (đang có thì cộng thêm giờ). Sai hay hết giờ là bị đấm văng khỏi xe, <b>−{QUIZ_PENALTY}</b>{" "}
-            điểm, rồi chạy tiếp.
+            Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một phép tính hai chữ số, 7 giây để trả lời. Đúng thì được{" "}
+            <b>chọn một vật phẩm</b> 🎁 dùng ngay (đang có thì cộng thêm giờ). Sai hay hết giờ là bị đấm văng khỏi xe,{" "}
+            <b>−{QUIZ_PENALTY}</b> điểm, rồi chạy tiếp.
           </li>
           <li>
             <b>2 cẳng</b> 🚶 (mở khoá bằng {LOCKED.dibo.cost.toLocaleString("vi-VN")} bá khí): xuyên mọi vật cản tới 1000 điểm và chắc chắn
@@ -2819,8 +2914,75 @@ export default function MotoGame({
         </div>
       )}
 
+      {/* Kim Anh's present: an item of my choice */}
+      {picking && phase === "playing" && (
+        <div className="absolute inset-x-0 top-[16%] flex justify-center px-4" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-4 text-center shadow-xl ring-2 ring-amber-300">
+            <p className="text-sm font-semibold text-amber-200">🎁 Đúng rồi! Kim Anh tặng bạn một món, chọn đi:</p>
+            <div className="h-2 overflow-hidden rounded-full bg-white/10">
+              <div ref={quizBar} className="h-full bg-amber-300" style={{ width: "100%" }} />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {ITEM_KINDS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    takeGift(k);
+                  }}
+                  className="rounded-xl bg-white/10 px-2 py-2.5 font-bold ring-1 ring-line active:bg-amber-400/40"
+                >
+                  <span className="block text-2xl leading-none">{ITEMS[k].icon}</span>
+                  <span className="mt-1 block text-xs">
+                    {ITEM_NAMES[k]} · {ITEMS[k].time}s
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-dim">Hết giờ thì nhận một món ngẫu nhiên. Đang có món đó thì cộng thêm giờ.</p>
+          </div>
+        </div>
+      )}
+
+      {/* pause, by the skill's button */}
+      {phase === "playing" && !quiz && !picking && pauseUi === "off" && (
+        <button
+          type="button"
+          aria-label="Tạm dừng"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            pause();
+          }}
+          className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-28 flex h-20 w-20 items-center justify-center rounded-full bg-black/80 text-3xl text-white ring-[5px] ring-inset ring-orange-500 active:bg-orange-500/30"
+        >
+          ⏸
+        </button>
+      )}
+      {phase === "playing" && pauseUi !== "off" && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 p-6" onPointerDown={(e) => e.stopPropagation()}>
+          {pauseUi === "paused" ? (
+            <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
+              <p className="text-3xl font-black">⏸ Tạm dừng</p>
+              <Button className="w-full !py-3.5 text-lg" onClick={unpause}>
+                ▶ Tiếp tục
+              </Button>
+              <button type="button" onClick={backToPick} className="w-full py-2 text-sm text-dim">
+                Bỏ ván, về chọn xe
+              </button>
+            </div>
+          ) : (
+            <p key={pauseUi} className="animate-boom text-8xl font-black text-white drop-shadow">
+              {pauseUi}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* the skill: its ring fills as it comes back */}
-      {phase !== "dead" && !quiz && (
+      {phase !== "dead" && !quiz && !picking && (
         <button
           ref={skillRef}
           type="button"
@@ -2872,10 +3034,12 @@ export default function MotoGame({
                 +{buffs.earn} bá khí ván này · đang có {BK} {wallet.coins.toLocaleString("vi-VN")}
               </p>
             )}
-            <Button className="w-full !bg-violet-600" onClick={revive} disabled={wallet.coins < reviveCost(revives)}>
-              ✨ Hồi sinh{revives > 0 ? ` lần ${revives + 1}` : ""} ({reviveCost(revives)} {BK})
+            <Button className="w-full !bg-violet-600" onClick={revive} disabled={wallet.coins < reviveCost(revives, pactRun)}>
+              ✨ Hồi sinh{revives > 0 ? ` lần ${revives + 1}` : ""} ({reviveCost(revives, pactRun)} {BK})
             </Button>
-            {wallet.coins < reviveCost(revives) && <p className="-mt-2 text-xs text-dim">Cần {reviveCost(revives)} bá khí để hồi sinh</p>}
+            {wallet.coins < reviveCost(revives, pactRun) && (
+              <p className="-mt-2 text-xs text-dim">Cần {reviveCost(revives, pactRun)} bá khí để hồi sinh</p>
+            )}
             {saving ? (
               <p className="text-sm text-dim">Đang lưu điểm…</p>
             ) : result && "error" in result ? (

@@ -8,7 +8,12 @@ export const DOG_BIG = 20; // … a big one (30% of them): ~200 bá khí a minut
 export const REVIVE_BASE = 150;
 export const REVIVE_STEP = 1.2;
 /** What the revive after `n` earlier ones (in the same run) costs: 150, 180, 216, 259, 311… */
-export const reviveCost = (n: number) => Math.round(REVIVE_BASE * REVIVE_STEP ** Math.max(0, n));
+/** The revive after `n` in the run (30% dearer under the devil's pact). */
+export const reviveCost = (n: number, pact = false) => Math.round(REVIVE_BASE * REVIVE_STEP ** Math.max(0, n) * (pact ? PACT_REVIVE : 1));
+// the devil's pact: no items on the road, but points x3 and bá khí x1.5; revives 30% dearer
+export const PACT_POINTS = 3;
+export const PACT_BK = 1.5;
+export const PACT_REVIVE = 1.3;
 export const REVIVE_SAFE = 3;
 export const EXCITER_COST = 8386; // the Exciter, once, logged in only
 export const DIBO_COST = 1111; // 2 cẳng, once
@@ -20,8 +25,8 @@ export const LOCKED = {
 export type LockedRide = keyof typeof LOCKED;
 export const isLockedRide = (b: string): b is LockedRide => b in LOCKED;
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
-export const FLIP_BK = 2; // each flip…
-export const MICHELIN_FLIP_BK = 5; // … on Michelin tyres
+export const FLIP_BK = 10; // each flip…
+export const MICHELIN_FLIP_BK = 30; // … on Michelin tyres
 export const HELD_JUMP_BK = 1; // each jump held for height (not a tap)…
 export const HELD_JUMP = 0.2; // … held at least this long (s) on the way up
 export const PICKUP_TIME = 15; // s a magnet, a magnifier, a shield or a bamboo propeller lasts (another one adds as much)
@@ -40,10 +45,10 @@ export const RAIN_CHANCE = 0.0198;
 export const DOUBLE_CHANCE = 0.0198;
 
 /** The most an honest run can bank: per second since the last bank (or purchase), and a little slack. */
-export const EARN_PER_SECOND = 30; // (room for a rain of bá khí under an x2)
+export const EARN_PER_SECOND = 90; // (room for flips on Michelin tyres, or a rain of bá khí, under an x2)
 export const EARN_SLACK = 200;
 
-export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster";
+export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster" | "pact";
 export type ShopSpec = { name: string; icon: string; price: number; desc: string };
 
 /** One of each item chosen is used up per run (a revive keeps the same run). */
@@ -58,8 +63,8 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
   michelin: {
     name: "Lốp Michelin",
     icon: "🛞",
-    price: 80,
-    desc: "Bám đường: mỗi cú nhào lộn +30 điểm thay vì +10, và +5 bá khí thay vì +2.",
+    price: 200,
+    desc: "Bám đường: mỗi cú nhào lộn +30 điểm thay vì +10, và +30 bá khí thay vì +10.",
   },
   redbull: {
     name: "Bò húc",
@@ -67,7 +72,18 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
     price: 100,
     desc: "Tỉnh táo 6 tiếng: không gặp đinh trên đường, Kim Anh cho 10 giây để trả lời.",
   },
-  monster: { name: "Monster", icon: "🧃", price: 200, desc: "Tỉnh táo 10 tiếng: nhìn xa hơn (cộng dồn với kính lúp)." },
+  monster: {
+    name: "Monster",
+    icon: "🧃",
+    price: 200,
+    desc: "Tỉnh táo 10 tiếng: nhìn xa hơn (cộng dồn với kính lúp), sương mù mờ đi một nửa.",
+  },
+  pact: {
+    name: "Khế ước quỷ dữ",
+    icon: "📜",
+    price: 666,
+    desc: "Không còn vật phẩm nào xuất hiện (cả quà của Kim Anh), nhưng điểm x3, bá khí x1,5. Hồi sinh đắt hơn 30%.",
+  },
 };
 export const SHOP_ITEMS = Object.keys(SHOP) as ShopItem[];
 export const INSURE_COOLDOWN = 15;
@@ -83,7 +99,7 @@ export type MotoWallet = {
 
 export const emptyWallet = (): MotoWallet => ({
   coins: 0,
-  items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0 },
+  items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0, pact: 0 },
   exciter: false,
   dibo: false,
   day: "",
