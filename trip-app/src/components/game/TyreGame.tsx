@@ -14,7 +14,7 @@ type View = {
   alive: string[];
   booms: string[];
   winnerId: string | null;
-  turn: { question: Question | null; lockedUntil: number; passReady: boolean } | null;
+  turn: { question: Question | null; lockedUntil: number } | null;
 };
 
 const COLOR_HEX: Record<string, string> = {
@@ -92,7 +92,7 @@ function useSounds() {
 
 /**
  * "Chuyền lốp": each round a tyre (said to be some group member's) bursts at a moment only the
- * server knows; whoever holds it answers a quick question, then passes it on. Burst in your
+ * server knows; whoever holds it answers a quick question, and it goes on to someone at random. Burst in your
  * hands = out; the last one standing wins.
  */
 export default function TyreGame(props: GameProps) {
@@ -141,7 +141,6 @@ export default function TyreGame(props: GameProps) {
   const name = (id: string | null | undefined) => room.players.find((p) => p.id === id)?.name ?? "?";
   const alive = (id: string) => !v || v.alive.includes(id);
   const victim = room.players.find((p) => p.id === boom);
-  const targets = room.players.filter((p) => alive(p.id) && p.connected && p.id !== me.id);
 
   const answer = async (choice: string) => {
     if (!turn?.question) return;
@@ -199,27 +198,10 @@ export default function TyreGame(props: GameProps) {
         (holding ? (
           <div className="space-y-3 rounded-2xl bg-danger/15 p-4 ring-2 ring-danger">
             <p className="text-center text-lg font-black text-danger">🛞 LỐP ĐANG Ở TAY BẠN!</p>
-            {turn?.passReady ? (
-              <>
-                <p className="text-center text-sm font-semibold">Chuyền cho ai?</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {targets.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => game.emit("act", { type: "pass", data: { to: p.id } })}
-                      className="flex items-center gap-2 rounded-xl bg-surface px-3 py-3 text-left font-semibold ring-1 ring-line active:bg-danger/30"
-                    >
-                      <Avatar url={p.avatarUrl} size={28} />
-                      <span className="min-w-0 truncate">{p.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : turn?.question ? (
+            {turn?.question ? (
               <>
                 <p className="text-center text-sm text-dim">
-                  {turn.question.kind === "color" ? "Chữ này được tô màu gì?" : "Trả lời đúng để được chuyền lốp"}
+                  {turn.question.kind === "color" ? "Chữ này được tô màu gì?" : "Trả lời đúng là lốp tự chuyền cho người khác"}
                 </p>
                 <p
                   className={`text-center text-4xl font-black ${wrong ? "animate-shake" : ""}`}
@@ -298,7 +280,10 @@ export function TyreRules() {
   return (
     <ul className="list-disc space-y-1 pl-5 text-ink/85">
       <li>Mỗi ván có một chiếc lốp “của ai đó trong nhóm” sắp nổ, rơi vào tay một người ngẫu nhiên. Không ai biết lúc nào nó nổ.</li>
-      <li>Đang cầm lốp: trả lời đúng câu hỏi nhanh rồi chọn người để chuyền. Sai thì bị khoá 2 giây.</li>
+      <li>
+        Đang cầm lốp: trả lời đúng câu hỏi nhanh là lốp tự chuyền cho một người ngẫu nhiên còn lại. Sai thì bị khoá 2 giây. Lốp vừa chuyền
+        tới tay ai thì ít nhất 3 giây sau mới có thể nổ.
+      </li>
       <li>Lốp nổ trong tay ai thì người đó bị loại. Người cuối cùng còn trụ lại thắng.</li>
     </ul>
   );

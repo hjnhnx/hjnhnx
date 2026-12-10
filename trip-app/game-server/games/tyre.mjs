@@ -1,6 +1,6 @@
 // "Chuyền lốp": hot potato with a tyre about to burst.
 // Each round the tyre (said to be some group member's) bursts at a moment only the server knows.
-// Whoever holds it answers a quick question, then passes it on. Burst in your hands = out;
+// Whoever holds it answers a quick question, and it goes on by itself to someone at random. Burst in your hands = out;
 // the last one standing wins. Results go to the app as game "bomb" (its first name).
 
 import { randomInt, randomUUID } from "node:crypto";
@@ -8,6 +8,7 @@ import { randomInt, randomUUID } from "node:crypto";
 const FUSE_MIN_MS = 15_000;
 const FUSE_MAX_MS = 40_000;
 const WRONG_LOCK_MS = 2_000;
+const PASS_GRACE_MS = 3_000; // a tyre just passed on never bursts sooner than this
 const BETWEEN_ROUNDS_MS = 4_000;
 
 /* --------------------------------- questions -------------------------------- */
@@ -77,8 +78,27 @@ const reachable = (room, api) => [...room.g.alive].filter((id) => api.connected(
 function giveTyre(room, api, userId) {
   const g = room.g;
   const { q, answer } = makeQuestion();
-  Object.assign(g, { holderId: userId, question: q, answer, lockedUntil: 0, passReady: false });
+  Object.assign(g, { holderId: userId, question: q, answer, lockedUntil: 0 });
   api.update();
+}
+
+/** Lights the fuse: it bursts in `ms`. */
+function setFuse(room, api, ms) {
+  const g = room.g;
+  if (g.fuse) api.clear(g.fuse);
+  g.burstAt = Date.now() + ms;
+  g.fuse = api.later(() => burst(room, api), ms);
+}
+
+/** The tyre goes on to someone else still in (at random); if it was about to burst, it waits a little for them. */
+function passOn(room, api, from) {
+  const g = room.g;
+  const others = reachable(room, api).filter((id) => id !== from);
+  if (others.length === 0) return;
+  const to = others[randomInt(others.length)];
+  if (g.burstAt - Date.now() < PASS_GRACE_MS) setFuse(room, api, PASS_GRACE_MS);
+  api.toRoom("passed", { from, to });
+  giveTyre(room, api, to);
 }
 
 function startRound(room, api) {
@@ -90,7 +110,8 @@ function startRound(room, api) {
   // whose tyre it is this round: anyone in the group (names sent by the app), for fun
   const pool = room.names?.length ? room.names : [...room.players.values()].map((p) => p.name);
   g.tyreOwner = pool[randomInt(pool.length)];
-  g.fuse = api.later(() => burst(room, api), randomInt(FUSE_MIN_MS, FUSE_MAX_MS + 1));
+  g.fuse = null;
+  setFuse(room, api, randomInt(FUSE_MIN_MS, FUSE_MAX_MS + 1));
   giveTyre(room, api, candidates[randomInt(candidates.length)]);
 }
 
@@ -137,24 +158,15 @@ export default {
     const g = room.g;
     if (g.phase !== "playing" || g.holderId !== userId) return { error: "Lốp không ở tay bạn" };
     if (type === "answer") {
-      if (g.passReady || data.questionId !== g.question?.id || Date.now() < g.lockedUntil) return { ok: false };
+      if (data.questionId !== g.question?.id || Date.now() < g.lockedUntil) return { ok: false };
       if (String(data.choice) === g.answer) {
-        g.passReady = true;
-        api.update();
+        passOn(room, api, userId);
         return { correct: true };
       }
       const { q, answer } = makeQuestion();
       Object.assign(g, { lockedUntil: Date.now() + WRONG_LOCK_MS, question: q, answer });
       api.update();
       return { correct: false };
-    }
-    if (type === "pass") {
-      if (!g.passReady) return { error: "Trả lời đúng trước đã" };
-      const to = String(data.to ?? "");
-      if (to === userId || !g.alive.has(to) || !api.connected(to)) return { error: "Không chuyền cho người này được" };
-      api.toRoom("passed", { from: userId, to });
-      giveTyre(room, api, to);
-      return { ok: true };
     }
     return { error: "?" };
   },
@@ -167,10 +179,7 @@ export default {
       return finish(room, api);
     }
     // the tyre can't sit with someone who's gone: it jumps to someone else
-    if (g.phase === "playing" && g.holderId === userId) {
-      const others = reachable(room, api);
-      giveTyre(room, api, others[randomInt(others.length)]);
-    }
+    if (g.phase === "playing" && g.holderId === userId) passOn(room, api, userId);
   },
 
   view(room, userId) {
@@ -184,10 +193,7 @@ export default {
       booms: g.booms,
       winnerId: g.winnerId,
       // only the holder gets the question (and its options), never the answer
-      turn:
-        g.phase === "playing" && g.holderId === userId
-          ? { question: g.passReady ? null : g.question, lockedUntil: g.lockedUntil, passReady: g.passReady }
-          : null,
+      turn: g.phase === "playing" && g.holderId === userId ? { question: g.question, lockedUntil: g.lockedUntil } : null,
     };
   },
 };

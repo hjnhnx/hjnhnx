@@ -443,7 +443,8 @@ export const MEMBER: Section[] = [
           </>,
           <>
             <B>🛞 Chuyền lốp</B> (2–12 người): lốp “của ai đó trong nhóm” sắp nổ, rơi vào tay một người. Đang cầm lốp thì trả lời đúng câu
-            hỏi nhanh rồi chuyền đi. Lốp nổ trong tay ai thì người đó bị loại; người cuối cùng thắng.
+            hỏi nhanh là lốp tự chuyền cho một người ngẫu nhiên còn lại; lốp vừa tới tay ai thì ít nhất 3 giây sau mới có thể nổ. Lốp nổ
+            trong tay ai thì người đó bị loại; người cuối cùng thắng.
           </>,
           <>
             <B>⛰️ Vượt Đèo</B> (chơi một mình, không cần chờ ai): chạm màn hình để Ride or Die bay lên vượt đèo, lách qua khe giữa các cột
