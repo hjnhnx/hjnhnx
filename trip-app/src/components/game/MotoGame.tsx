@@ -371,6 +371,21 @@ function floorOf(st: { obstacles: Obstacle[]; y: number; vy: number }): number {
 const overCrack = (st: { obstacles: Obstacle[] }) =>
   st.obstacles.some((o) => o.kind === "chasm" && o.gap && !o.gone && BX > o.x + o.gap[0] + 10 && BX < o.x + o.gap[1] - 10);
 
+/** The land behind the road, in turn, each for SCENE px of road. */
+const SCENES = ["mountains", "forest", "city", "sea"] as const;
+const SCENE = 9000;
+/** Who shouts what from the city, the sea and the forest (nobody up in the mountains). */
+const SHOUTS: Partial<Record<(typeof SCENES)[number], { name: string; text: string; color: string }>> = {
+  city: { name: "Hùng Bùi", text: "Đi tour thôiiiii!", color: "#fbbf24" },
+  sea: { name: "Tuấn Nguyễn", text: "Biển ơiiiiii!", color: "#38bdf8" },
+  forest: { name: "hjnhnx", text: "Ở nhà ăn vịt quay thì không chịu!", color: "#86efac" },
+};
+/** The same number in, the same "random" 0…1 out: the scenery is drawn from it frame after frame. */
+const hash = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
 /* ---------------------------------- sounds ---------------------------------- */
 
 function useSfx() {
@@ -1221,10 +1236,6 @@ export default function MotoGame({
     const sunFace = new Image();
     sunFace.src = "/game/hjnhnx.jpg";
 
-    const hills = (n: number, lo: number, hi: number) => Array.from({ length: n }, () => rand(lo, hi));
-    // heights above the road, so they follow the screen's size
-    const far = hills(10, 50, 105);
-    const near = hills(9, 25, 70);
     const clouds = Array.from({ length: 6 }, () => ({ x: rand(0, W), y: rand(0.1, 0.6), w: rand(40, 90) }));
     const stars = Array.from({ length: 45 }, () => ({ x: rand(0, 1), y: rand(0, 0.75), r: rand(0.6, 1.7), tw: rand(0, TAU) }));
 
@@ -1240,16 +1251,182 @@ export default function MotoGame({
     const ro = new ResizeObserver(fit);
     ro.observe(canvas);
 
-    const range = (peaks: number[], speed: number, color: string) => {
-      const seg = W / (peaks.length - 2);
-      const off = (s.current.scroll * speed) % seg;
-      const shift = Math.floor((s.current.scroll * speed) / seg);
-      ctx.fillStyle = color;
+    /**
+     * One layer of the land behind the road, scrolling at its own speed: mountains, then a forest, a city, the sea, and round
+     * again, each a stretch of SCENE px of road (the far layer's stretches look shorter: they're further off). Everything is
+     * drawn from the layer's own x, so the same city comes back the same; it shrinks into the ground at a stretch's ends.
+     */
+    const scenery = (speed: number, near: boolean, color: string, night: number, now: number) => {
+      const zone = SCENE * speed;
+      const x0 = s.current.scroll * speed; // the layer's x at the screen's left edge
+      const fade = zone * 0.12;
+      for (let z = Math.floor(x0 / zone); z * zone < x0 + W; z++) {
+        const a = z * zone;
+        const b = a + zone;
+        const edge = (L: number) => Math.max(0, Math.min(1, Math.min(L - a, b - L) / fade));
+        const from = Math.max(a, x0);
+        const to = Math.min(b, x0 + W);
+        const sx = (L: number) => L - x0;
+        const seed = (near ? 7919 : 0) + z * 131;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(sx(a), -GROUND, zone, GROUND * 2);
+        ctx.clip();
+        ctx.fillStyle = color;
+        const scene = SCENES[((z % SCENES.length) + SCENES.length) % SCENES.length];
+        switch (scene) {
+          case "mountains": {
+            const sp = near ? 48 : 56;
+            const [lo, hi] = near ? [25, 70] : [50, 105];
+            ctx.beginPath();
+            ctx.moveTo(sx(from) - sp, GROUND);
+            for (let i = Math.floor(from / sp) - 1; i * sp <= to + sp; i++)
+              ctx.lineTo(sx(i * sp), GROUND - (lo + hash(seed + i) * (hi - lo)) * edge(i * sp));
+            ctx.lineTo(sx(to) + sp, GROUND);
+            ctx.fill();
+            break;
+          }
+          case "forest": {
+            if (!near) {
+              // far off: a long hump of tree tops
+              const sp = 16;
+              ctx.beginPath();
+              ctx.moveTo(sx(from), GROUND);
+              for (let L = from; L <= to + 8; L += 8) ctx.lineTo(sx(L), GROUND - 22 * edge(L));
+              ctx.lineTo(sx(to), GROUND);
+              ctx.fill();
+              for (let i = Math.floor(from / sp) - 2; i * sp <= to + sp * 2; i++) {
+                const e = edge(i * sp);
+                if (e <= 0) continue;
+                const r = (14 + hash(seed + i) * 12) * e;
+                ctx.beginPath();
+                ctx.arc(sx(i * sp), GROUND - 22 * e - hash(seed + i * 3) * 26 * e, r, 0, TAU);
+                ctx.fill();
+              }
+            } else {
+              // close by: pines
+              const sp = 22;
+              for (let i = Math.floor(from / sp) - 1; i * sp <= to + sp; i++) {
+                const h = (38 + hash(seed + i) * 46) * edge(i * sp);
+                if (h < 4) continue;
+                const cx = sx(i * sp) + hash(seed + i * 7) * 8;
+                ctx.fillRect(cx - 2, GROUND - h * 0.25, 4, h * 0.25);
+                for (let t = 0; t < 3; t++) {
+                  const y = GROUND - h * (0.2 + t * 0.27);
+                  const w = h * (0.34 - t * 0.08);
+                  ctx.beginPath();
+                  ctx.moveTo(cx - w, y);
+                  ctx.lineTo(cx, y - h * 0.42);
+                  ctx.lineTo(cx + w, y);
+                  ctx.fill();
+                }
+              }
+            }
+            break;
+          }
+          case "city": {
+            // tower blocks, their windows lighting up at night
+            const sp = near ? 44 : 30;
+            const [lo, hi] = near ? [30, 85] : [45, 125];
+            const win = near ? 5 : 3;
+            for (let i = Math.floor(from / sp) - 1; i * sp <= to + sp; i++) {
+              const h = (lo + hash(seed + i) * (hi - lo)) * edge(i * sp);
+              if (h < 6) continue;
+              const w = sp * (0.72 + hash(seed + i * 5) * 0.28);
+              const x = sx(i * sp);
+              ctx.fillStyle = color;
+              ctx.fillRect(x, GROUND - h, w, h);
+              if (hash(seed + i * 11) < 0.3) ctx.fillRect(x + w / 2 - 1, GROUND - h - 10, 2, 10); // an aerial
+              for (let wy = GROUND - h + win * 1.5; wy < GROUND - win * 2; wy += win * 2.2)
+                for (let wx = x + win; wx < x + w - win; wx += win * 2) {
+                  const lit = hash(seed + i * 97 + Math.round(wx * 3 + wy * 7)) < 0.45;
+                  if (!lit) continue;
+                  ctx.fillStyle = `rgba(253,230,138,${0.08 + 0.75 * night})`;
+                  ctx.fillRect(wx, wy, win, win * 1.2);
+                }
+            }
+            break;
+          }
+          case "sea": {
+            // open water to the horizon, the sun (or the moon) glinting on it
+            const top = GROUND - (near ? 20 : 34);
+            ctx.fillStyle = near ? "#1e1b3a" : "#2e2a55";
+            ctx.beginPath();
+            ctx.moveTo(sx(from), GROUND);
+            for (let L = from; L <= to; L += 8) ctx.lineTo(sx(L), GROUND - (GROUND - top) * edge(L));
+            ctx.lineTo(sx(to), GROUND);
+            ctx.fill();
+            ctx.fillStyle = night > 0.5 ? "rgba(254,249,195,0.35)" : "rgba(253,186,116,0.45)";
+            for (let i = Math.floor(from / 26); i * 26 <= to; i++) {
+              const L = i * 26 + hash(seed + i) * 14;
+              const e = edge(L);
+              if (e < 0.9) continue;
+              const y = top + 4 + hash(seed + i * 3) * (GROUND - top - 8);
+              const w = 6 + 6 * Math.abs(Math.sin(now / 600 + i));
+              ctx.fillRect(sx(L), y, w, 1.5);
+            }
+            break;
+          }
+        }
+        // somebody we know, a little way in, shouting (not in the mountains)
+        const who = SHOUTS[scene];
+        const at = a + zone * 0.4;
+        if (near && who && at > x0 - 200 && at < x0 + W + 200) {
+          let foot = GROUND;
+          if (scene === "city") {
+            // up on a roof (the block at that spot, the same as drawn above)
+            const i = Math.floor(at / 44);
+            foot = GROUND - (30 + hash(seed + i) * 55) * edge(i * 44);
+            shout(sx(i * 44) + 44 * (0.72 + hash(seed + i * 5) * 0.28) * 0.5, foot, who, now);
+          } else shout(sx(at), foot, who, now);
+        }
+        ctx.restore();
+      }
+    };
+
+    /** A little figure waving both arms, and what they're shouting in a bubble over them. */
+    const shout = (x: number, foot: number, who: { name: string; text: string; color: string }, now: number) => {
+      const wave = Math.sin(now / 160) * 0.35;
+      ctx.save();
+      ctx.strokeStyle = who.color;
+      ctx.fillStyle = who.color;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(0, GROUND);
-      for (let i = 0; i < peaks.length; i++) ctx.lineTo(i * seg - off, GROUND - peaks[(i + shift) % peaks.length]);
-      ctx.lineTo(W, GROUND);
+      ctx.moveTo(x - 4, foot);
+      ctx.lineTo(x, foot - 10);
+      ctx.lineTo(x + 4, foot);
+      ctx.moveTo(x, foot - 10);
+      ctx.lineTo(x, foot - 20);
+      for (const side of [-1, 1]) {
+        ctx.moveTo(x, foot - 18);
+        ctx.lineTo(x + side * (7 + wave * 4), foot - 27 - wave * side * 3);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, foot - 24, 3.6, 0, TAU);
       ctx.fill();
+      // the bubble, one line: "name: what they shout"
+      const label = `${who.name}: `;
+      ctx.font = "900 12px system-ui, sans-serif";
+      const labelW = ctx.measureText(label).width;
+      const bw = labelW + ctx.measureText(who.text).width + 16;
+      const bh = 22;
+      const bx = Math.min(Math.max(4, x - bw / 2), W - bw - 4);
+      const by = foot - 36 - bh - Math.abs(Math.sin(now / 300)) * 3;
+      ctx.fillStyle = "rgba(255,255,255,0.94)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 8);
+      ctx.moveTo(x - 5, by + bh);
+      ctx.lineTo(x, by + bh + 7);
+      ctx.lineTo(x + 5, by + bh);
+      ctx.fill();
+      ctx.textAlign = "left";
+      ctx.fillStyle = who.color === "#fbbf24" ? "#d97706" : who.color === "#86efac" ? "#16a34a" : "#0284c7"; // darker, to read on white
+      ctx.fillText(label, bx + 8, by + 15);
+      ctx.fillStyle = "#111827";
+      ctx.fillText(who.text, bx + 8 + labelW, by + 15);
+      ctx.restore();
     };
 
     const drawAnimal = (o: Obstacle) => {
@@ -2428,8 +2605,8 @@ export default function MotoGame({
         ctx.ellipse(cx, c.y * GROUND, c.w, 9, 0, 0, TAU);
         ctx.fill();
       }
-      range(far, 0.12, "#3b1d2e");
-      range(near, 0.3, "#1f1420");
+      scenery(0.12, false, "#3b1d2e", st.nightVis, now);
+      scenery(0.3, true, "#1f1420", st.nightVis, now);
 
       // road, then the verge below it
       ctx.fillStyle = "#1c1917";
