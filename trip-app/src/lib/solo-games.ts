@@ -22,6 +22,7 @@ export const MOTO_BIKES = {
   r15: "R15",
   mt15: "MT-15",
   tfx: "TFX",
+  exciter: "Exciter",
   z1000: "Z1000",
   xr190l: "XR190L",
   cl500: "CL500",
@@ -45,15 +46,15 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     maxPerSecond: 1,
     slack: 2,
   },
-  // ≤ 18 distance points/s (×1.5 while the R15 ducks) + flips (a super jump fits a triple, worth 40)
-  // + skill points (+5 per smash or splash)
+  // ≤ 18 distance points/s (×1.5 while the R15 ducks) + flips (a super jump fits a triple: 40, or
+  // 120 on Michelin tyres) + skill points (+5 per smash or splash), all +10% with Motul
   moto: {
     name: "Bốc Đầu",
     icon: "🏍️",
     url: "/game/boc-dau",
     pitch: "Chọn xe, mỗi xe một kỹ năng. Nhảy qua chướng ngại, nhào lộn trên không, và coi chừng Kim Anh đố toán!",
-    maxPerSecond: 80,
-    slack: 60,
+    maxPerSecond: 150,
+    slack: 120,
     variants: MOTO_BIKES,
     // walking hands over to a random bike, wiping the score on the way: its own board only
     apart: ["dibo"],

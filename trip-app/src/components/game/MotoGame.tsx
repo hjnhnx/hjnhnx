@@ -4,13 +4,35 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
+import { motoBank, motoBuy, motoRevive, motoUnlockExciter, motoUseItems, type WalletResult } from "@/app/actions/moto";
 import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
 import { drawBike, drawKimAnh, drawRider, drawVinh, wheelsOf } from "@/lib/moto-draw";
 import { MOTO_SKILLS } from "@/lib/moto-skills";
+import {
+  BK,
+  COIN,
+  DOG_BIG,
+  DOG_SMALL,
+  emptyWallet,
+  EXCITER_COST,
+  INSURE_COOLDOWN,
+  LENS_CHANCE,
+  MAGNET_CHANCE,
+  ORB_CHANCE,
+  parseWallet,
+  PICKUP_TIME,
+  REVIVE_COST,
+  REVIVE_SAFE,
+  SHOP,
+  SHOP_ITEMS,
+  type MotoWallet,
+  type ShopItem,
+} from "@/lib/moto-shop";
 import { MOTO_BIKES, rankingUrl, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
 import GuestNote from "./GuestNote";
 import InviteButton from "./InviteButton";
+import MotoShop from "./MotoShop";
 
 /* --------------------------------- the world --------------------------------- */
 
@@ -33,7 +55,7 @@ const BX = 96; // the bike's x (centre of its wheelbase)
 const SCALE = 0.95; // bike drawing scale
 const RIDER_H = 68; // the ride's height with its rider, in drawing units
 const DUCK_H = 40; // … lying flat on the tank (R15)
-const AHEAD = 220; // obstacles appear this far past the screen's edge (the GS's lamp sees them coming)
+const AHEAD = 260; // obstacles appear this far past the screen's edge (the GS's lamp, a magnifier, a Monster see them coming)
 
 const GRAVITY = 2500; // px/s²
 const JUMP = 800; // px/s
@@ -49,14 +71,25 @@ const MUD_SLOW = 0.65; // speed in water or mud…
 const MUD_JUMP = 0.72; // … and how high you can jump out of it
 const FLAT_SLOW = 0.6; // speed with a nail in the tyre
 const QUIZ_EVERY = 1000; // Kim Anh shows up at every thousand points…
-const QUIZ_TIME = 7; // … gives this long to answer…
+const QUIZ_TIME = 7; // … gives this long to answer (10 s with a Red Bull)…
+const REDBULL_QUIZ_TIME = 10;
 const QUIZ_PENALTY = 300; // … and knocks this much off a wrong answer (with the rider)
 const KIM_IN = 0.45; // s for her to walk up
 const KIM_OUT = 0.5; // s for her to walk off
 const KIM_LUNGE = 0.15; // s for her to reach the ride
 const FLY = 1.3; // s the rider spends in the air after the punch
 
+const LENS_ZOOM = 0.8; // a magnifier shows 25% more road…
+const MONSTER_ZOOM = 0.85; // … a Monster 18% more, both together ~47%
+
 type Phase = "pick" | "ready" | "playing" | "dead";
+/** On the road, above an obstacle: bá khí, or a magnet / magnifier. `y`: height above the road. */
+type Pickup = { kind: "orb" | "magnet" | "lens"; x: number; y: number; t: number; got?: boolean };
+/** A dog by the roadside (Exciter): caught on the way past. */
+type RoadDog = { x: number; big: boolean; t: number; got?: boolean };
+type Gear = Record<ShopItem, boolean>;
+const noGear = (): Gear => ({ motul: false, insure: false, michelin: false, redbull: false, monster: false });
+type Buffs = { earn: number; magnet: number; lens: number; insure: number; safe: number };
 type ObstacleKind = "cone" | "cones" | "barrier" | "tyres" | "pothole" | "nails" | "water" | "gate" | "truck" | "dog" | "buffalo" | "rock";
 type Obstacle = {
   kind: ObstacleKind;
@@ -107,7 +140,7 @@ const WALK_PACE = 1.5; // on foot, ×the world's speed
 const WALK_SPRINT = 3; // … while sprinting (its points ×1.5 too)
 const GIFT_TIME = 1.2; // s showing off the new ride before Vinh walks off
 /** Any ride but walking, at random. */
-const randomRide = () => {
+const randomRide = (): MotoBike => {
   const rides = (Object.keys(MOTO_BIKES) as MotoBike[]).filter((b) => b !== "dibo");
   return rides[Math.floor(Math.random() * rides.length)];
 };
@@ -157,6 +190,8 @@ const DEBRIS: Record<ObstacleKind, string[]> = {
 /** My best on a bike, on this phone. */
 const localBestKey = (b: MotoBike) => `moto-best-${b}`;
 const LOCAL_BIKE = "moto-bike";
+const LOCAL_WALLET = "moto-wallet"; // a guest's bá khí and items
+const LOCAL_GEAR = "moto-gear"; // the items chosen for the next runs
 
 const TAU = Math.PI * 2;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -167,7 +202,9 @@ const buzz = (p: number | number[]) => {
     /* not supported */
   }
 };
-const pointsOf = (st: { dist: number; bonus: number }) => Math.max(0, Math.floor(st.dist / PX_PER_POINT + st.bonus));
+/** `mult`: Motul's +10%. */
+const pointsOf = (st: { dist: number; bonus: number; mult?: number }) =>
+  Math.max(0, Math.floor((st.dist / PX_PER_POINT + st.bonus) * (st.mult ?? 1)));
 /** How high a falling rock still is. */
 const rockAlt = (o: Obstacle) => (o.fall ? ROCK_FALL * o.fall * o.fall : 0);
 
@@ -321,6 +358,10 @@ function useSfx() {
             tone(196, 190, 350, 0.12, "square");
             tone(247, 240, 350, 0.08, "square");
             break;
+          case "exciter":
+            tone(260, 520, 300, 0.1, "sawtooth");
+            tone(1400, 1100, 160, 0.04, "square", 0.2);
+            break;
           case "wheelchair":
             [660, 880, 1100, 1320].forEach((f, i) => tone(f, f, 140, 0.06, "sine", i * 0.08));
             break;
@@ -335,6 +376,12 @@ function useSfx() {
       hiss: () => tone(3000, 2500, 400, 0.03, "sawtooth"),
       splash: () => tone(1500, 300, 160, 0.03, "square"),
       thud: () => tone(120, 40, 220, 0.25),
+      coin: () => {
+        tone(1320, 1320, 70, 0.06, "triangle");
+        tone(1760, 1760, 140, 0.06, "triangle", 0.07);
+      },
+      item: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 110, 0.06, "triangle", i * 0.06)),
+      yelp: () => tone(900, 1500, 130, 0.05, "square"),
     }),
     [audio, tone],
   );
@@ -360,6 +407,88 @@ function BikePreview({ bike }: { bike: MotoBike }) {
   return <canvas ref={ref} className="h-[84px] w-24 max-w-full" />;
 }
 
+/* ---------------------------------- wallet ---------------------------------- */
+
+/**
+ * Bá khí and shop items: on the phone for a guest, in the account otherwise. Every change shows at
+ * once; for an account the server then confirms (one call at a time, in order) and has the last word.
+ */
+function useWallet(guest: boolean, initial: MotoWallet | null) {
+  const [wallet, setWallet] = useState<MotoWallet>(initial ?? emptyWallet());
+  const [note, setNote] = useState("");
+  const ref = useRef(wallet);
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const pending = useRef(0);
+  const put = useCallback(
+    (w: MotoWallet) => {
+      ref.current = w;
+      setWallet(w);
+      if (guest) localStorage.setItem(LOCAL_WALLET, JSON.stringify(w));
+    },
+    [guest],
+  );
+  useEffect(() => {
+    if (!guest) return;
+    // a guest can't own the Exciter (it needs an account)
+    const w = { ...parseWallet(localStorage.getItem(LOCAL_WALLET)), exciter: false };
+    setTimeout(() => put(w), 0);
+  }, [guest, put]);
+
+  /** `local` gives the new wallet (or null: not allowed); `remote` makes the same change on the server. */
+  const change = useCallback(
+    (local: (w: MotoWallet) => MotoWallet | null, remote: () => Promise<WalletResult>) => {
+      const next = local(ref.current);
+      if (!next) return false;
+      put(next);
+      if (!guest) {
+        pending.current++;
+        chain.current = chain.current
+          .then(remote)
+          .then((r) => {
+            if ("error" in r) setNote(r.error);
+            // the server's word, once nothing newer is on its way
+            if (pending.current === 1 && !("error" in r)) put(r);
+          })
+          .catch(() => setNote("Mất mạng: bá khí chưa lưu được"))
+          .finally(() => pending.current--);
+      }
+      return true;
+    },
+    [guest, put],
+  );
+  const add = (w: MotoWallet, coins: number, items?: Partial<Record<ShopItem, number>>): MotoWallet => ({
+    ...w,
+    coins: w.coins + coins,
+    items: Object.fromEntries(SHOP_ITEMS.map((it) => [it, w.items[it] + (items?.[it] ?? 0)])) as MotoWallet["items"],
+  });
+  return {
+    wallet,
+    ref,
+    note,
+    bank: (earned: number, ms: number) =>
+      earned > 0 &&
+      change(
+        (w) => add(w, earned),
+        () => motoBank(earned, ms),
+      ),
+    buy: (it: ShopItem) =>
+      change(
+        (w) => (w.coins >= SHOP[it].price ? add(w, -SHOP[it].price, { [it]: 1 }) : null),
+        () => motoBuy(it),
+      ),
+    use: (its: ShopItem[]) =>
+      its.length > 0 &&
+      change(
+        (w) => add(w, 0, Object.fromEntries(its.map((it) => [it, -1]))),
+        () => motoUseItems(its),
+      ),
+    revive: () => change((w) => (w.coins >= REVIVE_COST ? add(w, -REVIVE_COST) : null), motoRevive),
+    unlock: () =>
+      !guest &&
+      change((w) => (w.coins >= EXCITER_COST && !w.exciter ? { ...add(w, -EXCITER_COST), exciter: true } : null), motoUnlockExciter),
+  };
+}
+
 /* ----------------------------------- game ----------------------------------- */
 
 /**
@@ -367,8 +496,16 @@ function BikePreview({ bike }: { bike: MotoBike }) {
  * (+10 if you land it straight, a crash if you don't). Each ride has its own skill on a cooldown;
  * the road gets harder the further you go (nails, water, a toll gate, animals, trucks, rocks, fog).
  */
-/** `guest`: not logged in: records stay on this phone, nothing is sent. */
-export default function MotoGame({ initialBests, guest = false }: { initialBests: Record<string, number>; guest?: boolean }) {
+/** `guest`: not logged in: records and bá khí stay on this phone, nothing is sent. */
+export default function MotoGame({
+  initialBests,
+  guest = false,
+  initialWallet = null,
+}: {
+  initialBests: Record<string, number>;
+  guest?: boolean;
+  initialWallet?: MotoWallet | null;
+}) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const skillRef = useRef<HTMLButtonElement | null>(null);
@@ -384,7 +521,18 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
   const [cdLeft, setCdLeft] = useState(0); // whole seconds before the skill is back
   const [skillOn, setSkillOn] = useState(false);
   const [quiz, setQuiz] = useState<Quiz | null>(null); // Kim Anh's question on screen
+  const [buffs, setBuffs] = useState<Buffs>({ earn: 0, magnet: 0, lens: 0, insure: -1, safe: 0 });
+  const [gearOn, setGearOn] = useState<ShopItem[]>([]); // the items chosen for the next runs
+  const [runGear, setRunGear] = useState<ShopItem[]>([]); // … used in this one
+  const gearRef = useRef(gearOn);
   const sfx = useSfx();
+  const purse = useWallet(guest, initialWallet);
+  const { wallet } = purse;
+  const purseRef = useRef(purse);
+  useEffect(() => {
+    purseRef.current = purse;
+    gearRef.current = gearOn;
+  });
 
   const s = useRef({
     phase: "pick" as Phase,
@@ -422,15 +570,35 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     flat: 0, // s left of the slow after nails
     kim: null as Kim | null,
     nextQuiz: QUIZ_EVERY,
+    pickups: [] as Pickup[],
+    dogs: [] as RoadDog[],
+    nextDog: 0,
+    magnet: 0, // s left of each pickup's effect
+    lens: 0,
+    zoom: 1, // the view: < 1 shows more road
+    gear: noGear(), // the shop's items in use this run
+    mult: 1, // Motul
+    insureCd: 0,
+    immortal: 0, // s left untouchable after a revive
+    earn: 0, // bá khí picked up this run…
+    banked: 0, // … of which already in the wallet
+    bankedAt: 0,
   });
 
   useEffect(() => {
     const saved = localStorage.getItem(LOCAL_BIKE);
+    let gear: ShopItem[] = [];
+    try {
+      gear = (JSON.parse(localStorage.getItem(LOCAL_GEAR) || "[]") as ShopItem[]).filter((it) => SHOP_ITEMS.includes(it));
+    } catch {
+      /* none */
+    }
     const local = Object.fromEntries(
       (Object.keys(MOTO_BIKES) as MotoBike[]).map((b) => [b, Number(localStorage.getItem(localBestKey(b))) || 0]),
     );
     setTimeout(() => {
       if (saved && saved in MOTO_BIKES) setBike(saved as MotoBike);
+      setGearOn(gear);
       setBests((cur) => Object.fromEntries(Object.keys(MOTO_BIKES).map((b) => [b, Math.max(cur[b] ?? 0, local[b] ?? 0)])));
     }, 0);
   }, [initialBests]);
@@ -448,6 +616,22 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     setBike(b);
     localStorage.setItem(LOCAL_BIKE, b);
   };
+  const toggleGear = (it: ShopItem) => {
+    const next = gearOn.includes(it) ? gearOn.filter((g) => g !== it) : [...gearOn, it];
+    setGearOn(next);
+    localStorage.setItem(LOCAL_GEAR, JSON.stringify(next));
+  };
+  const locked = bike === "exciter" && !wallet.exciter;
+  /** Bá khí picked up since the last bank, into the wallet. */
+  const bank = useCallback(() => {
+    const st = s.current;
+    const earned = st.earn - st.banked;
+    if (earned <= 0) return;
+    st.banked = st.earn;
+    const now = Date.now();
+    purseRef.current.bank(earned, now - st.bankedAt);
+    st.bankedAt = now;
+  }, []);
   const toReady = useCallback(() => {
     Object.assign(s.current, {
       phase: "ready",
@@ -478,6 +662,17 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       flat: 0,
       kim: null,
       nextQuiz: QUIZ_EVERY,
+      pickups: [],
+      dogs: [],
+      nextDog: 0,
+      magnet: 0,
+      lens: 0,
+      gear: noGear(),
+      mult: 1,
+      insureCd: 0,
+      immortal: 0,
+      earn: 0,
+      banked: 0,
     });
     s.current.bike = s.current.board;
     setRiding(s.current.board);
@@ -487,6 +682,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     setCdLeft(0);
     setSkillOn(false);
     setResult(null);
+    setRunGear([]);
+    setBuffs({ earn: 0, magnet: 0, lens: 0, insure: -1, safe: 0 });
     setPhase("ready");
   }, []);
   // full screen while riding (where the browser allows it; the page covers the screen anyway)
@@ -496,6 +693,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     document.documentElement.requestFullscreen?.().catch(() => {});
   };
   const backToPick = () => {
+    if (s.current.phase === "playing") bank();
     s.current.phase = "pick";
     sfx.engine(null);
     setPhase("pick");
@@ -530,6 +728,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       const ms = Date.now() - st.startedAt;
       setScore(final);
       setPhase("dead");
+      bank();
       const key = localBestKey(st.board);
       if (final > (Number(localStorage.getItem(key)) || 0)) localStorage.setItem(key, String(final));
       setBests((b) => ({ ...b, [st.board]: Math.max(b[st.board] ?? 0, final) }));
@@ -544,8 +743,22 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           .finally(() => setSaving(false));
       }
     },
-    [sfx, router, guest],
+    [sfx, router, guest, bank],
   );
+
+  /** Back on the road for 300 bá khí, untouchable for a moment: the same run goes on. */
+  const revive = () => {
+    const st = s.current;
+    if (st.phase !== "dead" || !purse.revive()) return;
+    Object.assign(st, { phase: "playing", y: 0, vy: 0, rot: 0, flipping: false, flips: 0, holding: false, wheelie: 0, shake: 0 });
+    st.immortal = REVIVE_SAFE;
+    st.popups.push({ text: "HỒI SINH! ✨", x: BX + 40, y: GROUND - 110, life: 1.4, color: "#c4b5fd" });
+    st.waves.push({ x: BX, y: GROUND - 34, r: 20, life: 0.7, color: "#a78bfa" });
+    burst(st, BX, GROUND - 40, ["#a78bfa", "#fde68a", "#f8fafc"], 24);
+    sfx.item();
+    setResult(null);
+    setPhase("playing");
+  };
 
   const jump = useCallback(
     (power: number) => {
@@ -563,7 +776,14 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     const st = s.current;
     if (st.phase === "ready") {
       st.phase = "playing";
-      st.startedAt = Date.now();
+      st.startedAt = st.bankedAt = Date.now();
+      // one of each item chosen (and owned) goes into this run
+      const p = purseRef.current;
+      const use = gearRef.current.filter((it) => p.ref.current.items[it] > 0);
+      st.gear = Object.fromEntries(SHOP_ITEMS.map((it) => [it, use.includes(it)])) as Gear;
+      st.mult = st.gear.motul ? 1.1 : 1;
+      p.use(use);
+      setRunGear(use);
       setPhase("playing");
     }
     if (st.phase !== "playing" || st.kim) return;
@@ -701,7 +921,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     let raf = 0;
     let last = performance.now();
     let shownScore = -1;
-    const hud = { cd: -1, on: false };
+    const hud = { cd: -1, on: false, buffs: "" };
     // Kim Anh's photo (public/game/kim-anh.jpg); she has a drawn face until it's there
     const face = new Image();
     face.src = "/game/kim-anh.jpg";
@@ -1015,7 +1235,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         st.popups.push({ text: "SƯƠNG MÙ! 🌫️", x: W / 2, y: GROUND * 0.4, life: 1.6, color: "#e5e7eb" });
       }
       const pool: ObstacleKind[] = st.dist < 3000 ? ["cone", "cone", "tyres", "pothole"] : ["cone", "cones", "barrier", "tyres", "pothole"];
-      if (p >= 200) pool.push("nails");
+      if (p >= 200 && !st.gear.redbull) pool.push("nails"); // wide awake on Red Bull: no nails
       if (p >= 300) pool.push("water");
       if (p >= 400) pool.push("gate");
       if (p >= 500) pool.push(Math.random() < 0.6 ? "dog" : "buffalo");
@@ -1064,6 +1284,13 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         extra += o.x - x;
       }
       st.obstacles.push(o);
+      // now and then something to pick up above it, just in reach of a jump: bá khí, rarer a magnet or a magnifier
+      if (o.kind !== "gate" && o.kind !== "rock") {
+        const r = Math.random();
+        const kind =
+          r < ORB_CHANCE ? "orb" : r < ORB_CHANCE + MAGNET_CHANCE ? "magnet" : r < ORB_CHANCE + MAGNET_CHANCE + LENS_CHANCE ? "lens" : null;
+        if (kind) st.pickups.push({ kind, x: o.x + o.w / 2, y: o.h + rand(70, 100), t: 0 });
+      }
       // room to land and jump again, more at speed; sometimes a quick pair
       const after =
         kind === "truck" || kind === "gate"
@@ -1079,6 +1306,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       const sk = MOTO_SKILLS[st.bike];
       const on = st.active > 0;
       const lamp = st.bike === "gs1250" && on;
+      const quizTime = st.gear.redbull ? REDBULL_QUIZ_TIME : QUIZ_TIME;
 
       /* ---- update ---- */
       const kim = st.kim;
@@ -1091,7 +1319,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           if (kim.t >= KIM_IN) {
             kim.stage = "ask";
             kim.t = 0;
-            kim.left = QUIZ_TIME;
+            kim.left = quizTime;
             setQuiz(kim.quiz ?? null);
             sfx.ready();
             buzz(40);
@@ -1103,7 +1331,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           }
         } else if (kim.stage === "ask") {
           kim.left -= dt;
-          quizBar.current?.style.setProperty("width", `${Math.max(0, kim.left / QUIZ_TIME) * 100}%`);
+          quizBar.current?.style.setProperty("width", `${Math.max(0, kim.left / quizTime) * 100}%`);
           if (kim.left <= 0) answer(null);
         } else if (kim.stage === "punch") {
           kim.x = home + (BX + 50 - home) * Math.min(1, kim.t / KIM_LUNGE);
@@ -1178,6 +1406,10 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         }
         st.fog = Math.max(0, st.fog - dt);
         st.fogCd = Math.max(0, st.fogCd - dt);
+        st.magnet = Math.max(0, st.magnet - dt);
+        st.lens = Math.max(0, st.lens - dt);
+        st.insureCd = Math.max(0, st.insureCd - dt);
+        st.immortal = Math.max(0, st.immortal - dt);
 
         const gdt = dt * (st.bike === "rebel300" && on ? 0.6 : 1); // the world's time
         // the bicycle's skill, or on foot (up to the first thousand: then comes a ride)
@@ -1234,7 +1466,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
               });
             }
             if (st.flips > 0) {
-              const gain = FLIP_POINTS * st.flips + (st.flips > 1 ? FLIP_POINTS : 0);
+              const fp = st.gear.michelin ? 30 : FLIP_POINTS; // Michelin tyres
+              const gain = fp * st.flips + (st.flips > 1 ? fp : 0);
               st.bonus += gain;
               st.tricks += st.flips;
               setTricks(st.tricks);
@@ -1280,7 +1513,15 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
 
         /** Something hard in the way: the skills may save the ride. */
         const hit = (o: Obstacle, why: string) => {
-          if (ghost) return;
+          if (ghost || st.immortal > 0) return;
+          if (st.bike === "exciter" && on && o.kind === "dog") {
+            // into the bag
+            o.gone = true;
+            st.earn += DOG_SMALL;
+            st.popups.push({ text: `+${DOG_SMALL} ${BK} 🐕`, x: o.x + o.w / 2, y: GROUND - 60, life: 1, color: sk.color });
+            sfx.yelp();
+            return;
+          }
           if (st.bike === "tractor" && on && SMASHABLE.has(o.kind)) {
             scatter(st, o);
             st.bonus += 5;
@@ -1297,6 +1538,17 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
             st.popups.push({ text: "KHUNG THÉP ĐỠ! 🛡️", x: BX + 50, y: GROUND - st.y - 100, life: 1.2, color: sk.color });
             st.waves.push({ x: BX, y: GROUND - st.y - 30, r: 30, life: 0.4, color: sk.color });
             st.shake = 0.25;
+            sfx.clang();
+            buzz(80);
+            return;
+          }
+          if (st.gear.insure && st.insureCd <= 0) {
+            // the insurance pays: nothing happened (but a jolt), and it needs a while before the next claim
+            st.insureCd = INSURE_COOLDOWN;
+            if (SMASHABLE.has(o.kind)) scatter(st, o);
+            else o.safe = true;
+            st.popups.push({ text: `${SHOP.insure.icon} BẢO HIỂM ĐỀN!`, x: BX + 50, y: GROUND - st.y - 100, life: 1.3, color: "#86efac" });
+            st.shake = 0.3;
             sfx.clang();
             buzz(80);
             return;
@@ -1379,6 +1631,67 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           if (st.phase !== "playing") break;
         }
 
+        // pickups: caught inside the ride's box (a magnet pulls the bá khí on screen to it)
+        const view = W / st.zoom;
+        for (const pk of st.pickups) {
+          pk.t += gdt;
+          pk.x -= dx;
+          if (st.phase !== "playing" || pk.got) continue;
+          if (st.magnet > 0 && pk.kind === "orb" && pk.x < view && pk.x > BX - 40) {
+            const ax = BX - pk.x;
+            const ay = st.y + tall / 2 - pk.y;
+            const d = Math.hypot(ax, ay) || 1;
+            const v = Math.min(d, 1100 * dt);
+            pk.x += (ax / d) * v;
+            pk.y += (ay / d) * v;
+          }
+          if (pk.x > left - 14 && pk.x < right + 14 && pk.y > st.y - 14 && pk.y < st.y + tall + 14) {
+            pk.got = true;
+            const at = { x: BX + 30, y: GROUND - st.y - 90 };
+            if (pk.kind === "orb") {
+              st.earn += COIN;
+              st.popups.push({ text: `+${COIN} ${BK}`, ...at, life: 0.9, color: "#c4b5fd" });
+              burst(st, BX + 10, GROUND - pk.y, ["#c4b5fd", "#fde68a"], 8, 0.5);
+              sfx.coin();
+            } else {
+              const magnet = pk.kind === "magnet";
+              if (magnet) st.magnet += PICKUP_TIME;
+              else st.lens += PICKUP_TIME;
+              st.popups.push({
+                text: magnet ? `🧲 NAM CHÂM +${PICKUP_TIME}s` : `🔍 KÍNH LÚP +${PICKUP_TIME}s`,
+                ...at,
+                life: 1.3,
+                color: "#fde68a",
+              });
+              sfx.item();
+            }
+          }
+        }
+        st.pickups = st.pickups.filter((pk) => !pk.got && pk.x > -30);
+
+        // the Exciter's roadside dogs: caught on the way past
+        if (st.bike === "exciter") {
+          st.nextDog -= dx;
+          if (st.nextDog <= 0) {
+            st.dogs.push({ x: view + 40, big: Math.random() < 0.3, t: 0 });
+            st.nextDog = st.speed * rand(2.5, 5.5);
+          }
+        }
+        for (const d of st.dogs) {
+          d.t += gdt;
+          if (d.got) continue;
+          d.x -= dx + 30 * gdt; // trotting towards the ride
+          if (d.x < BX + 16 && st.phase === "playing") {
+            d.got = true;
+            d.t = 0;
+            const n = d.big ? DOG_BIG : DOG_SMALL;
+            st.earn += n;
+            st.popups.push({ text: `+${n} ${BK} 🐕`, x: BX + 20, y: GROUND - st.y - 80, life: 0.9, color: "#93c5fd" });
+            sfx.yelp();
+          }
+        }
+        st.dogs = st.dogs.filter((d) => (d.got ? d.t < 0.6 : d.x > -40));
+
         // exhaust puffs
         if (st.y < 1 && st.bike !== "dibo" && Math.random() < 0.5) {
           const [rw] = wheelsOf(st.bike);
@@ -1404,7 +1717,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           st.holding = false;
           st.wheelie = 0;
           st.rot = 0;
-          st.kim = { who: "kim", stage: "in", t: 0, x: W + 40, quiz: makeQuiz(), left: QUIZ_TIME, hit: false };
+          st.kim = { who: "kim", stage: "in", t: 0, x: W + 40, quiz: makeQuiz(), left: quizTime, hit: false };
         }
         if (st.phase === "playing" && st.bike === "dibo")
           sfx.engine(null); // no engine on foot
@@ -1458,18 +1771,40 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         setSkillOn(lit);
       }
       skillRef.current?.style.setProperty("--p", String(1 - st.cd / sk.cooldown));
+      const b: Buffs = {
+        earn: st.earn,
+        magnet: Math.ceil(st.magnet),
+        lens: Math.ceil(st.lens),
+        insure: st.gear.insure ? Math.ceil(st.insureCd) : -1,
+        safe: Math.ceil(st.immortal),
+      };
+      const key = JSON.stringify(b);
+      if (key !== hud.buffs) {
+        hud.buffs = key;
+        setBuffs(b);
+      }
+      // seeing further: a magnifier, a Monster (both: further still)
+      const zoomTo = st.phase === "playing" ? (st.lens > 0 ? LENS_ZOOM : 1) * (st.gear.monster ? MONSTER_ZOOM : 1) : st.zoom;
+      st.zoom += (zoomTo - st.zoom) * Math.min(1, dt * 3);
 
       /* ---- draw ---- */
+      // zoomed out round the road's left end: the road stays where it is, more of it (and of the sky) shows
+      const baseW = W;
+      const baseH = H;
+      const k0 = canvas.width / baseW;
+      W = baseW / st.zoom;
+      H = GROUND + (baseH - GROUND) / st.zoom;
+      const top = -GROUND * (1 / st.zoom - 1); // the screen's top edge, in the world
       const k = canvas.width / W;
       const sh = st.shake * 18;
-      ctx.setTransform(k, 0, 0, k, rand(-sh, sh) * k, rand(-sh, sh) * k);
+      ctx.setTransform(k, 0, 0, k, rand(-sh, sh) * k, GROUND * (k0 - k) + rand(-sh, sh) * k);
 
       const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
       sky.addColorStop(0, "#1e1b4b");
       sky.addColorStop(0.6, "#7c2d12");
       sky.addColorStop(1, "#f59e0b");
       ctx.fillStyle = sky;
-      ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.fillRect(-20, top - 20, W + 40, H - top + 40);
       // the sun is hjnhnx's photo (public/game/hjnhnx.jpg), with a plain disc until it has loaded
       const sunX = W * 0.78;
       const sunY = GROUND - 70;
@@ -1541,7 +1876,66 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         ctx.fill();
       }
 
+      // the Exciter's roadside dogs, on the verge below the road (a caught one flies up to the ride)
+      const verge = GROUND + ROAD + Math.min(30, H - GROUND - ROAD - 4);
+      for (const d of st.dogs) {
+        if (d.x > W + 40) continue;
+        const sc = d.big ? 1.35 : 0.9;
+        const fx = d.got ? d.x + (BX - d.x) * Math.min(1, d.t / 0.4) : d.x;
+        const fy = d.got ? verge + (GROUND - st.y - 40 - verge) * Math.min(1, d.t / 0.4) : verge;
+        ctx.save();
+        if (d.got) ctx.globalAlpha = Math.max(0, 1 - d.t / 0.6);
+        ctx.translate(fx, fy);
+        ctx.scale(sc, sc);
+        ctx.translate(-fx, -GROUND);
+        drawAnimal({ kind: "dog", x: fx - 15, w: 30, h: 22, t: d.t });
+        ctx.restore();
+      }
+
       for (const o of st.obstacles) if (o.x < W + 40) drawObstacle(o, lamp);
+
+      // bá khí (a glowing violet crystal), magnets and magnifiers, bobbing
+      for (const pk of st.pickups) {
+        if (pk.x > W + 20) continue;
+        const py = GROUND - pk.y + Math.sin(pk.t * 5) * 3;
+        ctx.save();
+        ctx.translate(pk.x, py);
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
+        glow.addColorStop(0, pk.kind === "orb" ? "rgba(196,181,253,0.8)" : "rgba(253,230,138,0.8)");
+        glow.addColorStop(1, "rgba(196,181,253,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(-20, -20, 40, 40);
+        if (pk.kind === "orb") {
+          const w = 8 * Math.abs(Math.cos(pk.t * 3)) + 2; // turning
+          ctx.fillStyle = "#a78bfa";
+          ctx.strokeStyle = "#f5f3ff";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -11);
+          ctx.lineTo(w, 0);
+          ctx.lineTo(0, 11);
+          ctx.lineTo(-w, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#fde68a";
+          ctx.fillRect(-1.5, -5, 3, 3);
+        } else {
+          ctx.fillStyle = "rgba(15,23,42,0.85)";
+          ctx.strokeStyle = "#fde68a";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "16px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(pk.kind === "magnet" ? "🧲" : "🔍", 0, 1);
+          ctx.textBaseline = "alphabetic";
+        }
+        ctx.restore();
+      }
 
       for (const p of st.particles) {
         ctx.globalAlpha = Math.max(0, p.life / p.max);
@@ -1558,9 +1952,9 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         fog.addColorStop(0, "rgba(203,213,225,0)");
         fog.addColorStop(1, `rgba(203,213,225,${0.96 * st.fogVis})`);
         ctx.fillStyle = fog;
-        ctx.fillRect(-20, -20, W + 40, GROUND + ROAD + 20);
+        ctx.fillRect(-20, top - 20, W + 40, GROUND + ROAD + 20 - top);
         ctx.fillStyle = `rgba(203,213,225,${0.18 * st.fogVis})`;
-        ctx.fillRect(-20, -20, W + 40, GROUND + ROAD + 20);
+        ctx.fillRect(-20, top - 20, W + 40, GROUND + ROAD + 20 - top);
       }
 
       // the GS's early warnings, at the screen's edge
@@ -1588,7 +1982,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       // slow motion: a cool tint
       if (st.phase === "playing" && st.bike === "rebel300" && on) {
         ctx.fillStyle = "rgba(192,132,252,0.12)";
-        ctx.fillRect(-20, -20, W + 40, H + 40);
+        ctx.fillRect(-20, top - 20, W + 40, H - top + 40);
       }
 
       // the skill's glow round the ride
@@ -1635,6 +2029,7 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
         ctx.scale(SCALE * 1.08, SCALE * 0.62); // flat on the tank
       else ctx.scale(SCALE, SCALE);
       if (playingSkill && st.bike === "bicycle") ctx.globalAlpha = 0.45; // walking through it all
+      if (st.phase === "playing" && st.immortal > 0 && Math.floor(now / 90) % 2) ctx.globalAlpha = 0.35; // just revived
       // knocked off by Kim Anh: up into the sky, and back down onto the seat
       const fly = st.kim?.stage === "punch" && st.kim.hit ? Math.min(1, (st.kim.t - KIM_LUNGE) / FLY) : -1;
       drawBike(ctx, st.bike, st.spin, !(fly >= 0 && fly < 1));
@@ -1691,6 +2086,8 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
       }
       ctx.globalAlpha = 1;
 
+      W = baseW;
+      H = baseH;
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -1711,21 +2108,51 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
     return (
       <div className="space-y-4">
         <p className="text-center text-sm text-dim">Chọn xe của bạn · mỗi xe một kỹ năng, một bảng kỷ lục riêng</p>
-        <div className="flex flex-wrap justify-center gap-2">
+        <p className="text-center text-sm">
+          Bá khí:{" "}
+          <b className="text-violet-300">
+            {BK} {wallet.coins.toLocaleString("vi-VN")}
+          </b>
+          {guest && <span className="text-dim"> · lưu trên máy này</span>}
+        </p>
+        <div className="flex flex-wrap justify-center gap-x-2 gap-y-3 pt-2">
           {(Object.keys(MOTO_BIKES) as MotoBike[]).map((b) => (
             <button
               key={b}
               type="button"
               onClick={() => choose(b)}
-              className={`flex w-[calc((100%-1.5rem)/4)] flex-col items-center gap-0.5 rounded-2xl bg-surface p-1 pb-1.5 transition ${
-                bike === b ? "ring-[3px] ring-ember" : "ring-1 ring-line"
-              }`}
+              className={`relative flex w-[calc((100%-1.5rem)/4)] flex-col items-center gap-0.5 rounded-2xl p-1 pb-1.5 transition ${
+                b === "exciter" ? "bg-gradient-to-b from-violet-900/80 via-blue-950/70 to-surface" : "bg-surface"
+              } ${b === "exciter" ? "" : bike === b ? "ring-[3px] ring-ember" : "ring-1 ring-line"}`}
+              // the Exciter, the one bought with bá khí: a gold and violet frame that glows, always
+              style={
+                b === "exciter"
+                  ? {
+                      boxShadow:
+                        bike === b
+                          ? "0 0 0 3px var(--color-ember), 0 0 0 5px #fbbf24, 0 0 0 7px #7c3aed, 0 0 22px 4px rgba(168,85,247,0.75)"
+                          : "0 0 0 2px #fbbf24, 0 0 0 4px #7c3aed, 0 0 16px 2px rgba(168,85,247,0.6)",
+                    }
+                  : undefined
+              }
             >
+              {b === "exciter" && (
+                <span className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-300 to-fuchsia-400 px-1.5 text-[9px] font-black uppercase tracking-wide text-black shadow">
+                  ★ Đặc biệt
+                </span>
+              )}
               {/* a light "showroom" backdrop: no part of the ride or rider gets lost in the dark card */}
-              <span className="flex w-full justify-center rounded-xl bg-gradient-to-b from-zinc-100 to-zinc-300">
+              <span className="relative flex w-full justify-center rounded-xl bg-gradient-to-b from-zinc-100 to-zinc-300">
                 <BikePreview bike={b} />
+                {b === "exciter" && !wallet.exciter && (
+                  <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">🔒</span>
+                )}
               </span>
-              <span className="text-xs font-semibold">{MOTO_BIKES[b]}</span>
+              <span
+                className={`text-xs font-semibold ${b === "exciter" ? "bg-gradient-to-r from-amber-200 to-fuchsia-300 bg-clip-text font-black text-transparent" : ""}`}
+              >
+                {MOTO_BIKES[b]}
+              </span>
               <span className="text-[10px] leading-tight text-ink/75">
                 {MOTO_SKILLS[b].icon} {MOTO_SKILLS[b].name}
               </span>
@@ -1739,9 +2166,32 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           </p>
           <p className="mt-0.5 text-ink/85">{skill.desc}</p>
         </div>
-        <Button className="w-full !py-3.5 text-lg" onClick={ride}>
-          🏍️ Lên xe {MOTO_BIKES[bike]}
+        {locked && (
+          <div className="space-y-2 rounded-2xl bg-violet-500/10 p-3 text-sm ring-1 ring-violet-400/40">
+            <p className="font-semibold">🔒 Exciter chưa mở khoá</p>
+            <p className="text-ink/85">
+              Cần <b>đăng nhập</b> và <b>{EXCITER_COST.toLocaleString("vi-VN")} bá khí</b> {BK} (trả một lần, mở mãi mãi).
+            </p>
+            {guest ? (
+              <Link href={`/login?next=${encodeURIComponent(SOLO_GAMES.moto.url)}`} className="block font-semibold text-gold">
+                🔑 Đăng nhập để mở khoá ›
+              </Link>
+            ) : wallet.coins >= EXCITER_COST ? (
+              <Button className="w-full" onClick={() => purse.unlock()}>
+                Mở khoá Exciter (−{EXCITER_COST.toLocaleString("vi-VN")} {BK})
+              </Button>
+            ) : (
+              <p className="text-dim">
+                Còn thiếu <b className="text-ink">{(EXCITER_COST - wallet.coins).toLocaleString("vi-VN")}</b> bá khí.
+              </p>
+            )}
+          </div>
+        )}
+        <Button className="w-full !py-3.5 text-lg" onClick={ride} disabled={locked}>
+          {locked ? "🔒" : bike === "dibo" ? "🚶 Lên đường" : "🏍️"} {bike === "dibo" ? "bằng 2 cẳng" : `Lên xe ${MOTO_BIKES[bike]}`}
         </Button>
+        {purse.note && <p className="text-center text-sm text-danger">{purse.note}</p>}
+        <MotoShop wallet={wallet} gearOn={gearOn} onToggle={toggleGear} onBuy={(it) => purse.buy(it)} />
         <ul className="list-disc space-y-1 pl-5 text-sm text-ink/85">
           <li>Chạm để nhảy qua cọc, rào, lốp và ổ gà. Giữ lâu để nhảy cao hơn.</li>
           <li>
@@ -1765,6 +2215,14 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
             bảng xếp hạng riêng, không tính vào bảng chung.
           </li>
           <li>Xe chạy càng lâu càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
+          <li>
+            <b>Bá khí</b> {BK} lơ lửng trên vật cản, nhảy lên chạm là được <b>+{COIN}</b>. Thỉnh thoảng có <b>nam châm</b> 🧲 (hút bá khí
+            trên màn hình) và <b>kính lúp</b> 🔍 (nhìn xa hơn), mỗi món {PICKUP_TIME} giây, ăn trùng thì cộng thêm giờ.
+          </li>
+          <li>
+            Bị đâm mà có từ <b>{REVIVE_COST}</b> bá khí thì được <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Bá khí còn để
+            mua đồ ở cửa hàng và mở khoá Exciter.
+          </li>
         </ul>
       </div>
     );
@@ -1802,6 +2260,27 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           <p className="font-mono text-3xl font-black tabular-nums text-white drop-shadow">{String(score).padStart(5, "0")}</p>
           {best > 0 && <p className="text-xs text-white/60">Kỷ lục xe này: {best}</p>}
           {tricks > 0 && <p className="text-sm font-semibold text-amber-200">🤸 {tricks} cú nhào lộn</p>}
+          <p className="text-sm font-bold text-violet-200 drop-shadow">
+            {BK} {wallet.coins.toLocaleString("vi-VN")}
+            {buffs.earn > 0 && <span className="text-violet-300/80"> (+{buffs.earn})</span>}
+          </p>
+          <div className="mt-0.5 flex flex-wrap justify-end gap-1 text-xs font-semibold text-white">
+            {buffs.magnet > 0 && <span className="rounded-full bg-black/50 px-1.5">🧲 {buffs.magnet}s</span>}
+            {buffs.lens > 0 && <span className="rounded-full bg-black/50 px-1.5">🔍 {buffs.lens}s</span>}
+            {buffs.safe > 0 && <span className="rounded-full bg-violet-600/70 px-1.5">✨ bất tử {buffs.safe}s</span>}
+            {buffs.insure >= 0 && (
+              <span className="rounded-full bg-black/50 px-1.5">
+                {SHOP.insure.icon} {buffs.insure > 0 ? `${buffs.insure}s` : "sẵn sàng"}
+              </span>
+            )}
+            {runGear
+              .filter((it) => it !== "insure")
+              .map((it) => (
+                <span key={it} className="rounded-full bg-black/50 px-1.5" title={SHOP[it].name}>
+                  {SHOP[it].icon}
+                </span>
+              ))}
+          </div>
         </div>
       </div>
 
@@ -1891,6 +2370,15 @@ export default function MotoGame({ initialBests, guest = false }: { initialBests
           <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
             <p className="text-sm font-semibold uppercase tracking-wider text-dim">{MOTO_BIKES[bike]}</p>
             <p className="text-6xl font-black text-gold">{score}</p>
+            {buffs.earn > 0 && (
+              <p className="text-sm text-violet-200">
+                +{buffs.earn} bá khí ván này · đang có {BK} {wallet.coins.toLocaleString("vi-VN")}
+              </p>
+            )}
+            <Button className="w-full !bg-violet-600" onClick={revive} disabled={wallet.coins < REVIVE_COST}>
+              ✨ Hồi sinh ({REVIVE_COST} {BK})
+            </Button>
+            {wallet.coins < REVIVE_COST && <p className="-mt-2 text-xs text-dim">Cần {REVIVE_COST} bá khí để hồi sinh</p>}
             {saving ? (
               <p className="text-sm text-dim">Đang lưu điểm…</p>
             ) : result && "error" in result ? (

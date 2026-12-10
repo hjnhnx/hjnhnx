@@ -38,6 +38,14 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
     cooldown: 6,
     color: "#a3e635",
   },
+  exciter: {
+    name: "Vợt chó",
+    icon: "🐕",
+    desc: "Mở khoá: đăng nhập + 3000 bá khí. Chạy Exciter thì ven đường có chó: lướt qua là tóm (chó nhỏ +3, chó to +5 bá khí). Kỹ năng: 4 giây tóm luôn chó chạy ra giữa đường thay vì đâm (+3 bá khí).",
+    duration: 4,
+    cooldown: 12,
+    color: "#2563eb",
+  },
   z1000: {
     name: "Gầm máy",
     icon: "🦁",

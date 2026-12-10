@@ -4,13 +4,23 @@
 
 import type { MotoBike } from "./solo-games";
 
-type Kind = "sport" | "naked" | "scrambler" | "cruiser" | "adv" | "dirt" | "bobber" | "bicycle" | "tractor" | "wheelchair" | "walk";
+type Kind =
+  "sport" | "underbone" | "naked" | "scrambler" | "cruiser" | "adv" | "dirt" | "bobber" | "bicycle" | "tractor" | "wheelchair" | "walk";
 /** `jacket`: the rider's (bright, to stand out from the dusk sky and the dark road). */
 type Spec = { kind: Kind; main: string; accent: string; rim: string; helmet: string; jacket: string; extra?: string };
 
 export const BIKE_SPECS: Record<MotoBike, Spec> = {
   r15: { kind: "sport", main: "#1d4ed8", accent: "#e5e7eb", rim: "#60a5fa", helmet: "#3b82f6", jacket: "#38bdf8" },
   mt15: { kind: "naked", main: "#334155", accent: "#22d3ee", rim: "#22d3ee", helmet: "#94a3b8", jacket: "#a3e635" },
+  exciter: {
+    kind: "underbone",
+    main: "#1d4ed8",
+    accent: "#f8fafc",
+    rim: "#facc15",
+    helmet: "#f8fafc",
+    extra: "#dc2626",
+    jacket: "#fbbf24",
+  },
   tfx: { kind: "naked", main: "#111827", accent: "#ef4444", rim: "#ef4444", helmet: "#ef4444", jacket: "#f87171" },
   cl500: { kind: "scrambler", main: "#7c7c4a", accent: "#f1ead4", rim: "#d1d5db", helmet: "#a16207", jacket: "#fcd34d" },
   rebel300: { kind: "cruiser", main: "#1c1c1c", accent: "#b45309", rim: "#6b7280", helmet: "#a8a29e", jacket: "#c4b5fd" },
@@ -61,6 +71,11 @@ export function wheelsOf(bike: MotoBike): { x: number; r: number }[] {
       return [
         { x: -14, r: 20 },
         { x: 28, r: 10 },
+      ];
+    case "underbone":
+      return [
+        { x: -22, r: 11 },
+        { x: 23, r: 11 },
       ];
     case "walk":
       // the feet
@@ -189,6 +204,25 @@ export function drawBike(ctx: CanvasRenderingContext2D, bike: MotoBike, spin: nu
       poly(ctx, [19, -39, 27, -35, 24, -32, 18, -35], "#93c5fd"); // screen
       circle(ctx, 30, -27, 2, "#fef9c3"); // light
       rider(ctx, { hip: [-12, -33], sh: [6, -45], head: [13, -51], hand: [19, -38], knee: [2, -26], foot: [-6, -18] }, s);
+      break;
+    }
+    case "underbone": {
+      // a Vietnamese street racer: small wheels, low step-through frame, sharp front cowl
+      line(ctx, [rw.x, -rw.r, -2, -15], "#52525b", 3.5); // swingarm
+      line(ctx, [fw.x, -fw.r, 15, -36], "#d4d4d8", 2.6); // fork
+      wheel(ctx, rw.x, rw.r, s.rim, spin);
+      wheel(ctx, fw.x, fw.r, s.rim, spin);
+      poly(ctx, [-6, -11, 8, -11, 9, -20, -4, -21], "#3f3f46"); // engine
+      line(ctx, [-4, -11, -22, -15, -30, -21], "#a1a1aa", 3.2); // exhaust, raised
+      poly(ctx, [-30, -31, -6, -28, 0, -24, -4, -20, -20, -20, -28, -24], s.main); // tail and side cover
+      poly(ctx, [-28, -30, -14, -28, -16, -26, -27, -27], s.extra!); // red tail stripe
+      poly(ctx, [-24, -33, -4, -31, -4, -28, -22, -29], "#111827"); // seat
+      poly(ctx, [0, -24, 8, -26, 10, -18, 2, -16], s.main); // step-through spine
+      poly(ctx, [8, -27, 18, -40, 27, -33, 24, -22, 12, -18], s.main); // front cowl
+      poly(ctx, [12, -30, 20, -38, 22, -35, 15, -28], s.accent); // white flash
+      poly(ctx, [18, -41, 24, -44, 27, -38, 22, -37], "#93c5fd"); // screen
+      circle(ctx, 26, -30, 2, "#fef9c3"); // light
+      rider(ctx, { hip: [-13, -34], sh: [1, -50], head: [6, -57], hand: [17, -40], knee: [4, -26], foot: [-3, -17] }, s);
       break;
     }
     case "naked": {

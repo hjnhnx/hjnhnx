@@ -1,0 +1,75 @@
+// "Bá khí", the currency of Bốc Đầu: picked up on the road, spent in the shop.
+// Shared by the game (client), the wallet's checks (server) and the guide.
+
+export const COIN = 15; // one bá khí orb
+export const DOG_SMALL = 3; // a small roadside dog caught on the Exciter…
+export const DOG_BIG = 5; // … a big one
+export const REVIVE_COST = 300; // back on the road after a crash, 3 s untouchable
+export const REVIVE_SAFE = 3;
+export const EXCITER_COST = 3000; // the Exciter, once, logged in only
+export const PICKUP_TIME = 10; // s a magnet or a magnifier lasts (another one adds as much)
+
+// How often the road offers them, per obstacle: rare enough that the shop's prices mean something
+// (about 1 orb every 10 s of riding; a magnet or a magnifier every minute or so).
+export const ORB_CHANCE = 0.12;
+export const MAGNET_CHANCE = 0.018;
+export const LENS_CHANCE = 0.018;
+
+/** The most an honest run can bank: per second since the last bank (or purchase), and a little slack. */
+export const EARN_PER_SECOND = 4;
+export const EARN_SLACK = 30;
+
+export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster";
+export type ShopSpec = { name: string; icon: string; price: number; desc: string };
+
+/** One of each item chosen is used up per run (a revive keeps the same run). */
+export const SHOP: Record<ShopItem, ShopSpec> = {
+  motul: { name: "Motul 300V", icon: "🛢️", price: 100, desc: "Máy mượt hơn: điểm +10%." },
+  insure: {
+    name: "Bảo hiểm xe máy",
+    icon: "📄",
+    price: 120,
+    desc: "Đâm vào vật cản thì bảo hiểm đền: không sao, chỉ rung màn hình. Hồi chiêu 15 giây.",
+  },
+  michelin: { name: "Lốp Michelin", icon: "🛞", price: 80, desc: "Bám đường: mỗi cú nhào lộn +30 thay vì +10." },
+  redbull: {
+    name: "Bò húc",
+    icon: "🐂",
+    price: 100,
+    desc: "Tỉnh táo 6 tiếng: không gặp đinh trên đường, Kim Anh cho 10 giây để trả lời.",
+  },
+  monster: { name: "Monster", icon: "🧃", price: 200, desc: "Tỉnh táo 10 tiếng: nhìn xa hơn (cộng dồn với kính lúp)." },
+};
+export const SHOP_ITEMS = Object.keys(SHOP) as ShopItem[];
+export const INSURE_COOLDOWN = 15;
+
+export type MotoWallet = {
+  coins: number;
+  items: Record<ShopItem, number>;
+  exciter: boolean;
+};
+
+export const emptyWallet = (): MotoWallet => ({
+  coins: 0,
+  items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0 },
+  exciter: false,
+});
+
+const count = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0);
+
+/** A stored wallet (JSON), never failing: anything broken counts as nothing. */
+export function parseWallet(raw: string | null | undefined): MotoWallet {
+  const w = emptyWallet();
+  try {
+    const v = JSON.parse(raw || "{}");
+    w.coins = count(v.coins);
+    for (const it of SHOP_ITEMS) w.items[it] = count(v.items?.[it]);
+    w.exciter = v.exciter === true;
+  } catch {
+    /* nothing yet */
+  }
+  return w;
+}
+
+/** The bá khí sign, in text. */
+export const BK = "💠";

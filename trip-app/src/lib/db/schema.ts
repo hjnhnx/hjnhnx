@@ -29,6 +29,7 @@ export const SCHEMA = {
     "approvedAt",
     "joinedSince", // YYYY-MM, optional: month they joined Ride or Die
     "leader", // TRUE = "Dẫn đoàn" badge, an honour only (no extra rights)
+    "moto", // JSON: Bốc Đầu's wallet (bá khí, shop items, Exciter), see lib/moto-shop.ts and lib/db/moto.ts
   ],
   Tours: [
     "id",

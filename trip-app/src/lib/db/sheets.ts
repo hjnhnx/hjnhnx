@@ -165,7 +165,13 @@ export async function appendRows<T extends TableName>(table: T, rows: Partial<Ro
 
 /** Write only the changed cells of a row, after checking the row against the live sheet. */
 export async function updateRow<T extends TableName>(table: T, current: Stored<T>, patch: Partial<Row<T>>) {
+  return updateRowWith(table, current, () => patch);
+}
+
+/** Like updateRow, with the patch worked out from the row as it is in the live sheet (read, then write). */
+export async function updateRowWith<T extends TableName>(table: T, current: Stored<T>, make: (live: Stored<T>) => Partial<Row<T>>) {
   const [target] = await locate(table, [current]);
+  const patch = make(target);
   const cols = SCHEMA[table] as readonly string[];
   const data = Object.entries(patch as Record<string, string | undefined>)
     .filter(([k]) => cols.includes(k))
