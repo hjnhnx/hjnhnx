@@ -6,7 +6,7 @@ export const DOG_SMALL = 3; // a small roadside dog caught on the Exciter…
 export const DOG_BIG = 5; // … a big one
 export const REVIVE_COST = 300; // back on the road after a crash, 3 s untouchable
 export const REVIVE_SAFE = 3;
-export const EXCITER_COST = 3000; // the Exciter, once, logged in only
+export const EXCITER_COST = 6368; // the Exciter, once, logged in only
 export const PICKUP_TIME = 10; // s a magnet or a magnifier lasts (another one adds as much)
 
 // How often the road offers them, per obstacle: rare enough that the shop's prices mean something
