@@ -463,7 +463,7 @@ export const MEMBER: Section[] = [
             hình) và kính lúp 🔍 (nhìn xa hơn), mỗi món 10 giây, ăn trùng cộng thêm giờ. Mỗi cú giữ tay nhảy cao được thêm +1 bá khí, mỗi cú
             nhào lộn +2 bá khí (+5 nếu có lốp Michelin). Bị đâm thì bỏ 300 bá khí để <B>hồi sinh</B>, chạy tiếp và bất tử 3 giây. Cửa hàng
             bán Motul (điểm +10%), bảo hiểm (đâm không sao, hồi 15 giây), lốp Michelin (nhào lộn +30 điểm và +5 bá khí), Bò húc (không gặp
-            đinh, Kim Anh cho 10 giây) và Monster (nhìn xa hơn); bật “Mang theo” thì mỗi ván tốn 1 cái. Xe <B>Exciter</B> mở bằng 6.368 bá
+            đinh, Kim Anh cho 10 giây) và Monster (nhìn xa hơn); bật “Mang theo” thì mỗi ván tốn 1 cái. Xe <B>Exciter</B> mở bằng 8.386 bá
             khí (cần đăng nhập) và được bắt chó ven đường để kiếm thêm. Mỗi ngày bấm <B>Điểm danh</B> ở màn chọn xe nhận thêm 500 bá khí.
             Đăng nhập thì bá khí lưu vào tài khoản, không thì lưu trên máy.
           </>,

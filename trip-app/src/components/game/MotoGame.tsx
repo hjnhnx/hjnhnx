@@ -1311,7 +1311,7 @@ export default function MotoGame({
           r < ORB_CHANCE ? "orb" : r < ORB_CHANCE + MAGNET_CHANCE ? "magnet" : r < ORB_CHANCE + MAGNET_CHANCE + LENS_CHANCE ? "lens" : null;
         const x0 = o.x + o.w / 2;
         const y0 = o.h + rand(70, 100);
-        // bá khí in an arc of three over the obstacle (the middle one highest), the rest alone
+        // bá khí in a pair over the obstacle (a little arc if there were more), the rest alone
         if (kind === "orb")
           for (let i = 0; i < ORBS; i++) {
             const off = i - (ORBS - 1) / 2;
@@ -1713,6 +1713,7 @@ export default function MotoGame({
           st.nextDog -= dx;
           if (st.nextDog <= 0) {
             st.dogs.push({ x: view + 40, big: Math.random() < 0.3, t: 0 });
+            // about one every 4 s, 13 bá khí on average: ~200 a minute on the Exciter
             st.nextDog = st.speed * rand(2.5, 5.5);
           }
         }

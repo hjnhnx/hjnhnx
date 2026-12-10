@@ -2,11 +2,11 @@
 // Shared by the game (client), the wallet's checks (server) and the guide.
 
 export const COIN = 15; // one bá khí orb
-export const DOG_SMALL = 3; // a small roadside dog caught on the Exciter…
-export const DOG_BIG = 5; // … a big one
+export const DOG_SMALL = 10; // a small roadside dog caught on the Exciter…
+export const DOG_BIG = 20; // … a big one (30% of them): ~200 bá khí a minute
 export const REVIVE_COST = 300; // back on the road after a crash, 3 s untouchable
 export const REVIVE_SAFE = 3;
-export const EXCITER_COST = 6368; // the Exciter, once, logged in only
+export const EXCITER_COST = 8386; // the Exciter, once, logged in only
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
 export const FLIP_BK = 2; // each flip…
 export const MICHELIN_FLIP_BK = 5; // … on Michelin tyres
@@ -15,9 +15,9 @@ export const HELD_JUMP = 0.2; // … held at least this long (s) on the way up
 export const PICKUP_TIME = 10; // s a magnet or a magnifier lasts (another one adds as much)
 
 // How often the road offers them, per obstacle: rare enough that the shop's prices mean something
-// (bá khí above about every other obstacle, 3 in an arc; a magnet or a magnifier every minute or so).
-export const ORB_CHANCE = 0.48;
-export const ORBS = 3; // bá khí comes in threes
+// (bá khí above about every other obstacle, 2 side by side; a magnet or a magnifier every minute or so).
+export const ORB_CHANCE = 0.528;
+export const ORBS = 2; // bá khí comes in pairs
 export const MAGNET_CHANCE = 0.018;
 export const LENS_CHANCE = 0.018;
 
