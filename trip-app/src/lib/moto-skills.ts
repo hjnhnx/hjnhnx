@@ -17,7 +17,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   r15: {
     name: "Nằm rạp",
     icon: "💨",
-    desc: "Rạp người 2 giây: chui qua barie kể cả khi đang bay, điểm quãng đường ×1,5.",
+    desc: "Rạp người 2 giây: phá tung cọc, rào, lốp, đá, chó và trâu, chui qua barie kể cả khi đang bay, điểm quãng đường ×1,5.",
     duration: 2,
     cooldown: 8,
     color: "#38bdf8",
@@ -75,7 +75,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
     icon: "🐢",
     desc: "Thời gian chậm lại 40% trong 3 giây, dễ canh nhịp.",
     duration: 3,
-    cooldown: 14,
+    cooldown: 5,
     color: "#c084fc",
   },
   h48: {

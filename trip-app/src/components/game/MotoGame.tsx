@@ -1987,7 +1987,8 @@ export default function MotoGame({
             sfx.yelp();
             return;
           }
-          if (st.bike === "tractor" && on && SMASHABLE.has(o.kind)) {
+          if ((st.bike === "tractor" || ducking) && on && SMASHABLE.has(o.kind)) {
+            // the tractor ploughs through, the R15 lying flat on the tank smashes through too
             scatter(st, o);
             st.bonus += 5;
             st.popups.push({ text: "+5 💥", x: o.x + o.w / 2, y: GROUND - o.h - 30, life: 0.9, color: sk.color });
