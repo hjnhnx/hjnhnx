@@ -454,16 +454,16 @@ export const MEMBER: Section[] = [
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản, Harley có khiên, xe lăn được ưu tiên dọn đường… Càng xa
-            càng nhiều thử thách: đinh, nước, barie, chó và trâu, xe tải, đá rơi, sương mù; cứ 2000 điểm trời đổi ngày ↔ đêm, ban đêm chỉ
-            thấy 2/3 quãng đường phía trước. Mỗi 1000 điểm Kim Anh ra đố một phép tính: đúng được chọn một vật phẩm dùng ngay, sai là bị đấm
-            văng khỏi xe, −300 điểm. Chọn <B>2 cẳng</B> (đi bộ, mở khoá bằng 1.111 bá khí, không cần đăng nhập) thì xuyên mọi vật cản tới
-            1000 điểm, gặp Kim Anh, rồi bị Vinh hỏi “Sao lại gặp Kim Anh?” và đấm bay hết điểm (trả lời gì cũng vậy), sau đó mới được nhận
-            một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó (2 cẳng có bảng xếp hạng riêng, không tính vào bảng chung; lúc đi bộ chưa có bá
-            khí, nhận xe rồi mới có). Mỗi xe có bảng kỷ lục riêng. Bấm <B>Dẫn đoàn</B> (không có cho 2 cẳng) để xuất phát một mình rồi nhảy
-            lên đón người 🙋 dọc đường, mỗi người thêm một xe ngẫu nhiên vào đoàn (tối đa 8); đâm vật cản thì rớt một xe ở cuối, xe dẫn đoàn
-            rớt sau cùng, rớt nốt là thua; không gặp Kim Anh mà cứ 500 điểm qua một tỉnh, từ Hà Giang tới Cà Mau (63 tỉnh), mỗi tỉnh +50 bá
-            khí, đi hết lần đầu nhận huy hiệu 🏅 Xuyên Việt; tốc độ không tăng, điểm +20%, bá khí nhặt được ít hơn, bảo hiểm không dùng
-            được; có bảng xếp hạng riêng, kèm tỉnh xa nhất đã tới.
+            càng nhiều thử thách: đinh, nước, barie, chó và trâu, xe tải, đá rơi, sương mù; ngày kéo dài 2000 điểm rồi tới đêm 1000 điểm,
+            ban đêm chỉ thấy 2/3 quãng đường phía trước. Mỗi 1000 điểm Kim Anh ra đố một phép tính: đúng được chọn một vật phẩm dùng ngay,
+            sai là bị đấm văng khỏi xe, −300 điểm. Chọn <B>2 cẳng</B> (đi bộ, mở khoá bằng 1.111 bá khí, không cần đăng nhập) thì xuyên mọi
+            vật cản tới 1000 điểm, gặp Kim Anh, rồi bị Vinh hỏi “Sao lại gặp Kim Anh?” và đấm bay hết điểm (trả lời gì cũng vậy), sau đó mới
+            được nhận một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó (2 cẳng có bảng xếp hạng riêng, không tính vào bảng chung; lúc đi bộ
+            chưa có bá khí, nhận xe rồi mới có). Mỗi xe có bảng kỷ lục riêng. Bấm <B>Dẫn đoàn</B> (không có cho 2 cẳng) để xuất phát một
+            mình rồi nhảy lên đón người 🙋 dọc đường, mỗi người thêm một xe ngẫu nhiên vào đoàn (tối đa 8); đâm vật cản thì rớt một xe ở
+            cuối, xe dẫn đoàn rớt sau cùng, rớt nốt là thua; không gặp Kim Anh mà cứ 500 điểm qua một tỉnh, từ Hà Giang tới Cà Mau (63
+            tỉnh), mỗi tỉnh +50 bá khí, đi hết lần đầu nhận huy hiệu 🏅 Xuyên Việt; tốc độ không tăng, điểm +20%, bá khí nhặt được ít hơn,
+            bảo hiểm không dùng được; có bảng xếp hạng riêng, kèm tỉnh xa nhất đã tới.
           </>,
           <>
             <B>💠 Bá khí</B> trong Bốc Đầu: lơ lửng trên vật cản, nhảy lên chạm là +15. Thỉnh thoảng có nam châm 🧲 (hút bá khí trên màn
