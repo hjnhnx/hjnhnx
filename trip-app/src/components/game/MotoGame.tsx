@@ -2377,10 +2377,37 @@ export default function MotoGame({
         }
         ctx.globalAlpha = 1;
       }
+      // the sun crosses the sky through the day: up from the right, high over the middle, down behind the hills on the left;
+      // then the crescent moon does the same through the night
+      const cycle = pointsOf(st) % (DAY_LENGTH + NIGHT_LENGTH);
+      const arcY = (u: number, from: number, to: number) => GROUND - from + (from - to) * u - Math.sin(Math.PI * u) * GROUND * 0.6;
+      if (st.nightVis > 0.01) {
+        const v = Math.max(0, cycle - DAY_LENGTH) / NIGHT_LENGTH;
+        const mx = W * (0.88 - 0.76 * v);
+        const my = arcY(v, -30, -30);
+        const MOON_R = 20;
+        ctx.save();
+        ctx.globalAlpha = st.nightVis;
+        ctx.shadowColor = "rgba(254,249,195,0.7)";
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(mx, my, MOON_R, 0, TAU);
+        ctx.clip();
+        // the disc less a bite out of its upper right: a crescent
+        ctx.fillStyle = "#fef9c3";
+        ctx.beginPath();
+        ctx.rect(mx - MOON_R - 2, my - MOON_R - 2, MOON_R * 2 + 4, MOON_R * 2 + 4);
+        ctx.arc(mx + MOON_R * 0.5, my - MOON_R * 0.25, MOON_R * 0.9, 0, TAU);
+        ctx.fill("evenodd");
+        ctx.restore();
+      }
       // the sun is hjnhnx's photo (public/game/hjnhnx.jpg), with a plain disc until it has loaded
-      const sunX = W * 0.78;
-      const sunY = GROUND - 70;
+      const day = Math.min(1, (night ? DAY_LENGTH : cycle) / DAY_LENGTH);
+      const sunX = W * (0.88 - 0.76 * day);
+      const sunY = arcY(day, 70, -40);
       const SUN_R = 26;
+      ctx.save();
+      ctx.globalAlpha = 1 - st.nightVis;
       ctx.fillStyle = "rgba(254,243,199,0.9)";
       ctx.beginPath();
       ctx.arc(sunX, sunY, SUN_R + (sunFace.complete && sunFace.naturalWidth ? 3 : 0), 0, TAU);
@@ -2393,6 +2420,7 @@ export default function MotoGame({
         ctx.drawImage(sunFace, sunX - SUN_R, sunY - SUN_R, SUN_R * 2, SUN_R * 2);
         ctx.restore();
       }
+      ctx.restore();
       ctx.fillStyle = "rgba(255,255,255,0.08)";
       for (const c of clouds) {
         const cx = ((((c.x - st.scroll * 0.05) % (W + 100)) + W + 100) % (W + 100)) - 50;
