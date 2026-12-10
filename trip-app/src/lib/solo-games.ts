@@ -36,6 +36,8 @@ export const MOTO_BIKES = {
   dibo: "2 cẳng",
 } as const;
 export type MotoBike = keyof typeof MOTO_BIKES;
+/** Bốc Đầu's other ways to play, each with a board of its own. */
+export const MOTO_MODES = { doan: "Dẫn đoàn" } as const;
 
 export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
   // a pillar every ≥ 1.05 s at top speed
@@ -56,9 +58,10 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     pitch: "Chọn xe, mỗi xe một kỹ năng. Nhảy qua chướng ngại, nhào lộn trên không, và coi chừng Kim Anh đố toán!",
     maxPerSecond: 150,
     slack: 120,
-    variants: MOTO_BIKES,
-    // walking hands over to a random bike, wiping the score on the way: its own board only
-    apart: ["dibo"],
+    variants: { ...MOTO_BIKES, ...MOTO_MODES },
+    // walking hands over to a random bike, wiping the score on the way; leading a convoy is a game
+    // of its own: their own boards only
+    apart: ["dibo", "doan"],
   },
 };
 

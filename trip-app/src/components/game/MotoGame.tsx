@@ -37,7 +37,8 @@ import {
   type MotoWallet,
   type ShopItem,
 } from "@/lib/moto-shop";
-import { MOTO_BIKES, rankingUrl, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
+import { convoyReach, PLACE_EVERY, PROVINCES, XUYEN_VIET } from "@/lib/provinces";
+import { MOTO_BIKES, MOTO_MODES, rankingUrl, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
 import GuestNote from "./GuestNote";
 import InviteButton from "./InviteButton";
 import MotoShop from "./MotoShop";
@@ -59,7 +60,12 @@ function setWorld(aspect: number) {
   const thumbs = Math.min(50, H * 0.1);
   GROUND = Math.round(Math.min(H - ROAD - 10, H * 0.78) - thumbs);
 }
-const BX = 96; // the bike's x (centre of its wheelbase)
+const BX_SOLO = 96;
+/** Where obstacles come on: past the edge of the road in view, however far out it is zoomed. */
+function spawnEdge(st: { zoomTo: number }) {
+  return Math.max(W + AHEAD, W / st.zoomTo + 40);
+}
+let BX = BX_SOLO; // the ride's x (centre of its wheelbase): further along when leading a convoy
 const SCALE = 0.95; // bike drawing scale
 const RIDER_H = 68; // the ride's height with its rider, in drawing units
 const DUCK_H = 40; // … lying flat on the tank (R15)
@@ -89,17 +95,45 @@ const KIM_OUT = 0.5; // s for her to walk off
 const KIM_LUNGE = 0.15; // s for her to reach the ride
 const FLY = 1.3; // s the rider spends in the air after the punch
 
+// "Dẫn đoàn": the chosen ride leads; riders picked up on the way (like bá khí, rarer) join with a ride at random,
+// each crash loses the last one, and the leader goes last
+const RIDER_CHANCE = 0.12; // a rider over an obstacle (bá khí over ~21% in a convoy)
+const RIDERS_2 = 0.2; // … sometimes two together…
+const RIDERS_3 = 0.05; // … or three
+const CONVOY_MAX = 8; // rides in a convoy, the leader too
+const DROP_SAFE = 1.5; // s untouchable after losing one
+const CONVOY_POINTS = 1.2; // points +20%…
+const CONVOY_BK = 0.4; // … bá khí 60% rarer…
+// … and a province crossed every PLACE_EVERY (500) points, no Kim Anh: +50 bá khí each
+const PLACE_BK = 50;
+const CONVOY_ZOOM = 0.86;
+const FOLLOW_FIRST = 32; // road between the leader and the pack behind…
+const FOLLOW_STEP = 11; // … whose rides overlap, a little further back each
+const FOLLOW_SCALE = 0.72; // … drawn a little smaller
+type Track = { d: number; y: number; rot: number };
+/** Where the leader was at road distance d (the last sample up to it), for those riding behind. */
+function trackAt(trail: Track[], d: number): Track {
+  for (let i = trail.length - 1; i >= 0; i--) if (trail[i].d <= d) return trail[i];
+  return { d, y: 0, rot: 0 };
+}
+const BX_CONVOY = 128; // the leader further along, so the pack shows behind it
+/** A convoy: its rides (the leader first), and those a rider picked up may bring. */
+type Convoy = { bikes: MotoBike[]; pool: MotoBike[] };
+/** A province's road sign going by. */
+type Sign = { x: number; name: string; n: number };
+
 const LENS_ZOOM = 0.8; // a magnifier shows 25% more road…
 const MONSTER_ZOOM = 0.85; // … a Monster 18% more, both together ~47%
 
 type Phase = "pick" | "ready" | "playing" | "dead";
 /** On the road, above an obstacle: bá khí, or a magnet / magnifier. `y`: height above the road. */
-type Pickup = { kind: "orb" | "magnet" | "lens"; x: number; y: number; t: number; got?: boolean };
+type Pickup = { kind: "orb" | "magnet" | "lens" | "rider"; x: number; y: number; t: number; got?: boolean };
 /** A dog by the roadside (Exciter): caught on the way past. */
 type RoadDog = { x: number; big: boolean; t: number; got?: boolean };
 type Gear = Record<ShopItem, boolean>;
 const noGear = (): Gear => ({ motul: false, insure: false, michelin: false, redbull: false, monster: false });
-type Buffs = { earn: number; magnet: number; lens: number; insure: number; safe: number };
+type Buffs = { earn: number; magnet: number; lens: number; insure: number; safe: number; place: number };
+const NO_BUFFS: Buffs = { earn: 0, magnet: 0, lens: 0, insure: -1, safe: 0, place: 0 };
 type ObstacleKind = "cone" | "cones" | "barrier" | "tyres" | "pothole" | "nails" | "water" | "gate" | "truck" | "dog" | "buffalo" | "rock";
 type Obstacle = {
   kind: ObstacleKind;
@@ -198,7 +232,8 @@ const DEBRIS: Record<ObstacleKind, string[]> = {
 };
 
 /** My best on a bike, on this phone. */
-const localBestKey = (b: MotoBike) => `moto-best-${b}`;
+const localBestKey = (b: string) => `moto-best-${b}`;
+const BOARDS = Object.keys(SOLO_GAMES.moto.variants!); // every bike, and "doan"
 const LOCAL_BIKE = "moto-bike";
 const LOCAL_WALLET = "moto-wallet"; // a guest's bá khí and items
 const LOCAL_GEAR = "moto-gear"; // the items chosen for the next runs
@@ -536,13 +571,18 @@ export default function MotoGame({
   const [result, setResult] = useState<SoloResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [bests, setBests] = useState<Record<string, number>>(initialBests); // my record per bike
+  const bestsRef = useRef(bests);
+  useEffect(() => {
+    bestsRef.current = bests;
+  });
   const [tricks, setTricks] = useState(0);
   const [cdLeft, setCdLeft] = useState(0); // whole seconds before the skill is back
   const [skillOn, setSkillOn] = useState(false);
   const [quiz, setQuiz] = useState<Quiz | null>(null); // Kim Anh's question on screen
-  const [buffs, setBuffs] = useState<Buffs>({ earn: 0, magnet: 0, lens: 0, insure: -1, safe: 0 });
+  const [buffs, setBuffs] = useState<Buffs>(NO_BUFFS);
   const [gearOn, setGearOn] = useState<ShopItem[]>([]); // the items chosen for the next runs
   const [runGear, setRunGear] = useState<ShopItem[]>([]); // … used in this one
+  const [team, setTeam] = useState<MotoBike[] | null>(null); // leading a convoy: its rides
   const [revives, setRevives] = useState(0); // bought in this run: each next one costs 20% more
   // revived since the last run started: the server's count then needs resetting (true at first: a past visit may have left one)
   const revivedRef = useRef(true);
@@ -559,7 +599,14 @@ export default function MotoGame({
   const s = useRef({
     phase: "pick" as Phase,
     bike: "r15" as MotoBike, // ridden now
-    board: "r15" as MotoBike, // picked: records and ranking
+    pick: "r15" as MotoBike, // picked
+    board: "r15" as string, // the records and ranking the run counts for: the bike, or "doan"
+    convoy: null as Convoy | null, // leading a convoy
+    place: 0, // provinces crossed
+    nextPlace: PLACE_EVERY,
+    signs: [] as Sign[],
+    firstRider: true, // a convoy's first obstacle always has a rider over it
+    trail: [] as Track[], // where the leader was (its road, height, tilt): the convoy behind rides the same line
     y: 0, // height above the road
     vy: 0,
     rot: 0, // nose up = positive
@@ -617,13 +664,11 @@ export default function MotoGame({
     } catch {
       /* none */
     }
-    const local = Object.fromEntries(
-      (Object.keys(MOTO_BIKES) as MotoBike[]).map((b) => [b, Number(localStorage.getItem(localBestKey(b))) || 0]),
-    );
+    const local = Object.fromEntries(BOARDS.map((b) => [b, Number(localStorage.getItem(localBestKey(b))) || 0]));
     setTimeout(() => {
       if (saved && saved in MOTO_BIKES) setBike(saved as MotoBike);
       setGearOn(gear);
-      setBests((cur) => Object.fromEntries(Object.keys(MOTO_BIKES).map((b) => [b, Math.max(cur[b] ?? 0, local[b] ?? 0)])));
+      setBests((cur) => Object.fromEntries(BOARDS.map((b) => [b, Math.max(cur[b] ?? 0, local[b] ?? 0)])));
     }, 0);
   }, [initialBests]);
 
@@ -706,9 +751,20 @@ export default function MotoGame({
       immortal: 0,
       earn: 0,
       banked: 0,
+      place: 0,
+      nextPlace: PLACE_EVERY,
+      signs: [],
+      trail: [],
+      firstRider: true,
     });
-    s.current.bike = s.current.board;
-    setRiding(s.current.board);
+    const st = s.current;
+    if (st.convoy) st.convoy.bikes = [st.pick]; // each run sets out alone
+    // a convoy: a little more road in view, the leader further along, so all three show
+    BX = st.convoy ? BX_CONVOY : BX_SOLO;
+    st.zoom = st.zoomTo = st.convoy ? CONVOY_ZOOM : 1;
+    st.bike = st.pick;
+    setRiding(st.bike);
+    setTeam(st.convoy ? [...st.convoy.bikes] : null);
     setQuiz(null);
     setScore(0);
     setTricks(0);
@@ -716,12 +772,21 @@ export default function MotoGame({
     setSkillOn(false);
     setResult(null);
     setRunGear([]);
-    setBuffs({ earn: 0, magnet: 0, lens: 0, insure: -1, safe: 0 });
+    setBuffs(NO_BUFFS);
     setPhase("ready");
   }, []);
   // full screen while riding (where the browser allows it; the page covers the screen anyway)
-  const ride = () => {
-    s.current.board = bike;
+  /** `convoy`: lead one, picking up riders on the way (with rides at random, that I can ride). */
+  const ride = (lead = false) => {
+    const st = s.current;
+    const convoy = lead && bike !== "dibo"; // no convoy on foot
+    st.pick = bike;
+    st.board = convoy ? "doan" : bike;
+    st.convoy = null;
+    if (convoy) {
+      const pool = (Object.keys(MOTO_BIKES) as MotoBike[]).filter((b) => b !== "dibo" && (!isLockedRide(b) || wallet[b]));
+      st.convoy = { bikes: [bike], pool };
+    }
     toReady();
     document.documentElement.requestFullscreen?.().catch(() => {});
   };
@@ -815,9 +880,10 @@ export default function MotoGame({
       st.startedAt = st.bankedAt = Date.now();
       // one of each item chosen (and owned) goes into this run
       const p = purseRef.current;
-      const use = gearRef.current.filter((it) => p.ref.current.items[it] > 0);
+      // (no insurance when leading a convoy: it isn't used up either)
+      const use = gearRef.current.filter((it) => p.ref.current.items[it] > 0 && !(st.convoy && it === "insure"));
       st.gear = Object.fromEntries(SHOP_ITEMS.map((it) => [it, use.includes(it)])) as Gear;
-      st.mult = st.gear.motul ? 1.1 : 1;
+      st.mult = (st.gear.motul ? 1.1 : 1) * (st.convoy ? CONVOY_POINTS : 1);
       p.start(use, revivedRef.current);
       revivedRef.current = false;
       setRevives(0);
@@ -1280,7 +1346,7 @@ export default function MotoGame({
       if (p >= 600) pool.push("truck");
       if (p >= 800) pool.push("rock");
       const kind = pool[Math.floor(Math.random() * pool.length)];
-      const base = W + AHEAD;
+      const base = spawnEdge(st);
       // a gate or a truck needs a clear run up: no jump still in the air, no quick pair
       const lastEnd = Math.max(-Infinity, ...st.obstacles.map((o) => o.x + o.w));
       const x = kind === "gate" || kind === "truck" ? Math.max(base, lastEnd + st.speed * 0.8 + 60) : base;
@@ -1326,8 +1392,21 @@ export default function MotoGame({
       // (none on foot: bá khí only shows up once Vinh has handed over a ride)
       if (o.kind !== "gate" && o.kind !== "rock" && st.bike !== "dibo") {
         const r = Math.random();
-        const kind =
-          r < ORB_CHANCE ? "orb" : r < ORB_CHANCE + MAGNET_CHANCE ? "magnet" : r < ORB_CHANCE + MAGNET_CHANCE + LENS_CHANCE ? "lens" : null;
+        const orb = ORB_CHANCE * (st.convoy ? CONVOY_BK : 1); // a convoy finds less…
+        const rider = st.convoy && st.convoy.bikes.length < CONVOY_MAX ? RIDER_CHANCE : 0; // … and riders to pick up
+        const first = rider > 0 && st.firstRider;
+        st.firstRider = false;
+        const kind = first
+          ? "rider"
+          : r < orb
+            ? "orb"
+            : r < orb + rider
+              ? "rider"
+              : r < orb + rider + MAGNET_CHANCE
+                ? "magnet"
+                : r < orb + rider + MAGNET_CHANCE + LENS_CHANCE
+                  ? "lens"
+                  : null;
         const x0 = o.x + o.w / 2;
         const y0 = o.h + rand(70, 100);
         // bá khí in a pair over the obstacle (a little arc if there were more), the rest alone
@@ -1336,7 +1415,15 @@ export default function MotoGame({
             const off = i - (ORBS - 1) / 2;
             st.pickups.push({ kind, x: x0 + off * 26, y: y0 + 12 - Math.abs(off) * 12, t: i * 0.3 });
           }
-        else if (kind) st.pickups.push({ kind, x: x0, y: y0, t: 0 });
+        else if (kind === "rider" && !first) {
+          // after the first one riders come in twos (20%) or threes (5%) too, in a little arc like bá khí
+          const q = Math.random();
+          const n = q < RIDERS_3 ? 3 : q < RIDERS_3 + RIDERS_2 ? 2 : 1;
+          for (let i = 0; i < n; i++) {
+            const off = i - (n - 1) / 2;
+            st.pickups.push({ kind, x: x0 + off * 30, y: y0 + 12 - Math.abs(off) * 12, t: i * 0.3 });
+          }
+        } else if (kind) st.pickups.push({ kind, x: x0, y: y0, t: 0 });
       }
       // room to land and jump again, more at speed; sometimes a quick pair
       const after =
@@ -1468,7 +1555,8 @@ export default function MotoGame({
         // on foot nothing stops you, so it goes faster still, and much faster sprinting: Kim Anh in ~30 s at best
         const walk = st.bike === "dibo" ? (on ? WALK_SPRINT : WALK_PACE) : 1;
         const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (st.bike === "bicycle" && on ? 0.5 : 1) * walk;
-        if (pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
+        // (a convoy keeps one speed all the way)
+        if (!st.convoy && pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
         const dx = st.speed * pace * gdt;
         st.dist += dx;
         st.scroll += dx;
@@ -1478,6 +1566,10 @@ export default function MotoGame({
         // jump
         const g = st.holding && st.vy > 0 ? GRAVITY * HOLD_GRAVITY : GRAVITY;
         if (st.holding && st.vy > 0 && st.y > 0) st.holdT += gdt;
+        if (st.convoy) {
+          st.trail.push({ d: st.dist, y: st.y, rot: st.rot });
+          while (st.trail.length > 2 && st.trail[1].d < st.dist - FOLLOW_FIRST - FOLLOW_STEP * CONVOY_MAX) st.trail.shift();
+        }
         if (st.y > 0 || st.vy > 0) {
           st.vy -= g * gdt;
           st.y += st.vy * gdt;
@@ -1567,7 +1659,7 @@ export default function MotoGame({
             }
           }
         }
-        st.obstacles = st.obstacles.filter((o) => !o.gone && o.x + o.w > -20 && o.x < W + AHEAD + 200);
+        st.obstacles = st.obstacles.filter((o) => !o.gone && o.x + o.w > -20 && o.x < spawnEdge(st) + 600);
 
         /** Something hard in the way: the skills may save the ride. */
         const hit = (o: Obstacle, why: string) => {
@@ -1600,7 +1692,7 @@ export default function MotoGame({
             buzz(80);
             return;
           }
-          if (st.gear.insure && st.insureCd <= 0) {
+          if (st.gear.insure && st.insureCd <= 0 && !st.convoy) {
             // the insurance pays: nothing happened (but a jolt), and it needs a while before the next claim
             st.insureCd = INSURE_COOLDOWN;
             if (SMASHABLE.has(o.kind)) scatter(st, o);
@@ -1609,6 +1701,25 @@ export default function MotoGame({
             st.shake = 0.3;
             sfx.clang();
             buzz(80);
+            return;
+          }
+          if (st.convoy) {
+            // leading a convoy: the last ride drops out (the leader goes last: then it's over)
+            const c = st.convoy;
+            if (c.bikes.length <= 1) {
+              die(`${why} Đoàn tan rã! 🚩`);
+              return;
+            }
+            const lost = c.bikes.pop()!;
+            if (SMASHABLE.has(o.kind)) scatter(st, o);
+            else o.safe = true;
+            st.popups.push({ text: `${why} ${MOTO_BIKES[lost]} rớt khỏi đoàn`, x: W / 2, y: GROUND - 150, life: 1.6, color: "#fca5a5" });
+            burst(st, BX - FOLLOW_FIRST - FOLLOW_STEP * (c.bikes.length - 1), GROUND - 20, ["#f97316", "#fde68a"], 18);
+            st.shake = 0.35;
+            sfx.crash();
+            buzz([120, 50, 120]);
+            st.immortal = DROP_SAFE;
+            setTeam([...c.bikes]);
             return;
           }
           die(why);
@@ -1711,6 +1822,17 @@ export default function MotoGame({
               st.popups.push({ text: `+${COIN} ${BK}`, ...at, life: 0.9, color: "#c4b5fd" });
               burst(st, BX + 10, GROUND - pk.y, ["#c4b5fd", "#fde68a"], 8, 0.5);
               sfx.coin();
+            } else if (pk.kind === "rider") {
+              // a rider joins the convoy, on a ride at random (when it's full, they wave it by)
+              const c = st.convoy;
+              if (c && c.bikes.length < CONVOY_MAX) {
+                const nb = c.pool[Math.floor(Math.random() * c.pool.length)];
+                c.bikes.push(nb);
+                setTeam([...c.bikes]);
+                st.popups.push({ text: `🙋 +1 ${MOTO_BIKES[nb]} VÀO ĐOÀN`, ...at, life: 1.3, color: "#86efac" });
+                burst(st, BX - FOLLOW_FIRST, GROUND - 30, ["#86efac", "#fde68a"], 12, 0.6);
+                sfx.item();
+              }
             } else {
               const magnet = pk.kind === "magnet";
               if (magnet) st.magnet += PICKUP_TIME;
@@ -1726,6 +1848,8 @@ export default function MotoGame({
           }
         }
         st.pickups = st.pickups.filter((pk) => !pk.got && pk.x > -30);
+        for (const sg of st.signs) sg.x -= dx;
+        st.signs = st.signs.filter((sg) => sg.x > -120);
 
         // the Exciter's roadside dogs: caught on the way past
         if (st.bike === "exciter") {
@@ -1733,7 +1857,7 @@ export default function MotoGame({
           if (st.nextDog <= 0) {
             st.dogs.push({ x: view + 40, big: Math.random() < 0.3, t: 0 });
             // about one every 4 s, 13 bá khí on average: ~200 a minute on the Exciter
-            st.nextDog = st.speed * rand(2.5, 5.5);
+            st.nextDog = (st.speed * rand(2.5, 5.5)) / (st.convoy ? CONVOY_BK : 1);
           }
         }
         for (const d of st.dogs) {
@@ -1766,7 +1890,30 @@ export default function MotoGame({
           });
         }
         // every thousand points, Kim Anh steps onto the road with a sum (once the ride is on the road)
-        if (st.phase === "playing" && pointsOf(st) >= st.nextQuiz && st.y < 1 && st.vy <= 0 && !st.flipping) {
+        // leading a convoy: no Kim Anh, a province crossed every 500 points instead (63, Hà Giang to Cà Mau, then round again)
+        if (st.convoy && st.phase === "playing" && pointsOf(st) >= st.nextPlace) {
+          st.nextPlace += PLACE_EVERY;
+          st.place++;
+          const name = PROVINCES[(st.place - 1) % PROVINCES.length];
+          const lap = Math.floor((st.place - 1) / PROVINCES.length);
+          st.signs.push({ x: W / st.zoom + 30, name, n: st.place });
+          st.popups.push({ text: `📍 ĐÃ QUA ${name.toUpperCase()}`, x: W / 2, y: GROUND * 0.35, life: 2, color: "#86efac" });
+          st.earn += PLACE_BK;
+          st.popups.push({ text: `+${PLACE_BK} ${BK}`, x: BX, y: GROUND - st.y - 70, life: 1.2, color: "#c4b5fd" });
+          if ((st.place - 1) % PROVINCES.length === PROVINCES.length - 1)
+            st.popups.push({
+              text: `🏁 XONG ${PROVINCES.length} TỈNH${lap ? ` (VÒNG ${lap + 1})` : ""}!`,
+              x: W / 2,
+              y: GROUND * 0.35 + 30,
+              life: 2.5,
+            });
+          // the first time all the way: the Xuyên Việt badge (a record past 63 × 500 shows it from then on)
+          if (st.place === PROVINCES.length && !convoyReach(bestsRef.current.doan ?? 0).whole)
+            st.popups.push({ text: `${XUYEN_VIET} HUY HIỆU XUYÊN VIỆT!`, x: W / 2, y: GROUND * 0.35 + 64, life: 4, color: "#fcd34d" });
+          sfx.trick();
+          buzz(40);
+        }
+        if (!st.convoy && st.phase === "playing" && pointsOf(st) >= st.nextQuiz && st.y < 1 && st.vy <= 0 && !st.flipping) {
           st.nextQuiz += QUIZ_EVERY;
           for (const o of st.obstacles) {
             if (o.x < W) scatter(st, o);
@@ -1836,6 +1983,7 @@ export default function MotoGame({
         lens: Math.ceil(st.lens),
         insure: st.gear.insure ? Math.ceil(st.insureCd) : -1,
         safe: Math.ceil(st.immortal),
+        place: st.place,
       };
       const key = JSON.stringify(b);
       if (key !== hud.buffs) {
@@ -1843,7 +1991,10 @@ export default function MotoGame({
         setBuffs(b);
       }
       // seeing further: a magnifier, a Monster (both: further still)
-      const zoomTo = st.phase === "playing" ? (st.lens > 0 ? LENS_ZOOM : 1) * (st.gear.monster ? MONSTER_ZOOM : 1) : st.zoom;
+      const zoomTo =
+        st.phase === "playing"
+          ? (st.lens > 0 ? LENS_ZOOM : 1) * (st.gear.monster ? MONSTER_ZOOM : 1) * (st.convoy ? CONVOY_ZOOM : 1)
+          : st.zoom;
       if (st.phase === "playing" && zoomTo !== st.zoomTo) {
         // the view starts zooming: the road is cleared (in a puff), and nothing new comes until it has settled
         for (const o of st.obstacles) {
@@ -1960,6 +2111,30 @@ export default function MotoGame({
         ctx.restore();
       }
 
+      // provinces crossed (Dẫn đoàn): a green road sign by the far side of the road
+      for (const sg of st.signs) {
+        if (sg.x > W + 60) continue;
+        ctx.save();
+        ctx.fillStyle = "#d4d4d8";
+        ctx.fillRect(sg.x - 2, GROUND - 46, 4, 46);
+        ctx.font = "800 12px system-ui, sans-serif";
+        const bw = Math.max(70, ctx.measureText(sg.name).width + 16);
+        ctx.fillStyle = "#15803d";
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(sg.x - bw / 2, GROUND - 84, bw, 40, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.fillText(sg.name, sg.x, GROUND - 66);
+        ctx.font = "700 10px system-ui, sans-serif";
+        ctx.fillStyle = "#bbf7d0";
+        ctx.fillText(`📍 ${((sg.n - 1) % PROVINCES.length) + 1}/${PROVINCES.length}`, sg.x, GROUND - 52);
+        ctx.restore();
+      }
+
       for (const o of st.obstacles) if (o.x < W + 40) drawObstacle(o, lamp);
 
       // bá khí (a glowing violet crystal), magnets and magnifiers, bobbing
@@ -1969,7 +2144,10 @@ export default function MotoGame({
         ctx.save();
         ctx.translate(pk.x, py);
         const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
-        glow.addColorStop(0, pk.kind === "orb" ? "rgba(196,181,253,0.8)" : "rgba(253,230,138,0.8)");
+        glow.addColorStop(
+          0,
+          pk.kind === "orb" ? "rgba(196,181,253,0.8)" : pk.kind === "rider" ? "rgba(134,239,172,0.85)" : "rgba(253,230,138,0.8)",
+        );
         glow.addColorStop(1, "rgba(196,181,253,0)");
         ctx.fillStyle = glow;
         ctx.fillRect(-20, -20, 40, 40);
@@ -1990,7 +2168,7 @@ export default function MotoGame({
           ctx.fillRect(-1.5, -5, 3, 3);
         } else {
           ctx.fillStyle = "rgba(15,23,42,0.85)";
-          ctx.strokeStyle = "#fde68a";
+          ctx.strokeStyle = pk.kind === "rider" ? "#86efac" : "#fde68a";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(0, 0, 13, 0, TAU);
@@ -1999,7 +2177,7 @@ export default function MotoGame({
           ctx.font = "16px system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(pk.kind === "magnet" ? "🧲" : "🔍", 0, 1);
+          ctx.fillText(pk.kind === "magnet" ? "🧲" : pk.kind === "rider" ? "🙋" : "🔍", 0, 1);
           ctx.textBaseline = "alphabetic";
         }
         ctx.restore();
@@ -2077,6 +2255,28 @@ export default function MotoGame({
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
+      }
+
+      // leading a convoy: the pack behind (smaller, overlapping), each jumping where the leader jumped;
+      // the furthest back drawn first
+      if (st.convoy) {
+        const k = SCALE * FOLLOW_SCALE;
+        st.convoy.bikes
+          .slice(1)
+          .map((b, i) => [b, i] as const)
+          .reverse()
+          .forEach(([b, i]) => {
+            const back = FOLLOW_FIRST + FOLLOW_STEP * i;
+            const at = trackAt(st.trail, st.dist - back);
+            ctx.save();
+            ctx.globalAlpha = 0.85;
+            ctx.translate(BX - back, GROUND - at.y - 28 * k);
+            ctx.rotate(-at.rot);
+            ctx.translate(0, 28 * k);
+            ctx.scale(k, k);
+            drawBike(ctx, b, st.spin);
+            ctx.restore();
+          });
       }
 
       // the ride: rotate round its middle in the air, round the back wheel on the road
@@ -2174,7 +2374,11 @@ export default function MotoGame({
 
   /* ---------------------------------- screens ---------------------------------- */
 
-  const best = bests[bike] ?? 0;
+  // the board this run counts for: the bike, or the convoy's
+  const boardKey = team ? "doan" : bike;
+  const boardName = team ? MOTO_MODES.doan : MOTO_BIKES[bike];
+  const best = bests[boardKey] ?? 0;
+  const placeName = buffs.place > 0 ? PROVINCES[(buffs.place - 1) % PROVINCES.length] : "";
   const skill = MOTO_SKILLS[bike];
 
   if (phase === "pick") {
@@ -2273,9 +2477,28 @@ export default function MotoGame({
             )}
           </div>
         )}
-        <Button className="w-full !py-3.5 text-lg" onClick={ride} disabled={locked}>
+        <Button className="w-full !py-3.5 text-lg" onClick={() => ride()} disabled={locked}>
           {locked ? `🔒 ${MOTO_BIKES[bike]} chưa mở khoá` : bike === "dibo" ? "🚶 Lên đường bằng 2 cẳng" : `🏍️ Lên xe ${MOTO_BIKES[bike]}`}
         </Button>
+        {bike !== "dibo" && (
+          <button
+            type="button"
+            onClick={() => ride(true)}
+            disabled={locked}
+            className="w-full rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-600 px-4 py-3 text-left font-semibold text-white shadow-[0_0_18px_rgba(52,211,153,0.45)] ring-1 ring-emerald-300/60 transition active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-lg">🚩 Dẫn đoàn bằng {MOTO_BIKES[bike]}</span>
+              {convoyReach(bests.doan ?? 0).whole && (
+                <span className="shrink-0 rounded-full bg-amber-300/90 px-2 py-0.5 text-xs text-black">{XUYEN_VIET} Xuyên Việt</span>
+              )}
+            </span>
+            <span className="block text-xs font-normal text-white/85">
+              Đón 🙋 dọc đường thêm xe · {PROVINCES.length} tỉnh Hà Giang → Cà Mau · +{PLACE_BK} {BK} mỗi tỉnh
+              {bests.doan ? ` · xa nhất: ${convoyReach(bests.doan).name || "—"}` : ""}
+            </span>
+          </button>
+        )}
         {purse.note && <p className="text-center text-sm text-danger">{purse.note}</p>}
         <MotoShop wallet={wallet} gearOn={gearOn} onToggle={toggleGear} onBuy={buy} />
         <ul className="list-disc space-y-1 pl-5 text-sm text-ink/85">
@@ -2300,6 +2523,14 @@ export default function MotoGame({
             gặp Kim Anh. Sau đó Vinh 🧢 chặn đường hỏi “Sao lại gặp Kim Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới được nhận
             một xe ngẫu nhiên và chơi lại từ đầu bằng xe đó. 2 cẳng có bảng xếp hạng riêng, không tính vào bảng chung. Đi bộ thì chưa có bá
             khí, nhận xe rồi mới có.
+          </li>
+          <li>
+            <b>Dẫn đoàn</b> 🚩 (không dùng được với 2 cẳng): xuất phát một mình, nhảy lên đón người 🙋 lơ lửng trên vật cản (hiếm hơn bá
+            khí) để thêm một xe ngẫu nhiên vào đoàn, tối đa {CONVOY_MAX} xe. Mỗi lần đâm vật cản rớt một xe ở cuối; xe dẫn đoàn rớt sau
+            cùng, rớt nốt là thua. Không gặp Kim Anh: cứ {PLACE_EVERY} điểm qua một tỉnh, từ Hà Giang tới Cà Mau, đủ {PROVINCES.length}{" "}
+            tỉnh, mỗi tỉnh <b>+{PLACE_BK}</b> bá khí; lần đầu đi hết cả {PROVINCES.length} tỉnh nhận huy hiệu {XUYEN_VIET} Xuyên Việt. Xe
+            sau nhảy theo đúng đường xe dẫn. Tốc độ không tăng, điểm +20%, bá khí nhặt được ít hơn 60%, bảo hiểm không có tác dụng. Bảng xếp
+            hạng riêng, kèm tỉnh xa nhất.
           </li>
           <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
           <li>
@@ -2344,11 +2575,23 @@ export default function MotoGame({
         >
           ✕
         </button>
-        <span className="mt-2 text-sm font-semibold text-white/70">🏍️ {MOTO_BIKES[riding]}</span>
+        <span className="mt-2 text-sm font-semibold text-white/70">
+          {team ? "🚩" : "🏍️"} {MOTO_BIKES[riding]}
+        </span>
         <span className="flex-1" />
         <div className="text-right">
           <p className="font-mono text-3xl font-black tabular-nums text-white drop-shadow">{String(score).padStart(5, "0")}</p>
-          {best > 0 && <p className="text-xs text-white/60">Kỷ lục xe này: {best}</p>}
+          {best > 0 && (
+            <p className="text-xs text-white/60">
+              Kỷ lục {team ? "dẫn đoàn" : "xe này"}: {best}
+            </p>
+          )}
+          {team && (
+            <p className="text-sm font-semibold text-emerald-300 drop-shadow">
+              📍 {buffs.place}/{PROVINCES.length}
+              {placeName && ` · ${placeName}`}
+            </p>
+          )}
           {tricks > 0 && <p className="text-sm font-semibold text-amber-200">🤸 {tricks} cú nhào lộn</p>}
           <p className="text-sm font-bold text-violet-200 drop-shadow">
             {BK} {wallet.coins.toLocaleString("vi-VN")}
@@ -2363,6 +2606,12 @@ export default function MotoGame({
         className="pointer-events-none absolute left-2 flex flex-col items-start gap-1.5 text-sm font-semibold text-white"
         style={{ bottom: "45%" }}
       >
+        {/* the convoy: how many ride in it */}
+        {team && (
+          <span className="rounded-full bg-emerald-600/80 px-2 py-0.5 ring-1 ring-emerald-300/60">
+            🚩 Đoàn {team.length}/{CONVOY_MAX}
+          </span>
+        )}
         {buffs.magnet > 0 && <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">🧲 {buffs.magnet}s</span>}
         {buffs.lens > 0 && <span className="rounded-full bg-black/60 px-2 py-0.5 ring-1 ring-white/15">🔍 {buffs.lens}s</span>}
         {buffs.safe > 0 && <span className="rounded-full bg-violet-600/80 px-2 py-0.5 ring-1 ring-white/15">✨ bất tử {buffs.safe}s</span>}
@@ -2462,7 +2711,8 @@ export default function MotoGame({
 
       {phase === "ready" && (
         <div className="pointer-events-none absolute inset-x-0 top-[28%] space-y-1 text-center">
-          <p className="text-3xl font-black text-white drop-shadow">🏍️ {MOTO_BIKES[bike]}</p>
+          <p className="text-3xl font-black text-white drop-shadow">{team ? "🚩 Dẫn đoàn" : `🏍️ ${MOTO_BIKES[bike]}`}</p>
+          {team && <p className="text-sm font-semibold text-white/85">Nhảy lên đón 🙋 để thêm xe vào đoàn · từ Hà Giang tới Cà Mau</p>}
           <p className="animate-pulse text-lg font-semibold text-white/90">Chạm để chạy</p>
           <p className="text-sm text-white/75">
             Kỹ năng: {sk.icon} {sk.name} · nút tròn góc phải
@@ -2473,8 +2723,13 @@ export default function MotoGame({
       {phase === "dead" && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-6" onPointerDown={(e) => e.stopPropagation()}>
           <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
-            <p className="text-sm font-semibold uppercase tracking-wider text-dim">{MOTO_BIKES[bike]}</p>
+            <p className="text-sm font-semibold uppercase tracking-wider text-dim">{boardName}</p>
             <p className="text-6xl font-black text-gold">{score}</p>
+            {team && (
+              <p className="text-sm font-semibold text-emerald-300">
+                📍 Đã qua {buffs.place} tỉnh{placeName && ` · tới ${placeName}`}
+              </p>
+            )}
             {buffs.earn > 0 && (
               <p className="text-sm text-violet-200">
                 +{buffs.earn} bá khí ván này · đang có {BK} {wallet.coins.toLocaleString("vi-VN")}
@@ -2490,14 +2745,16 @@ export default function MotoGame({
               <p className="text-sm text-danger">{result.error}</p>
             ) : result ? (
               <div className="text-sm">
-                {result.record && <p className="font-bold text-ember">🎉 Kỷ lục mới với {MOTO_BIKES[bike]}!</p>}
+                {result.record && <p className="font-bold text-ember">🎉 Kỷ lục mới với {boardName}!</p>}
                 <p className="text-dim">
                   Tuần này: <b className="text-ink">{result.weekBest}</b>
                   {result.rank && <> · hạng {result.rank}</>} · Kỷ lục: <b className="text-ink">{result.best}</b>
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-dim">Kỷ lục xe này: {best}</p>
+              <p className="text-sm text-dim">
+                Kỷ lục {team ? "dẫn đoàn" : "xe này"}: {best}
+              </p>
             )}
             <div className="flex gap-2">
               <Button className="flex-1" onClick={toReady}>
@@ -2507,12 +2764,12 @@ export default function MotoGame({
                 Đổi xe
               </Button>
             </div>
-            {score > 0 && <InviteButton game="moto" score={score} ride={MOTO_BIKES[bike]} className="w-full" />}
+            {score > 0 && <InviteButton game="moto" score={score} ride={boardName} className="w-full" />}
             {guest ? (
               <GuestNote url={SOLO_GAMES.moto.url} />
             ) : (
-              <Link href={`${rankingUrl("moto")}?xe=${bike}`} className="block text-sm font-semibold text-gold">
-                🏆 Xếp hạng {MOTO_BIKES[bike]}
+              <Link href={`${rankingUrl("moto")}?xe=${boardKey}`} className="block text-sm font-semibold text-gold">
+                🏆 Xếp hạng {boardName}
               </Link>
             )}
           </div>

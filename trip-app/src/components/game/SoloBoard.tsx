@@ -1,5 +1,6 @@
 import Avatar from "@/components/Avatar";
 import type { SoloScore } from "@/lib/db/games";
+import { convoyReach, PROVINCES, XUYEN_VIET } from "@/lib/provinces";
 
 type Users = Map<string, { name: string; avatarUrl: string; status: string }>;
 
@@ -37,9 +38,11 @@ export default function SoloBoard({
             <span className="min-w-0 flex-1">
               <span className={`block truncate font-semibold ${mine ? "text-ember" : ""}`}>
                 {u?.name ?? "?"}
+                {r.variant === "doan" && convoyReach(r.best).whole && <span title="Xuyên Việt: đi hết 63 tỉnh"> {XUYEN_VIET}</span>}
                 {mine && <span className="text-xs font-normal text-dim"> (bạn)</span>}
               </span>
               {variants?.[r.variant] && <span className="block truncate text-xs text-dim">🏍️ {variants[r.variant]}</span>}
+              {r.variant === "doan" && <ConvoyReach score={r.best} />}
             </span>
             <b className={`tabular-nums ${i === 0 ? "text-2xl text-gold" : "text-lg text-gold/90"}`}>{r.best}</b>
           </li>
@@ -69,5 +72,17 @@ export function MyRank({ rows, me }: { rows: SoloScore[]; me: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Dẫn đoàn: the farthest province reached (from the score: one every 500 points). */
+function ConvoyReach({ score }: { score: number }) {
+  const r = convoyReach(score);
+  return (
+    <span className="block truncate text-xs text-emerald-300">
+      {r.n > 0
+        ? `📍 Xa nhất: ${r.name} (${r.n > PROVINCES.length ? `${r.n} tỉnh` : `${r.n}/${PROVINCES.length}`})`
+        : "📍 Chưa qua tỉnh nào"}
+    </span>
   );
 }
