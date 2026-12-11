@@ -102,9 +102,31 @@ const AHEAD = 260; // obstacles appear this far past the screen's edge (the GS's
 
 const GRAVITY = 2500; // px/s²
 const JUMP = 800; // px/s
-/** The rides with no tank: pedalled, wheeled, walked. */
-const NO_FUEL = new Set<MotoBike>(["bicycle", "wheelchair", "dibo"]);
-const OUT_OF_FUEL = "Hết xăng! ⛽";
+/** No tank on foot; pedalled or wheeled, the tank is the rider's strength, filled up with chicken drumsticks. */
+const NO_FUEL = new Set<MotoBike>(["dibo"]);
+const LEGS = new Set<MotoBike>(["bicycle", "wheelchair"]);
+/** What keeps a ride going: petrol, or (by its own strength) chicken. */
+const tankOf = (b: MotoBike) =>
+  LEGS.has(b)
+    ? {
+        icon: "🍗",
+        label: "Thể lực",
+        out: "Hết thể lực! 🥵",
+        full: "🍗 NO CĂNG!",
+        buy: "🍗 Ăn đùi gà",
+        need: "ăn đùi gà",
+        color: "#f59e0b",
+      }
+    : {
+        icon: "⛽",
+        label: "Nhiên liệu",
+        out: "Hết xăng! ⛽",
+        full: "⛽ ĐẦY BÌNH!",
+        buy: "⛽ Đổ đầy bình",
+        need: "đổ xăng",
+        color: "#22c55e",
+      };
+const OUT_OF = new Set([tankOf("bicycle").out, tankOf("r15").out]);
 const FUEL_Y = 34; // a can's height over the road: caught riding along (or flying low)
 const SUN_SPIN = 10; // s for the sun to turn once round
 const SUN_RAYS = [24, 13, 19, 11, 27, 15, 20, 12]; // the rays round it: how far each reaches past its edge
@@ -1228,7 +1250,7 @@ export default function MotoGame({
         });
       }
       st.popups.push({ text: why, x: BX + 40, y: GROUND - st.y - 70, life: 1.4 });
-      setDry(why === OUT_OF_FUEL);
+      setDry(OUT_OF.has(why));
       const final = pointsOf(st);
       const ms = Date.now() - st.startedAt;
       setScore(final);
@@ -1262,7 +1284,7 @@ export default function MotoGame({
     st.fuel = 1;
     st.nextFuel = st.dist / PX_PER_POINT + FUEL_TANK * FUEL_GAP;
     st.immortal = REVIVE_SAFE;
-    st.popups.push({ text: "ĐỔ ĐẦY BÌNH! ⛽", x: BX + 40, y: GROUND - 110, life: 1.4, color: "#fca5a5" });
+    st.popups.push({ text: tankOf(st.bike).full, x: BX + 40, y: GROUND - 110, life: 1.4, color: "#fca5a5" });
     sfx.item();
     setDry(false);
     setResult(null);
@@ -2648,7 +2670,7 @@ export default function MotoGame({
               st.nextFuel = road + FUEL_TANK * FUEL_GAP;
             }
           }
-          if (st.fuel <= 0) die(OUT_OF_FUEL);
+          if (st.fuel <= 0) die(tankOf(st.bike).out);
         }
         for (const o of st.obstacles) {
           o.t = (o.t ?? 0) + gdt;
@@ -2908,7 +2930,7 @@ export default function MotoGame({
               }
             } else if (pk.kind === "fuel") {
               st.fuel = 1;
-              st.popups.push({ text: "⛽ ĐẦY BÌNH!", ...at, life: 1.1, color: "#fca5a5" });
+              st.popups.push({ text: tankOf(st.bike).full, ...at, life: 1.1, color: "#fca5a5" });
               sfx.item();
             } else if (isBad(pk.kind)) {
               catchBad(st, pk.kind, at);
@@ -3064,7 +3086,7 @@ export default function MotoGame({
       skillRef.current?.style.setProperty("--p", String(1 - st.cd / sk.cooldown));
       if (fuelBar.current) {
         fuelBar.current.style.width = `${st.fuel * 100}%`;
-        fuelBar.current.style.background = st.fuel < 0.25 ? (Math.floor(now / 250) % 2 ? "#ef4444" : "#fca5a5") : "#22c55e";
+        fuelBar.current.style.background = st.fuel < 0.25 ? (Math.floor(now / 250) % 2 ? "#ef4444" : "#fca5a5") : tankOf(st.bike).color;
       }
       const b: Buffs = {
         earn: Math.floor(st.earn),
@@ -3343,7 +3365,7 @@ export default function MotoGame({
           ctx.font = "16px system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(pk.kind === "rider" ? "🙋" : pk.kind === "fuel" ? "⛽" : ITEMS[pk.kind].icon, 0, 1);
+          ctx.fillText(pk.kind === "rider" ? "🙋" : pk.kind === "fuel" ? tankOf(st.bike).icon : ITEMS[pk.kind].icon, 0, 1);
           ctx.textBaseline = "alphabetic";
         }
         ctx.restore();
@@ -3790,7 +3812,8 @@ export default function MotoGame({
               <b>Xăng</b> ⛽: thanh nhiên liệu dưới tên xe cạn dần theo quãng đường, đầy bình đi được {FUEL_TANK} điểm đường. Ăn{" "}
               <b>bình xăng</b> ⛽ trên đường (sát mặt đường, cứ chạy là ăn) thì đầy lại; các bình cách nhau vừa đủ để tới bình sau, nên ăn
               trượt một bình là hết xăng giữa đường: bỏ <b>{FUEL_COST}</b> bá khí đổ đầy bình để chạy tiếp, không thì thua. Xe đạp, xe lăn
-              và 2 cẳng không cần xăng.
+              không cần xăng mà cần <b>thể lực</b> 🍗: cùng cách đó, nạp bằng <b>đùi gà</b> 🍗 trên đường (hết thể lực thì {FUEL_COST} bá
+              khí một cái đùi gà). 2 cẳng không cần gì.
             </li>
             <li>
               Bị đâm thì bỏ bá khí để <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Lần đầu <b>{reviveCost(0)}</b> bá khí,
@@ -3833,10 +3856,10 @@ export default function MotoGame({
           <span className="text-sm font-semibold text-white/70">
             {team ? "🚩" : "🏍️"} {MOTO_BIKES[riding]}
           </span>
-          {/* the tank */}
+          {/* the tank (or the rider's strength) */}
           {!NO_FUEL.has(riding) && (
-            <div className="flex items-center gap-1" aria-label="Nhiên liệu">
-              <span className="text-xs">⛽</span>
+            <div className="flex items-center gap-1" aria-label={tankOf(riding).label}>
+              <span className="text-xs">{tankOf(riding).icon}</span>
               <div className="h-2 w-20 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/25">
                 <div ref={fuelBar} className="h-full rounded-full" style={{ width: "100%", background: "#22c55e" }} />
               </div>
@@ -4107,9 +4130,13 @@ export default function MotoGame({
             {dry ? (
               <>
                 <Button className="w-full !bg-red-600" onClick={refuel} disabled={wallet.coins < FUEL_COST}>
-                  ⛽ Đổ đầy bình ({FUEL_COST} {BK})
+                  {tankOf(riding).buy} ({FUEL_COST} {BK})
                 </Button>
-                {wallet.coins < FUEL_COST && <p className="-mt-2 text-xs text-dim">Cần {FUEL_COST} bá khí để đổ xăng</p>}
+                {wallet.coins < FUEL_COST && (
+                  <p className="-mt-2 text-xs text-dim">
+                    Cần {FUEL_COST} bá khí để {tankOf(riding).need}
+                  </p>
+                )}
               </>
             ) : (
               <>
