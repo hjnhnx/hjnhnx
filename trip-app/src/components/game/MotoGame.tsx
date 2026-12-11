@@ -3544,7 +3544,7 @@ export default function MotoGame({
             <li>
               Từ <b>{BAD_FROM}</b> điểm có thêm <b>vật phẩm xấu</b> (vòng đỏ), mỗi cái {BAD_TIME} giây, nhảy né hoặc có khiên 🛡️ thì không
               sao: <b>say xỉn</b> 🍺 (màn hình chao, nhảy trễ một nhịp; có Bò húc thì không say), <b>hỏng IC</b> 🔧 (không dùng được kỹ
-              năng, hồi chiêu đứng yên; có Motul thì chỉ {IC_MOTUL_TIME} giây), <b>lốp non</b> 🎈 (nhảy thấp hơn 30%, không nhào lộn được;
+              năng, hồi chiêu đứng yên; có Motul thì chỉ {IC_MOTUL_TIME} giây), <b>lốp non</b> 🎈 (nhảy thấp hơn 20%, không nhào lộn được;
               có lốp Michelin thì không sao), <b>phạt nguội</b> 🚓 (bá khí nhặt được không tính; bảo hiểm sẵn sàng thì nộp phạt thay). Kim
               Anh không bao giờ tặng vật phẩm xấu.
             </li>

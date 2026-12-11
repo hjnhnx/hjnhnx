@@ -474,8 +474,8 @@ export const MEMBER: Section[] = [
             hình), kính lúp 🔍 (nhìn xa hơn) và chong chóng tre 🚁 (xe bay cao, giữ tay để hạ thấp ăn bá khí, va vật cản vẫn bị tính), mỗi
             món 15 giây; khiên 🛡️ (hất văng mọi vật cản, nhưng không nhào lộn được), mưa bá khí 🌧️ (mọi vật cản biến thành 5 bá khí, mỗi
             viên +5) và x2 (điểm, bá khí gấp đôi), mỗi món 8 giây. Ăn trùng thì thời gian về lại từ đầu. Từ 700 điểm có thêm vật phẩm xấu
-            (vòng đỏ, mỗi cái 6 giây; né được hoặc khiên chặn được): say xỉn 🍺 (màn hình chao, nhảy trễ; Bò húc chặn), hỏng IC 🔧 (không có
-            kỹ năng, hồi chiêu đứng yên; Motul rút còn 2 giây), lốp non 🎈 (nhảy thấp 30%, không nhào lộn; Michelin chặn), phạt nguội 🚓 (bá
+            (vòng đỏ, mỗi cái 5 giây; né được hoặc khiên chặn được): say xỉn 🍺 (màn hình chao, nhảy trễ; Bò húc chặn), hỏng IC 🔧 (không có
+            kỹ năng, hồi chiêu đứng yên; Motul rút còn 2 giây), lốp non 🎈 (nhảy thấp 20%, không nhào lộn; Michelin chặn), phạt nguội 🚓 (bá
             khí nhặt được không tính; bảo hiểm nộp thay). Kim Anh không tặng vật phẩm xấu. Mỗi cú giữ tay nhảy cao được thêm +1 bá khí, mỗi
             cú nhào lộn +5 bá khí (+15 nếu có lốp Michelin). Bị đâm thì bỏ bá khí để <B>hồi sinh</B>, chạy tiếp và bất tử 3 giây: lần đầu
             150, mỗi lần sau trong cùng ván đắt hơn 20%. Cửa hàng bán Motul (điểm +10%), bảo hiểm (đâm không sao, hồi 25 giây), lốp Michelin

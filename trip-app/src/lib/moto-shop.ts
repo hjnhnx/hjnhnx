@@ -49,11 +49,11 @@ export const FLY_CHANCE = ITEM_CHANCE;
 export const RAIN_CHANCE = ITEM_CHANCE;
 export const DOUBLE_CHANCE = ITEM_CHANCE;
 // the bad ones, among the good ones (from 700 points on, and never from Kim Anh): each lasts BAD_TIME s
-export const BAD_TIME = 6;
+export const BAD_TIME = 5;
 export const BAD_FROM = 700; // points
 export const DRUNK_LAG = 0.15; // 🍺 drunk: s each jump comes late (none on a Red Bull)
 export const IC_MOTUL_TIME = 2; // 🔧 the IC broken: no skill, its cooldown stands still (2 s with Motul)
-export const SOFT_JUMP = 0.7; // 🎈 a soft tyre: jumps this high, no flips (none on Michelin)
+export const SOFT_JUMP = 0.8; // 🎈 a soft tyre: jumps this high, no flips (none on Michelin)
 // 🚓 a speeding fine: no bá khí for its time (the insurance pays it, using up a claim)
 
 /** The most an honest run can bank: per second since the last bank (or purchase), and a little slack. */
