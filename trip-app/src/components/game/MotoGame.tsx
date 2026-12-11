@@ -90,6 +90,7 @@ const AHEAD = 260; // obstacles appear this far past the screen's edge (the GS's
 
 const GRAVITY = 2500; // px/s²
 const JUMP = 800; // px/s
+const SUN_SPIN = 10; // s for the sun to turn once round
 const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a higher jump
 const FLIP_TIME = 0.5; // s for a full backflip
 const SPEED_MIN = 320;
@@ -2959,7 +2960,10 @@ export default function MotoGame({
         ctx.beginPath();
         ctx.arc(sunX, sunY, SUN_R, 0, TAU);
         ctx.clip();
-        ctx.drawImage(sunFace, sunX - SUN_R, sunY - SUN_R, SUN_R * 2, SUN_R * 2);
+        // turning round, once every SUN_SPIN s
+        ctx.translate(sunX, sunY);
+        ctx.rotate(((now / 1000 / SUN_SPIN) % 1) * TAU);
+        ctx.drawImage(sunFace, -SUN_R, -SUN_R, SUN_R * 2, SUN_R * 2);
         ctx.restore();
       }
       ctx.restore();
