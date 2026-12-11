@@ -86,8 +86,8 @@ const SCALE = 0.95; // bike drawing scale
 const RIDER_H = 68; // the ride's height with its rider, in drawing units
 // up in the sky, from SKY_FROM points: a flock of birds or a little plane every so often, out of reach of a plain jump
 // (a jump held high, a jump off a truck, the propeller can meet them: a crash like any other)
-const SKY_FROM = 500;
-const SKY_EVERY: [number, number] = [15, 25]; // s between them
+const SKY_FROM = 300;
+const SKY_EVERY: [number, number] = [7.5, 12.5]; // s between them
 const PLANE_SHARE = 0.3;
 const BIRD_ALT: [number, number] = [215, 265];
 const PLANE_ALT: [number, number] = [230, 280];
