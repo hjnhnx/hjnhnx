@@ -93,6 +93,7 @@ const JUMP = 800; // px/s
 const SUN_SPIN = 10; // s for the sun to turn once round
 const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a higher jump
 const FLIP_TIME = 0.5; // s for a full backflip
+const FLIP_LIFT = 300; // px/s up, starting the first flip of a jump
 const SPEED_MIN = 320;
 const SPEED_MAX = 680;
 const SPEED_GAIN = 1.3; // px/s faster every second of day, once past FAST_FROM points: top speed ~277 s of day later
@@ -1276,6 +1277,8 @@ export default function MotoGame({
     } else if (!st.flipping && st.y > st.floor + 12 && st.guard <= 0 && st.soft <= 0) {
       // (no flips behind a shield, nor on a soft tyre)
       st.flipping = true;
+      // the first flip of a jump lifts the ride a little (not a flip on the spot)
+      if (st.flips === 0) st.vy = Math.min(JUMP, Math.max(st.vy, 0) + FLIP_LIFT);
       sfx.flip();
     }
   }, [sfx, jump]);
