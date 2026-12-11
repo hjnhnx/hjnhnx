@@ -73,20 +73,20 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
   redbull: {
     name: "Bò húc",
     icon: "🐂",
-    price: 100,
-    desc: "Tỉnh táo 6 tiếng: không gặp đinh trên đường, Kim Anh cho 10 giây để trả lời.",
+    price: 120,
+    desc: "Tỉnh táo 6 tiếng: không gặp đinh trên đường. Câu đố của Kim Anh dễ hơn: 10 giây để trả lời, câu đố màu chỉ 3 lựa chọn, cốc trộn chậm hơn 30%.",
   },
   monster: {
     name: "Monster",
     icon: "🧃",
-    price: 160,
+    price: 140,
     desc: "Tỉnh táo 10 tiếng: nhìn xa hơn (cộng dồn với kính lúp), sương mù mờ đi một nửa.",
   },
   lamp: {
     name: "Đèn trợ sáng giá rẻ",
     icon: "🔦",
     price: 85,
-    desc: "Tự bật khi sương mù xuống (5 giây, xua sạch sương) và khi trời tối (10 giây, bớt tối nhiều). Kém đèn của R 1250 GS một chút.",
+    desc: "Tự bật khi sương mù xuống (5 giây, xua sạch sương) và khi trời tối (10 giây, bớt tối nhiều). Kém đèn của R 1250 GS một chút. Đi R 1250 GS thì không bật và không bị trừ.",
   },
   pact: {
     name: "Khế ước quỷ dữ",

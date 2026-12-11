@@ -243,8 +243,10 @@ type Quiz = {
   choices: (number | string)[];
   /** color: the ink */
   color?: string;
-  /** cups: the swaps, slot with slot, in order */
+  /** cups: the swaps, slot with slot, in order… */
   swaps?: [number, number][];
+  /** … each this long (s) */
+  swap?: number;
   /** what was right, when it wasn't picked */
   reveal?: string;
 };
@@ -273,10 +275,10 @@ const randomRide = (): MotoBike => {
   return rides[Math.floor(Math.random() * rides.length)];
 };
 
-/** Kim Anh's question: a sum, a colour or the cups, at random. */
-function makeQuiz(): Quiz {
+/** Kim Anh's question: a sum, a colour or the cups, at random (easier on a Red Bull: 3 colours, the cups slower). */
+function makeQuiz(redbull = false): Quiz {
   const r = Math.random();
-  return r < 1 / 3 ? makeSum() : r < 2 / 3 ? makeColor() : makeCups();
+  return r < 1 / 3 ? makeSum() : r < 2 / 3 ? makeColor(redbull ? 3 : 4) : makeCups(redbull ? CUP_SWAP / REDBULL_CUPS : CUP_SWAP);
 }
 
 const COLORS = [
@@ -291,9 +293,9 @@ const COLORS = [
 const shuffled = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
 
 /** A colour's name, written in another colour's ink: which ink? (as in Chuyền lốp) */
-function makeColor(): Quiz {
+function makeColor(n = 4): Quiz {
   const [word, ink, ...rest] = shuffled(COLORS);
-  const choices = shuffled([ink, word, rest[0], rest[1]]).map((c) => c.name);
+  const choices = shuffled([ink, word, ...rest.slice(0, n - 2)]).map((c) => c.name);
   return { who: "kim", kind: "color", text: word.name, color: ink.hex, answer: ink.name, choices, reveal: `màu ${ink.name}` };
 }
 
@@ -303,8 +305,10 @@ const CUP_LIFT = 1.4; // s the key shows under its cup…
 const CUP_DROP = 0.4; // … the cup coming down over it…
 const CUP_SWAP = 0.45; // … each swap (not too fast)…
 const CUP_SWAPS = 7; // … this many
-const CUP_SHOW = CUP_LIFT + CUP_DROP + CUP_SWAP * CUP_SWAPS; // then the time to answer starts
-function makeCups(): Quiz {
+const REDBULL_CUPS = 0.7; // (70% as fast on a Red Bull)
+/** When the cups stop, and the time to answer starts. */
+const cupShow = (q: Quiz) => CUP_LIFT + CUP_DROP + (q.swap ?? CUP_SWAP) * CUP_SWAPS;
+function makeCups(swap = CUP_SWAP): Quiz {
   const key = Math.floor(Math.random() * CUPS);
   const swaps: [number, number][] = [];
   for (let i = 0; i < CUP_SWAPS; i++) {
@@ -322,6 +326,7 @@ function makeCups(): Quiz {
     answer: key,
     choices: slots,
     swaps,
+    swap,
     reveal: `ở cốc số ${slots.indexOf(key) + 1}`,
   };
 }
@@ -655,10 +660,11 @@ function CupShuffle({ quiz, clock, onPick }: { quiz: Quiz; clock: () => number; 
       const lift = Array<number>(CUPS).fill(0);
       const x = Array<number>(CUPS).fill(0);
       const keyCup = Number(quiz.answer);
+      const SWAP = quiz.swap ?? CUP_SWAP;
       if (t < CUP_LIFT) lift[keyCup] = 1;
       else if (t < CUP_LIFT + CUP_DROP) lift[keyCup] = 1 - (t - CUP_LIFT) / CUP_DROP;
       const into = Math.max(0, t - CUP_LIFT - CUP_DROP);
-      const done = Math.min(swaps.length, Math.floor(into / CUP_SWAP));
+      const done = Math.min(swaps.length, Math.floor(into / SWAP));
       const at = (place: number) => slot.indexOf(place);
       for (let i = 0; i < done; i++) {
         const [a, b] = swaps[i];
@@ -670,7 +676,7 @@ function CupShuffle({ quiz, clock, onPick }: { quiz: Quiz; clock: () => number; 
       for (let c = 0; c < CUPS; c++) x[c] = slot[c] * STEP;
       const arc = Array<number>(CUPS).fill(0);
       if (done < swaps.length && into > 0) {
-        const f = (into - done * CUP_SWAP) / CUP_SWAP;
+        const f = (into - done * SWAP) / SWAP;
         const e = f * f * (3 - 2 * f); // eased
         const [a, b] = swaps[done];
         const ca = at(a);
@@ -687,7 +693,7 @@ function CupShuffle({ quiz, clock, onPick }: { quiz: Quiz; clock: () => number; 
         key.current.style.transform = `translateX(${keyCup * STEP}px)`;
         key.current.style.opacity = t < CUP_LIFT + CUP_DROP ? "1" : "0";
       }
-      if (hint.current) hint.current.textContent = t < CUP_LIFT ? "Nhìn kỹ chìa khoá…" : t < CUP_SHOW ? "Đang trộn…" : "Chọn một cốc!";
+      if (hint.current) hint.current.textContent = t < CUP_LIFT ? "Nhìn kỹ chìa khoá…" : t < cupShow(quiz) ? "Đang trộn…" : "Chọn một cốc!";
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -711,7 +717,7 @@ function CupShuffle({ quiz, clock, onPick }: { quiz: Quiz; clock: () => number; 
             onPointerDown={(e) => {
               e.stopPropagation();
               e.preventDefault();
-              if (clock() >= CUP_SHOW) onPick(c);
+              if (clock() >= cupShow(quiz)) onPick(c);
             }}
             className="absolute bottom-0 left-0 h-14 w-11 bg-gradient-to-b from-rose-400 to-rose-700 shadow-lg active:brightness-125"
             style={{ clipPath: "polygon(18% 0, 82% 0, 100% 100%, 0 100%)", borderRadius: "6px 6px 2px 2px" }}
@@ -1209,7 +1215,10 @@ export default function MotoGame({
       // one of each item chosen (and owned) goes into this run
       const p = purseRef.current;
       // (no insurance when leading a convoy: it isn't used up either)
-      const use = gearRef.current.filter((it) => p.ref.current.items[it] > 0 && !(st.convoy && it === "insure"));
+      // (nor the cheap lamp on the R 1250 GS, which has its own)
+      const use = gearRef.current.filter(
+        (it) => p.ref.current.items[it] > 0 && !(st.convoy && it === "insure") && !(st.bike === "gs1250" && it === "lamp"),
+      );
       st.gear = Object.fromEntries(SHOP_ITEMS.map((it) => [it, use.includes(it)])) as Gear;
       st.mult =
         (st.gear.motul ? 1.1 : 1) *
@@ -1378,7 +1387,7 @@ export default function MotoGame({
         return;
       }
       if (kim?.quiz && kim.stage === "ask" && /^Digit[1-5]$/.test(e.code)) {
-        if (kim.quiz.kind === "cups" && kim.t < CUP_SHOW) return; // (still shuffling)
+        if (kim.quiz.kind === "cups" && kim.t < cupShow(kim.quiz)) return; // (still shuffling)
         const c = kim.quiz.choices[Number(e.code.slice(5)) - 1];
         if (c !== undefined) answer(c);
         return;
@@ -1960,7 +1969,7 @@ export default function MotoGame({
         st.fog = 6;
         st.fogCd = 22;
         st.popups.push({ text: "SƯƠNG MÙ! 🌫️", x: W / 2, y: GROUND * 0.4, life: 1.6, color: "#e5e7eb" });
-        if (st.gear.lamp) {
+        if (st.gear.lamp && st.bike !== "gs1250") {
           st.cheapLamp = Math.max(st.cheapLamp, CHEAP_LAMP_FOG);
           st.popups.push({ text: "🔦 BẬT ĐÈN!", x: BX + 40, y: GROUND - 120, life: 1.2, color: "#fde047" });
         }
@@ -2106,7 +2115,7 @@ export default function MotoGame({
           if (kim.t >= KIM_IN) {
             kim.stage = "ask";
             kim.t = 0;
-            kim.left = quizTime + (kim.quiz?.kind === "cups" ? CUP_SHOW : 0); // (the clock starts once the cups stop)
+            kim.left = quizTime + (kim.quiz?.kind === "cups" ? cupShow(kim.quiz) : 0); // (the clock starts once the cups stop)
             setQuiz(kim.quiz ?? null);
             sfx.ready();
             buzz(40);
@@ -2252,7 +2261,7 @@ export default function MotoGame({
         // day and night (the cheap lamp comes on as night falls); no speeding up at night
         st.dayT += dt; // (it stands still while paused, and while Kim Anh is there)
         const isNight = st.dayT % (DAY_LENGTH + NIGHT_LENGTH) >= DAY_LENGTH;
-        if (isNight && !st.isNight && st.gear.lamp) {
+        if (isNight && !st.isNight && st.gear.lamp && st.bike !== "gs1250") {
           st.cheapLamp = Math.max(st.cheapLamp, CHEAP_LAMP_NIGHT);
           st.popups.push({ text: "🔦 BẬT ĐÈN!", x: BX + 40, y: GROUND - 120, life: 1.2, color: "#fde047" });
         }
@@ -2700,7 +2709,7 @@ export default function MotoGame({
           st.holding = false;
           st.wheelie = 0;
           st.rot = 0;
-          st.kim = { who: "kim", stage: "in", t: 0, x: W + 40, quiz: makeQuiz(), left: quizTime, hit: false };
+          st.kim = { who: "kim", stage: "in", t: 0, x: W + 40, quiz: makeQuiz(st.gear.redbull), left: quizTime, hit: false };
         }
         if (st.phase === "playing" && (st.bike === "dibo" || dt === 0))
           sfx.engine(null); // no engine on foot (nor while paused)
