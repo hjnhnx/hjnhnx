@@ -982,6 +982,7 @@ export default function MotoGame({
     soft: 0,
     fine: 0,
     lateJump: -1, // drunk: s until the jump pressed comes (-1: none)
+    flipNext: false, // pressed again mid-flip
     zoom: 1, // the view: < 1 shows more road…
     zoomTo: 1, // … going towards this
     gear: noGear(), // the shop's items in use this run
@@ -1097,6 +1098,7 @@ export default function MotoGame({
       soft: 0,
       fine: 0,
       lateJump: -1,
+      flipNext: false,
       gear: noGear(),
       zoom: 1,
       zoomTo: 1,
@@ -1221,6 +1223,7 @@ export default function MotoGame({
       wheelie: 0,
       shake: 0,
       lateJump: -1,
+      flipNext: false,
     });
     if (overCrack(st)) st.y = BRIDGE_H; // back up on the bridge, not down in the crack
     st.immortal = REVIVE_SAFE;
@@ -1237,6 +1240,7 @@ export default function MotoGame({
       const st = s.current;
       st.vy = JUMP * power * (st.soft > 0 ? SOFT_JUMP : 1); // (a soft tyre: lower)
       st.flips = 0;
+      st.flipNext = false;
       st.holdT = 0;
       st.wheelie = 0;
       sfx.jump();
@@ -1274,7 +1278,9 @@ export default function MotoGame({
     if (st.y <= st.floor + 0.5 && st.vy <= 0) {
       if (st.drunk <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
       else if (st.lateJump < 0) st.lateJump = DRUNK_LAG; // drunk: it comes a moment late
-    } else if (!st.flipping && st.y > st.floor + 12 && st.guard <= 0 && st.soft <= 0) {
+    } else if (st.flipping) {
+      st.flipNext = true; // pressed again mid-flip: another one straight after
+    } else if (st.y > st.floor + 12 && st.guard <= 0 && st.soft <= 0) {
       // (no flips behind a shield, nor on a soft tyre)
       st.flipping = true;
       // the first flip of a jump lifts the ride a little (not a flip on the spot)
@@ -2371,8 +2377,11 @@ export default function MotoGame({
             st.rot += (TAU / FLIP_TIME) * gdt;
             if (st.rot >= TAU) {
               st.rot -= TAU;
-              st.flipping = false;
               st.flips++;
+              // another one pressed for while this one turned: on it goes (if there's still air under it)
+              st.flipping = st.flipNext && st.y > st.floor + 12 && st.guard <= 0 && st.soft <= 0;
+              st.flipNext = false;
+              if (st.flipping) sfx.flip();
             }
           } else {
             // bốc đầu on the way up, nose down on the way down (the MT-15 on its skill stays up on the back wheel)
@@ -2388,6 +2397,7 @@ export default function MotoGame({
               st.flipping = false;
               st.flips++;
             }
+            st.flipNext = false;
             for (let i = 0; i < 8; i++) {
               st.particles.push({
                 x: BX - 20,
