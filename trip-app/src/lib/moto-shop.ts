@@ -41,12 +41,20 @@ export const RAIN_BK = 5; // each bá khí an obstacle turns into, in the rain (
 // (bá khí above about every other obstacle, 2 side by side; each of the items about once a minute).
 export const ORB_CHANCE = 0.528;
 export const ORBS = 2; // bá khí comes in pairs
-export const MAGNET_CHANCE = 0.0198;
-export const LENS_CHANCE = 0.0198;
-export const SHIELD_CHANCE = 0.0198;
-export const FLY_CHANCE = 0.0198;
-export const RAIN_CHANCE = 0.0198;
-export const DOUBLE_CHANCE = 0.0198;
+export const ITEM_CHANCE = 0.0198 * 1.1; // each item, good or bad
+export const MAGNET_CHANCE = ITEM_CHANCE;
+export const LENS_CHANCE = ITEM_CHANCE;
+export const SHIELD_CHANCE = ITEM_CHANCE;
+export const FLY_CHANCE = ITEM_CHANCE;
+export const RAIN_CHANCE = ITEM_CHANCE;
+export const DOUBLE_CHANCE = ITEM_CHANCE;
+// the bad ones, among the good ones (from 700 points on, and never from Kim Anh): each lasts BAD_TIME s
+export const BAD_TIME = 6;
+export const BAD_FROM = 700; // points
+export const DRUNK_LAG = 0.15; // 🍺 drunk: s each jump comes late (none on a Red Bull)
+export const IC_MOTUL_TIME = 2; // 🔧 the IC broken: no skill, its cooldown stands still (2 s with Motul)
+export const SOFT_JUMP = 0.7; // 🎈 a soft tyre: jumps this high, no flips (none on Michelin)
+// 🚓 a speeding fine: no bá khí for its time (the insurance pays it, using up a claim)
 
 /** The most an honest run can bank: per second since the last bank (or purchase), and a little slack. */
 export const EARN_PER_SECOND = 90; // (room for flips on Michelin tyres, or a rain of bá khí, under an x2)
@@ -92,7 +100,7 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
     name: "Khế ước quỷ dữ",
     icon: "📜",
     price: 888,
-    desc: "Không còn vật phẩm nào xuất hiện (cả quà của Kim Anh), nhưng điểm x2, bá khí x1,5. Hồi sinh đắt hơn 30%.",
+    desc: "Không còn vật phẩm tốt nào xuất hiện (cả quà của Kim Anh; vật phẩm xấu vẫn có), nhưng điểm x2, bá khí x1,5. Hồi sinh đắt hơn 30%.",
   },
 };
 export const SHOP_ITEMS = Object.keys(SHOP) as ShopItem[];

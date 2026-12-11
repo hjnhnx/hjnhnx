@@ -25,7 +25,13 @@ import {
   INSURE_COOLDOWN,
   MICHELIN_FLIP_BK,
   MICHELIN_FLIP_POINTS,
+  BAD_FROM,
+  BAD_TIME,
   DOUBLE_CHANCE,
+  DRUNK_LAG,
+  IC_MOTUL_TIME,
+  ITEM_CHANCE,
+  SOFT_JUMP,
   FLY_CHANCE,
   LENS_CHANCE,
   MAGNET_CHANCE,
@@ -176,12 +182,21 @@ const ITEMS = {
   fly: { icon: "🚁", name: "CHONG CHÓNG TRE", time: PICKUP_TIME, chance: FLY_CHANCE },
   rain: { icon: "🌧️", name: "MƯA BÁ KHÍ", time: SHORT_PICKUP_TIME, chance: RAIN_CHANCE },
   double: { icon: "x2", name: "NHÂN ĐÔI", time: SHORT_PICKUP_TIME, chance: DOUBLE_CHANCE },
+  // the bad ones (`bad`): avoided by jumping round them, knocked away by a shield, each one undone by one of the shop's items
+  drunk: { icon: "🍺", name: "SAY XỈN", time: BAD_TIME, chance: ITEM_CHANCE, bad: true },
+  ic: { icon: "🔧", name: "HỎNG IC", time: BAD_TIME, chance: ITEM_CHANCE, bad: true },
+  soft: { icon: "🎈", name: "LỐP NON", time: BAD_TIME, chance: ITEM_CHANCE, bad: true },
+  fine: { icon: "🚓", name: "PHẠT NGUỘI", time: BAD_TIME, chance: ITEM_CHANCE, bad: true },
 } as const;
 type ItemKind = keyof typeof ITEMS;
+const isBad = (k: ItemKind) => "bad" in ITEMS[k];
 const PICK_TIME = 6; // s to choose Kim Anh's present
 const GIFT_BK = 100; // … bá khí instead of an item
 const RESUME_TIME = 3; // s of countdown before a paused run goes on
 const ITEM_KINDS = Object.keys(ITEMS) as ItemKind[];
+/** The good ones only: Kim Anh's present, Vinh's amends, the CL500's refresh. */
+const GOOD_KINDS = ITEM_KINDS.filter((k) => !isBad(k));
+const BAD_KINDS = ITEM_KINDS.filter(isBad);
 type Buffs = { earn: number; insure: number; safe: number; place: number; glow: number } & Record<ItemKind, number>;
 const NO_BUFFS: Buffs = {
   glow: 0,
@@ -960,6 +975,11 @@ export default function MotoGame({
     fly: 0, // the bamboo propeller
     rain: 0, // every obstacle turns into bá khí
     double: 0, // points and bá khí x2
+    drunk: 0, // the bad ones: s left of each
+    ic: 0,
+    soft: 0,
+    fine: 0,
+    lateJump: -1, // drunk: s until the jump pressed comes (-1: none)
     zoom: 1, // the view: < 1 shows more road…
     zoomTo: 1, // … going towards this
     gear: noGear(), // the shop's items in use this run
@@ -1070,6 +1090,11 @@ export default function MotoGame({
       fly: 0,
       rain: 0,
       double: 0,
+      drunk: 0,
+      ic: 0,
+      soft: 0,
+      fine: 0,
+      lateJump: -1,
       gear: noGear(),
       zoom: 1,
       zoomTo: 1,
@@ -1183,7 +1208,18 @@ export default function MotoGame({
     if (st.phase !== "dead" || !purse.revive(revives, st.gear.pact)) return;
     revivedRef.current = true;
     setRevives(revives + 1);
-    Object.assign(st, { phase: "playing", y: 0, vy: 0, rot: 0, flipping: false, flips: 0, holding: false, wheelie: 0, shake: 0 });
+    Object.assign(st, {
+      phase: "playing",
+      y: 0,
+      vy: 0,
+      rot: 0,
+      flipping: false,
+      flips: 0,
+      holding: false,
+      wheelie: 0,
+      shake: 0,
+      lateJump: -1,
+    });
     if (overCrack(st)) st.y = BRIDGE_H; // back up on the bridge, not down in the crack
     st.immortal = REVIVE_SAFE;
     st.popups.push({ text: "HỒI SINH! ✨", x: BX + 40, y: GROUND - 110, life: 1.4, color: "#c4b5fd" });
@@ -1197,7 +1233,7 @@ export default function MotoGame({
   const jump = useCallback(
     (power: number) => {
       const st = s.current;
-      st.vy = JUMP * power;
+      st.vy = JUMP * power * (st.soft > 0 ? SOFT_JUMP : 1); // (a soft tyre: lower)
       st.flips = 0;
       st.holdT = 0;
       st.wheelie = 0;
@@ -1233,9 +1269,11 @@ export default function MotoGame({
     if (st.phase !== "playing" || st.kim || st.paused || st.resume > 0) return;
     st.holding = true;
     if (st.fly > 0) return; // flying: the finger down only takes the ride lower
-    if (st.y <= st.floor + 0.5 && st.vy <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
-    else if (!st.flipping && st.y > st.floor + 12 && st.guard <= 0) {
-      // (no flips behind a shield)
+    if (st.y <= st.floor + 0.5 && st.vy <= 0) {
+      if (st.drunk <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
+      else if (st.lateJump < 0) st.lateJump = DRUNK_LAG; // drunk: it comes a moment late
+    } else if (!st.flipping && st.y > st.floor + 12 && st.guard <= 0 && st.soft <= 0) {
+      // (no flips behind a shield, nor on a soft tyre)
       st.flipping = true;
       sfx.flip();
     }
@@ -1273,6 +1311,10 @@ export default function MotoGame({
   const fire = useCallback(() => {
     const st = s.current;
     if (st.phase !== "playing" || st.cd > 0 || st.kim || st.paused || st.resume > 0) return;
+    if (st.ic > 0) {
+      st.popups.push({ text: "🔧 HỎNG IC!", x: BX + 60, y: GROUND - st.y - 100, life: 0.8, color: "#fca5a5" });
+      return;
+    }
     const sk = MOTO_SKILLS[st.bike];
     if (sk.auto) return; // (it comes on by itself)
     const grounded = st.y <= st.floor + 0.5 && st.vy <= 0;
@@ -1326,7 +1368,7 @@ export default function MotoGame({
         st.earn += GIFT_BK;
         st.popups.push({ text: `🎁 +${GIFT_BK} ${BK}`, x: W / 2, y: GROUND - 160, life: 1.8, color: "#c4b5fd" });
       } else {
-        const item = ITEM_KINDS[Math.floor(Math.random() * ITEM_KINDS.length)];
+        const item = GOOD_KINDS[Math.floor(Math.random() * GOOD_KINDS.length)];
         grant(st, item);
         const it = ITEMS[item];
         st.popups.push({ text: `🎁 ${it.icon} ${it.name} +${it.time}s`, x: W / 2, y: GROUND - 160, life: 1.8, color: "#fde68a" });
@@ -2054,7 +2096,9 @@ export default function MotoGame({
           at += ITEMS[ITEM_KINDS[k]].chance;
           if (r < at) item = ITEM_KINDS[k];
         }
-        const kind = first ? "rider" : r < orb ? "orb" : r < orb + rider ? "rider" : st.gear.pact ? null : item; // (no items under the pact)
+        // the bad ones only from BAD_FROM points on; under the pact only the bad ones (no good ones)
+        if (item && isBad(item) ? pointsOf(st) < BAD_FROM : st.gear.pact) item = null;
+        const kind = first ? "rider" : r < orb ? "orb" : r < orb + rider ? "rider" : item;
         const x0 = o.x + o.w / 2;
         const y0 = o.h + rand(70, 100);
         // bá khí in a pair over the obstacle (a little arc if there were more), the rest alone
@@ -2082,6 +2126,26 @@ export default function MotoGame({
             ? st.speed * rand(1.1, 1.6)
             : st.speed * rand(0.75, 1.5) + (Math.random() < 0.15 ? -st.speed * 0.25 : 120);
       st.nextAt = after + extra + Math.max(0, o.w - 30);
+    };
+
+    /** A bad one caught: knocked away by a shield, undone by the shop's item against it, or on for its time. */
+    const catchBad = (st: typeof s.current, k: ItemKind, at: { x: number; y: number }) => {
+      const it = ITEMS[k];
+      const off = (why: string) => st.popups.push({ text: `${it.icon} ${why}`, ...at, life: 1.2, color: "#86efac" });
+      if (st.guard > 0) return off("KHIÊN CHẶN!");
+      if (k === "drunk" && st.gear.redbull) return off(`${SHOP.redbull.icon} TỈNH TÁO!`);
+      if (k === "soft" && st.gear.michelin) return off(`${SHOP.michelin.icon} LỐP XỊN!`);
+      if (k === "fine" && st.gear.insure && st.insureCd <= 0 && !st.convoy) {
+        st.insureCd = INSURE_COOLDOWN; // (a claim: the insurance pays the fine)
+        return off(`${SHOP.insure.icon} BẢO HIỂM NỘP PHẠT!`);
+      }
+      const time = k === "ic" && st.gear.motul ? IC_MOTUL_TIME : it.time;
+      st[k] = Math.max(st[k], time);
+      if (k === "soft") st.flipping = false;
+      st.popups.push({ text: `${it.icon} ${it.name} ${time}s`, ...at, life: 1.3, color: "#fca5a5" });
+      st.shake = Math.max(st.shake, 0.15);
+      sfx.hiss();
+      buzz(50);
     };
 
     const frame = (now: number) => {
@@ -2171,7 +2235,7 @@ export default function MotoGame({
             });
             // … and, to make up for the punch, two different items at random (none under the devil's pact)
             if (!st.gear.pact) {
-              const two = [...ITEM_KINDS].sort(() => Math.random() - 0.5).slice(0, 2);
+              const two = [...GOOD_KINDS].sort(() => Math.random() - 0.5).slice(0, 2);
               for (const k of two) grant(st, k);
               st.popups.push({
                 text: `BỒI THƯỜNG: ${two.map((k) => `${ITEMS[k].icon} ${ITEMS[k].name}`).join(" + ")}`,
@@ -2229,7 +2293,8 @@ export default function MotoGame({
             });
         }
         // the skill's clocks run in real time, whatever the speed of the world
-        if (st.cd > 0) {
+        if (st.cd > 0 && st.ic <= 0) {
+          // (the IC broken: it stands still)
           st.cd = Math.max(0, st.cd - dt);
           if (st.cd === 0) {
             sfx.ready();
@@ -2243,6 +2308,11 @@ export default function MotoGame({
         st.fog = Math.max(0, st.fog - dt);
         st.fogCd = Math.max(0, st.fogCd - dt);
         for (const k of ITEM_KINDS) st[k] = Math.max(0, st[k] - dt);
+        // drunk: the jump pressed a moment ago (if still on something to jump from)
+        if (st.lateJump >= 0) {
+          st.lateJump -= dt;
+          if (st.lateJump < 0 && st.y <= st.floor + 0.5 && st.vy <= 0) jump(st.mud > 0 ? MUD_JUMP : 1);
+        }
         st.cheapLamp = Math.max(0, st.cheapLamp - dt);
         st.insureCd = Math.max(0, st.insureCd - dt);
         st.immortal = Math.max(0, st.immortal - dt);
@@ -2509,7 +2579,7 @@ export default function MotoGame({
             case "water":
               if (grounded && !ghost && st.guard <= 0 && o.x < BX + 10 && o.x + o.w > BX - 10) {
                 // the CL500's skill comes on by itself, wading in (when it's ready)
-                if (st.bike === "cl500" && !o.hit && st.active <= 0 && st.cd <= 0) {
+                if (st.bike === "cl500" && !o.hit && st.active <= 0 && st.cd <= 0 && st.ic <= 0) {
                   st.cd = sk.cooldown;
                   st.active = sk.duration;
                   sfx.skill(st.bike);
@@ -2525,7 +2595,7 @@ export default function MotoGame({
                     st.earn += CL500_SPLASH_BK;
                     st.popups.push({ text: `+5 🌊 +${CL500_SPLASH_BK} ${BK}`, x: BX + 30, y: GROUND - 90, life: 0.9, color: sk.color });
                     // the CL500 wading through: every item on now starts afresh
-                    const fresh = ITEM_KINDS.filter((k) => st[k] > 0);
+                    const fresh = GOOD_KINDS.filter((k) => st[k] > 0);
                     for (const k of fresh) grant(st, k);
                     if (fresh.length)
                       st.popups.push({
@@ -2625,6 +2695,8 @@ export default function MotoGame({
                 burst(st, BX - FOLLOW_FIRST, GROUND - 30, ["#86efac", "#fde68a"], 12, 0.6);
                 sfx.item();
               }
+            } else if (isBad(pk.kind)) {
+              catchBad(st, pk.kind, at);
             } else {
               grant(st, pk.kind);
               const it = ITEMS[pk.kind];
@@ -2714,6 +2786,8 @@ export default function MotoGame({
         if (st.phase === "playing" && (st.bike === "dibo" || dt === 0))
           sfx.engine(null); // no engine on foot (nor while paused)
         else if (st.phase === "playing") sfx.engine((st.speed * pace - SPEED_MIN) / (SPEED_MAX - SPEED_MIN) + (st.y > 0 ? 0.25 : 0));
+        // a speeding fine: this frame's bá khí doesn't count
+        if (st.fine > 0) st.earn = Math.min(st.earn, earn0);
         // x2: what this frame brought (the road, the tricks, the bá khí) counts twice
         if (st.double > 0) {
           st.bonus += dx / PX_PER_POINT + Math.max(0, st.bonus - bonus0);
@@ -2813,6 +2887,13 @@ export default function MotoGame({
       const k = canvas.width / W;
       const sh = st.shake * 18;
       ctx.setTransform(k, 0, 0, k, rand(-sh, sh) * k, GROUND * (k0 - k) + rand(-sh, sh) * k);
+      // drunk: the world sways (in and out gently)
+      if (st.drunk > 0) {
+        const a = Math.sin(now / 420) * 0.035 * Math.min(1, st.drunk, BAD_TIME - st.drunk + 0.01);
+        ctx.translate(W / 2, GROUND);
+        ctx.rotate(a);
+        ctx.translate(-W / 2, -GROUND);
+      }
 
       const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
       sky.addColorStop(0, "#1e1b4b");
@@ -2988,7 +3069,13 @@ export default function MotoGame({
         const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
         glow.addColorStop(
           0,
-          pk.kind === "orb" ? "rgba(196,181,253,0.8)" : pk.kind === "rider" ? "rgba(134,239,172,0.85)" : "rgba(253,230,138,0.8)",
+          pk.kind === "orb"
+            ? "rgba(196,181,253,0.8)"
+            : pk.kind === "rider"
+              ? "rgba(134,239,172,0.85)"
+              : isBad(pk.kind)
+                ? "rgba(239,68,68,0.85)"
+                : "rgba(253,230,138,0.8)",
         );
         glow.addColorStop(1, "rgba(196,181,253,0)");
         ctx.fillStyle = glow;
@@ -3010,7 +3097,7 @@ export default function MotoGame({
           ctx.fillRect(-1.5, -5, 3, 3);
         } else {
           ctx.fillStyle = "rgba(15,23,42,0.85)";
-          ctx.strokeStyle = pk.kind === "rider" ? "#86efac" : "#fde68a";
+          ctx.strokeStyle = pk.kind === "rider" ? "#86efac" : isBad(pk.kind) ? "#ef4444" : "#fde68a";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(0, 0, 13, 0, TAU);
@@ -3455,6 +3542,13 @@ export default function MotoGame({
               lộn <b>+{FLIP_BK}</b> bá khí.
             </li>
             <li>
+              Từ <b>{BAD_FROM}</b> điểm có thêm <b>vật phẩm xấu</b> (vòng đỏ), mỗi cái {BAD_TIME} giây, nhảy né hoặc có khiên 🛡️ thì không
+              sao: <b>say xỉn</b> 🍺 (màn hình chao, nhảy trễ một nhịp; có Bò húc thì không say), <b>hỏng IC</b> 🔧 (không dùng được kỹ
+              năng, hồi chiêu đứng yên; có Motul thì chỉ {IC_MOTUL_TIME} giây), <b>lốp non</b> 🎈 (nhảy thấp hơn 30%, không nhào lộn được;
+              có lốp Michelin thì không sao), <b>phạt nguội</b> 🚓 (bá khí nhặt được không tính; bảo hiểm sẵn sàng thì nộp phạt thay). Kim
+              Anh không bao giờ tặng vật phẩm xấu.
+            </li>
+            <li>
               Bị đâm thì bỏ bá khí để <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Lần đầu <b>{reviveCost(0)}</b> bá khí,
               mỗi lần sau trong cùng ván đắt hơn 20% (ván mới lại từ {reviveCost(0)}). Bá khí còn để mua đồ ở cửa hàng và mở khoá Exciter.
               Mỗi ngày điểm danh được tặng <b>{DAILY_GIFT}</b> bá khí.
@@ -3537,6 +3631,14 @@ export default function MotoGame({
         {buffs.rain > 0 && <span className="rounded-full bg-violet-600/80 px-2 py-0.5 ring-1 ring-violet-300/60">🌧️ {buffs.rain}s</span>}
         {buffs.double > 0 && (
           <span className="rounded-full bg-rose-600/80 px-2 py-0.5 font-black ring-1 ring-rose-300/60">x2 {buffs.double}s</span>
+        )}
+        {BAD_KINDS.map(
+          (k) =>
+            buffs[k] > 0 && (
+              <span key={k} className="rounded-full bg-red-700/85 px-2 py-0.5 ring-1 ring-red-300/70">
+                {ITEMS[k].icon} {buffs[k]}s
+              </span>
+            ),
         )}
         {buffs.fly > 0 && <span className="rounded-full bg-amber-600/80 px-2 py-0.5 ring-1 ring-amber-300/60">🚁 {buffs.fly}s</span>}
         {buffs.safe > 0 && <span className="rounded-full bg-violet-600/80 px-2 py-0.5 ring-1 ring-white/15">✨ bất tử {buffs.safe}s</span>}
