@@ -455,7 +455,8 @@ export const MEMBER: Section[] = [
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản thành bá khí, Harley có khiên đỡ 2 cú đâm, Z1000 gầm vỡ
             vật cản thành bá khí, xe lăn được ưu tiên dọn đường… Càng xa càng nhiều thử thách: đinh, nước, barie, chó và trâu, xe tải (nhảy
-            lên được nóc thì chạy trên đó, chỉ đâm vào thành mới ngã), đá rơi, sương mù, và từ 1500 điểm có vệt nứt quá rộng để nhảy qua,
+            lên được nóc thì chạy trên đó, chỉ đâm vào thành mới ngã), đá rơi, sương mù, từ 500 điểm chim và máy bay trên trời (nhảy thường
+            không chạm tới, nhảy cao hay bay chong chóng tre thì coi chừng, đâm là ngã), và từ 1500 điểm có vệt nứt quá rộng để nhảy qua,
             phải nhảy lên cầu treo bắc ngang mới đi tiếp được; ngày kéo dài 80 giây rồi tới đêm 40 giây, ban đêm chỉ thấy 2/3 quãng đường
             phía trước và tốc độ không tăng. Mỗi 1000 điểm Kim Anh ra đố một câu (phép tính, đoán màu mực của chữ, hoặc đoán chìa khoá ở cốc
             nào sau khi trộn 5 chiếc cốc): đúng được chọn một vật phẩm ngẫu nhiên hoặc 100 bá khí, sai là bị đấm văng khỏi xe, −300 điểm.

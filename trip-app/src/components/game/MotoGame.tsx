@@ -84,6 +84,15 @@ function spawnEdge(st: { zoomTo: number }) {
 let BX = BX_SOLO; // the ride's x (centre of its wheelbase): further along when leading a convoy
 const SCALE = 0.95; // bike drawing scale
 const RIDER_H = 68; // the ride's height with its rider, in drawing units
+// up in the sky, from SKY_FROM points: a flock of birds or a little plane every so often, out of reach of a plain jump
+// (a jump held high, a jump off a truck, the propeller can meet them: a crash like any other)
+const SKY_FROM = 500;
+const SKY_EVERY: [number, number] = [15, 25]; // s between them
+const PLANE_SHARE = 0.3;
+const BIRD_ALT: [number, number] = [215, 265];
+const PLANE_ALT: [number, number] = [230, 280];
+const BIRD_VX = 60; // their own speed towards the ride
+const PLANE_VX = 150;
 const DUCK_H = 40; // … lying flat on the tank (R15)
 const CHIPS_ABOVE = 95; // the countdowns sit this far above the road: over the ride's head
 const AHEAD = 260; // obstacles appear this far past the screen's edge (the GS's lamp, a magnifier, a Monster see them coming)
@@ -218,7 +227,21 @@ const FLY_HIGH = 170;
 const FLY_LOW = 45;
 const FLY_SPEED = 380; // px/s up or down
 type ObstacleKind =
-  "cone" | "cones" | "barrier" | "tyres" | "pothole" | "nails" | "water" | "gate" | "truck" | "dog" | "buffalo" | "rock" | "chasm";
+  | "cone"
+  | "cones"
+  | "barrier"
+  | "tyres"
+  | "pothole"
+  | "nails"
+  | "water"
+  | "gate"
+  | "truck"
+  | "dog"
+  | "buffalo"
+  | "rock"
+  | "chasm"
+  | "bird"
+  | "plane";
 type Obstacle = {
   kind: ObstacleKind;
   x: number;
@@ -228,6 +251,8 @@ type Obstacle = {
   top?: number;
   /** chasm: where the crack starts and ends, from x (the bridge spans the whole w) */
   gap?: [number, number];
+  /** birds, planes: how high above the road (their underside) */
+  alt?: number;
   /** animals: their own speed towards the ride */
   vx?: number;
   /** rock: seconds before it hits the road */
@@ -375,6 +400,8 @@ const CRASH: Partial<Record<ObstacleKind, string>> = {
   gate: "Đập barie! 🚧",
   pothole: "Sập ổ gà! 🕳️",
   chasm: "Rơi xuống vực nứt! 🕳️",
+  bird: "Đâm phải chim! 🐦",
+  plane: "Đâm máy bay! ✈️",
 };
 const DEBRIS: Record<ObstacleKind, string[]> = {
   cone: ["#f97316", "#f8fafc"],
@@ -390,6 +417,8 @@ const DEBRIS: Record<ObstacleKind, string[]> = {
   buffalo: ["#52525b"],
   rock: ["#a8a29e", "#e7e5e4", "#78716c"],
   chasm: ["#a16207", "#78716c"],
+  bird: ["#1f2937", "#f8fafc"],
+  plane: ["#f8fafc", "#ef4444", "#94a3b8"],
 };
 
 /** Whole days (rounded up) until then. */
@@ -427,7 +456,7 @@ const buzz = (p: number | number[]) => {
 const pointsOf = (st: { dist: number; bonus: number; mult?: number }) =>
   Math.max(0, Math.floor((st.dist / PX_PER_POINT + st.bonus) * (st.mult ?? 1)));
 /** How high a falling rock still is. */
-const rockAlt = (o: Obstacle) => (o.fall ? ROCK_FALL * o.fall * o.fall : 0);
+const rockAlt = (o: Obstacle) => o.alt ?? (o.fall ? ROCK_FALL * o.fall * o.fall : 0);
 
 type World = { particles: Particle[]; popups: Popup[] };
 function burst(st: World, x: number, y: number, colors: string[], n = 14, power = 1) {
@@ -971,6 +1000,7 @@ export default function MotoGame({
     pickups: [] as Pickup[],
     dogs: [] as RoadDog[],
     nextDog: 0,
+    nextSky: 5, // s until the next birds or plane (counted from SKY_FROM points)
     magnet: 0, // s left of each pickup's effect
     lens: 0,
     guard: 0, // the shield: knocks every obstacle away
@@ -1087,6 +1117,7 @@ export default function MotoGame({
       pickups: [],
       dogs: [],
       nextDog: 0,
+      nextSky: 5,
       magnet: 0,
       lens: 0,
       guard: 0,
@@ -1972,6 +2003,96 @@ export default function MotoGame({
         case "buffalo":
           drawAnimal(o);
           break;
+        case "bird": {
+          // dark, outlined in white (seen at night too), wings flapping
+          const cx = x + o.w / 2;
+          const cy = GROUND - (o.alt ?? 0) - o.h / 2;
+          const flap = Math.sin((o.t ?? 0) * 14) * 7;
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "#f8fafc";
+          ctx.lineWidth = 4;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          const wings = () => {
+            ctx.beginPath();
+            ctx.moveTo(cx - 13, cy - flap);
+            ctx.quadraticCurveTo(cx - 6, cy - 2 - flap / 2, cx, cy + 2);
+            ctx.quadraticCurveTo(cx + 6, cy - 2 - flap / 2, cx + 13, cy - flap);
+            ctx.stroke();
+          };
+          wings();
+          ctx.strokeStyle = "#1f2937";
+          ctx.lineWidth = 2.2;
+          wings();
+          ctx.fillStyle = "#1f2937";
+          ctx.beginPath();
+          ctx.ellipse(cx - 2, cy + 2, 5, 3, 0, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = "#f59e0b";
+          ctx.beginPath();
+          ctx.moveTo(cx - 7, cy + 1);
+          ctx.lineTo(cx - 11, cy + 2.5);
+          ctx.lineTo(cx - 7, cy + 3.5);
+          ctx.fill();
+          ctx.lineCap = "butt";
+          ctx.lineJoin = "miter";
+          break;
+        }
+        case "plane": {
+          // a little propeller plane flying at the ride, nose first (to the left)
+          const top = GROUND - (o.alt ?? 0) - o.h;
+          const mid = top + o.h / 2;
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#94a3b8";
+          ctx.beginPath(); // the tail fin
+          ctx.moveTo(x + o.w - 18, mid);
+          ctx.lineTo(x + o.w - 4, top - 6);
+          ctx.lineTo(x + o.w, top - 6);
+          ctx.lineTo(x + o.w - 2, mid);
+          ctx.fill();
+          ctx.fillStyle = "#f8fafc";
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); // the body
+          ctx.moveTo(x + 4, mid);
+          ctx.quadraticCurveTo(x + 6, top + 2, x + 24, top + 4);
+          ctx.lineTo(x + o.w - 2, mid - 3);
+          ctx.lineTo(x + o.w - 2, mid + 3);
+          ctx.lineTo(x + 24, top + o.h - 4);
+          ctx.quadraticCurveTo(x + 6, top + o.h - 2, x + 4, mid);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ef4444"; // a red stripe, and the wing across it
+          ctx.fillRect(x + 22, mid - 1.5, o.w - 30, 3);
+          ctx.fillStyle = "#cbd5e1";
+          ctx.beginPath();
+          ctx.moveTo(x + 34, mid);
+          ctx.lineTo(x + 50, mid + 16);
+          ctx.lineTo(x + 58, mid + 16);
+          ctx.lineTo(x + 50, mid);
+          ctx.fill();
+          ctx.fillStyle = "#38bdf8"; // the cockpit window
+          ctx.beginPath();
+          ctx.ellipse(x + 16, top + 8, 6, 3.5, 0, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = "#1f2937"; // the propeller, spinning
+          ctx.lineWidth = 2;
+          const blade = Math.abs(Math.sin((o.t ?? 0) * 40)) * 11 + 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 2, mid - blade);
+          ctx.lineTo(x + 2, mid + blade);
+          ctx.stroke();
+          // the light blinking at the tail
+          if (Math.sin((o.t ?? 0) * 8) > 0) {
+            ctx.fillStyle = "#f87171";
+            ctx.shadowColor = "#f87171";
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(x + o.w - 2, top - 6, 2.5, 0, TAU);
+            ctx.fill();
+          }
+          break;
+        }
         case "rock": {
           const alt = rockAlt(o);
           const cx = x + o.w / 2;
@@ -2014,6 +2135,18 @@ export default function MotoGame({
       ctx.restore();
     };
 
+    /** Birds (2 or 3) or a plane, coming on high up. */
+    const spawnSky = (st: typeof s.current) => {
+      const x0 = spawnEdge(st);
+      if (Math.random() < PLANE_SHARE) {
+        st.obstacles.push({ kind: "plane", x: x0, w: 90, h: 26, alt: rand(...PLANE_ALT), vx: PLANE_VX, t: 0 });
+        return;
+      }
+      const n = Math.random() < 0.5 ? 2 : 3;
+      for (let i = 0, x = x0; i < n; i++, x += rand(50, 90))
+        st.obstacles.push({ kind: "bird", x, w: 26, h: 16, alt: rand(...BIRD_ALT), vx: BIRD_VX, t: rand(0, 1) });
+    };
+
     const spawn = (st: typeof s.current) => {
       const p = pointsOf(st);
       // fog now and then, late in the ride
@@ -2026,7 +2159,8 @@ export default function MotoGame({
           st.popups.push({ text: "🔦 BẬT ĐÈN!", x: BX + 40, y: GROUND - 120, life: 1.2, color: "#fde047" });
         }
       }
-      const pool: ObstacleKind[] = st.dist < 3000 ? ["cone", "cone", "tyres", "pothole"] : ["cone", "cones", "barrier", "tyres", "pothole"];
+      const pool: Exclude<ObstacleKind, "bird" | "plane">[] =
+        st.dist < 3000 ? ["cone", "cone", "tyres", "pothole"] : ["cone", "cones", "barrier", "tyres", "pothole"];
       if (p >= 200 && !st.gear.redbull) pool.push("nails"); // wide awake on Red Bull: no nails
       if (p >= 300) pool.push("water");
       if (p >= 400) pool.push("gate");
@@ -2460,6 +2594,10 @@ export default function MotoGame({
         // obstacles
         st.nextAt -= dx;
         if (st.nextAt <= 0 && Math.abs(st.zoom - st.zoomTo) < 0.01) spawn(st); // none while the view zooms
+        if (pointsOf(st) >= SKY_FROM && (st.nextSky -= gdt) <= 0) {
+          st.nextSky = rand(...SKY_EVERY);
+          spawnSky(st);
+        }
         for (const o of st.obstacles) {
           o.t = (o.t ?? 0) + gdt;
           o.x -= dx + (o.flee ? -(st.speed + 260) : (o.vx ?? 0)) * gdt;
@@ -2665,6 +2803,13 @@ export default function MotoGame({
               // into the side of the box or the cab; up on top is fine, and off the end
               for (const [a, b, h] of tops(o)) if (a < right - 6 && b > left + 6 && st.y < h - STEP) hit(o, CRASH.truck!);
               break;
+            case "bird":
+            case "plane": {
+              // up in the sky: only a ride that high meets it
+              const ob = GROUND - (o.alt ?? 0);
+              if (ob - o.h < bottom - 4 && ob > bottom - tall + 6) hit(o, CRASH[o.kind]!);
+              break;
+            }
             case "chasm":
               // down in the crack: the bridge was the way over (no shield, no insurance holds anyone up)
               if (grounded && !ghost && st.immortal <= 0 && overCrack(st)) die(CRASH.chasm!);
@@ -3522,7 +3667,8 @@ export default function MotoGame({
             <li>
               Càng đi xa đường càng khó: đinh 📌 (thủng lốp, chậm), nước và bùn 🌊 (chậm, nhảy thấp), barie 🚧 (đừng nhảy, chui qua), chó và
               trâu 🐕, xe tải 🚛 (giữ để nhảy cao, lên được nóc thì chạy trên đó rồi xuống), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️,
-              và từ 1500 điểm vệt nứt 🕳️ quá rộng để nhảy qua: phải nhảy lên cầu treo mà đi.
+              từ {SKY_FROM} điểm chim 🐦 và máy bay ✈️ trên trời (nhảy thường không chạm tới; giữ tay nhảy cao, nhảy từ nóc xe tải hay bay
+              chong chóng tre thì coi chừng: đâm là ngã), và từ 1500 điểm vệt nứt 🕳️ quá rộng để nhảy qua: phải nhảy lên cầu treo mà đi.
             </li>
             <li>
               Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một câu, 7 giây để trả lời: một phép tính hai chữ số, chữ được tô{" "}
