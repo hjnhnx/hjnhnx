@@ -7,6 +7,7 @@ import {
   DAILY_GIFT,
   EARN_PER_SECOND,
   EARN_SLACK,
+  FUEL_COST,
   isLockedRide,
   LOCKED,
   unlockRide,
@@ -72,6 +73,12 @@ export async function motoRevive(): Promise<WalletResult> {
     const cost = reviveCost(w.rv ?? 0, w.pk);
     return w.coins < cost ? `Chưa đủ ${cost} bá khí` : { ...w, coins: w.coins - cost, rv: (w.rv ?? 0) + 1 };
   });
+}
+
+/** Out of fuel: the tank bought full, the same run goes on. */
+export async function motoRefuel(): Promise<WalletResult> {
+  const user = await requireUser();
+  return changeMotoWallet(user.id, (w) => (w.coins < FUEL_COST ? `Chưa đủ ${FUEL_COST} bá khí` : { ...w, coins: w.coins - FUEL_COST }));
 }
 
 /** A ride bought with bá khí: 2 cẳng and the GS for good, the Exciter for EXCITER_DAYS (then bought again). */

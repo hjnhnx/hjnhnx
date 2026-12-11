@@ -27,6 +27,11 @@ export const LOCKED: Record<"exciter" | "dibo" | "gs1250", { cost: number; login
 };
 export type LockedRide = keyof typeof LOCKED;
 export const isLockedRide = (b: string): b is LockedRide => b in LOCKED;
+// fuel: a full tank lasts FUEL_TANK points of road; a can fills it up, one every FUEL_GAP of a tank (enough to reach
+// the next one, not two: miss one and it runs dry), and running dry ends the run unless the tank is bought full
+export const FUEL_TANK = 700;
+export const FUEL_GAP = 0.75;
+export const FUEL_COST = 200;
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
 export const FLIP_BK = 5; // each flip…
 export const MICHELIN_FLIP_BK = 15;

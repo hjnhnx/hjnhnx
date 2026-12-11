@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
-import { motoBank, motoBuy, motoCheckIn, motoRevive, motoStartRun, motoUnlock, type WalletResult } from "@/app/actions/moto";
+import { motoBank, motoBuy, motoCheckIn, motoRefuel, motoRevive, motoStartRun, motoUnlock, type WalletResult } from "@/app/actions/moto";
 import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
 import { todayVN } from "@/lib/format";
@@ -38,6 +38,9 @@ import {
   ORB_CHANCE,
   ORBS,
   parseWallet,
+  FUEL_COST,
+  FUEL_GAP,
+  FUEL_TANK,
   PICKUP_TIME,
   RAIN_BK,
   RAIN_CHANCE,
@@ -99,7 +102,12 @@ const AHEAD = 260; // obstacles appear this far past the screen's edge (the GS's
 
 const GRAVITY = 2500; // px/s²
 const JUMP = 800; // px/s
+/** The rides with no tank: pedalled, wheeled, walked. */
+const NO_FUEL = new Set<MotoBike>(["bicycle", "wheelchair", "dibo"]);
+const OUT_OF_FUEL = "Hết xăng! ⛽";
+const FUEL_Y = 34; // a can's height over the road: caught riding along (or flying low)
 const SUN_SPIN = 10; // s for the sun to turn once round
+const SUN_RAYS = [24, 13, 19, 11, 27, 15, 20, 12]; // the rays round it: how far each reaches past its edge
 const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a higher jump
 const FLIP_TIME = 0.5; // s for a full backflip
 const FLIP_LIFT = 300; // px/s up, starting the first flip of a jump
@@ -180,7 +188,7 @@ const MONSTER_ZOOM = 0.85; // … a Monster 18% more, both together ~47%
 type Phase = "pick" | "ready" | "playing" | "dead";
 /** On the road, above an obstacle: bá khí, or a magnet / magnifier. `y`: height above the road. */
 /** `v`: what a bá khí is worth (15, or 5 from the rain). */
-type Pickup = { kind: "orb" | ItemKind | "rider"; x: number; y: number; t: number; got?: boolean; v?: number };
+type Pickup = { kind: "orb" | ItemKind | "rider" | "fuel"; x: number; y: number; t: number; got?: boolean; v?: number };
 /** A dog by the roadside (Exciter): caught on the way past. */
 type RoadDog = { x: number; big: boolean; t: number; got?: boolean };
 type Gear = Record<ShopItem, boolean>;
@@ -878,6 +886,8 @@ function useWallet(guest: boolean, initial: MotoWallet | null) {
     checkIn: () => change((w) => (w.day === todayVN() ? null : { ...add(w, DAILY_GIFT), day: todayVN() }), motoCheckIn),
     /** `n`: revives already bought in this run. */
     revive: (n: number, pact: boolean) => change((w) => (w.coins >= reviveCost(n, pact) ? add(w, -reviveCost(n, pact)) : null), motoRevive),
+    /** Out of fuel: the tank bought full. */
+    refuel: () => change((w) => (w.coins >= FUEL_COST ? add(w, -FUEL_COST) : null), motoRefuel),
     /** A ride bought with bá khí (the Exciter needs an account). */
     unlock: (ride: MotoBike) =>
       isLockedRide(ride) &&
@@ -933,6 +943,8 @@ export default function MotoGame({
   const [runGear, setRunGear] = useState<ShopItem[]>([]); // … used in this one
   const pactRun = runGear.includes("pact"); // under the devil's pact: revives dearer
   const [team, setTeam] = useState<MotoBike[] | null>(null); // leading a convoy: its rides
+  const [dry, setDry] = useState(false); // the run ended out of fuel: the tank, not a revive, is what's for sale
+  const fuelBar = useRef<HTMLDivElement | null>(null);
   const [revives, setRevives] = useState(0); // bought in this run: each next one costs 20% more
   // revived since the last run started: the server's count then needs resetting (true at first: a past visit may have left one)
   const revivedRef = useRef(true);
@@ -1001,6 +1013,8 @@ export default function MotoGame({
     dogs: [] as RoadDog[],
     nextDog: 0,
     nextSky: 5, // s until the next birds or plane (counted from SKY_FROM points)
+    fuel: 1, // the tank (1 full)
+    nextFuel: FUEL_TANK * FUEL_GAP, // the road's points where the next can comes on
     magnet: 0, // s left of each pickup's effect
     lens: 0,
     guard: 0, // the shield: knocks every obstacle away
@@ -1118,6 +1132,8 @@ export default function MotoGame({
       dogs: [],
       nextDog: 0,
       nextSky: 5,
+      fuel: 1,
+      nextFuel: FUEL_TANK * FUEL_GAP,
       magnet: 0,
       lens: 0,
       guard: 0,
@@ -1212,6 +1228,7 @@ export default function MotoGame({
         });
       }
       st.popups.push({ text: why, x: BX + 40, y: GROUND - st.y - 70, life: 1.4 });
+      setDry(why === OUT_OF_FUEL);
       const final = pointsOf(st);
       const ms = Date.now() - st.startedAt;
       setScore(final);
@@ -1236,6 +1253,21 @@ export default function MotoGame({
     },
     [sfx, router, guest, bank],
   );
+
+  /** Out of fuel: the tank bought full (FUEL_COST), and on the same run goes, untouchable for a moment. */
+  const refuel = () => {
+    const st = s.current;
+    if (st.phase !== "dead" || !dry || !purse.refuel()) return;
+    Object.assign(st, { phase: "playing", vy: 0, rot: 0, flipping: false, holding: false, shake: 0, lateJump: -1, flipNext: false });
+    st.fuel = 1;
+    st.nextFuel = st.dist / PX_PER_POINT + FUEL_TANK * FUEL_GAP;
+    st.immortal = REVIVE_SAFE;
+    st.popups.push({ text: "ĐỔ ĐẦY BÌNH! ⛽", x: BX + 40, y: GROUND - 110, life: 1.4, color: "#fca5a5" });
+    sfx.item();
+    setDry(false);
+    setResult(null);
+    setPhase("playing");
+  };
 
   /** Back on the road (150 bá khí, each next time in the run 20% more), untouchable for a moment: the same run goes on. */
   const revive = () => {
@@ -2598,6 +2630,26 @@ export default function MotoGame({
           st.nextSky = rand(...SKY_EVERY);
           spawnSky(st);
         }
+        // fuel: the road drinks it; a can now and then (not over a truck or the crack, where the ride rides high)
+        const road = st.dist / PX_PER_POINT;
+        if (NO_FUEL.has(st.bike)) {
+          st.fuel = 1;
+          st.nextFuel = road + FUEL_TANK * FUEL_GAP;
+        } else {
+          st.fuel = Math.max(0, st.fuel - dx / PX_PER_POINT / FUEL_TANK);
+          if (road >= st.nextFuel) {
+            const x = spawnEdge(st);
+            const high = st.obstacles.some(
+              (o) => !o.gone && (o.kind === "truck" || o.kind === "chasm") && o.x < x + 60 && o.x + o.w > x - 60,
+            );
+            if (high) st.nextFuel = road + 15;
+            else {
+              st.pickups.push({ kind: "fuel", x, y: FUEL_Y, t: 0 });
+              st.nextFuel = road + FUEL_TANK * FUEL_GAP;
+            }
+          }
+          if (st.fuel <= 0) die(OUT_OF_FUEL);
+        }
         for (const o of st.obstacles) {
           o.t = (o.t ?? 0) + gdt;
           o.x -= dx + (o.flee ? -(st.speed + 260) : (o.vx ?? 0)) * gdt;
@@ -2854,6 +2906,10 @@ export default function MotoGame({
                 burst(st, BX - FOLLOW_FIRST, GROUND - 30, ["#86efac", "#fde68a"], 12, 0.6);
                 sfx.item();
               }
+            } else if (pk.kind === "fuel") {
+              st.fuel = 1;
+              st.popups.push({ text: "⛽ ĐẦY BÌNH!", ...at, life: 1.1, color: "#fca5a5" });
+              sfx.item();
             } else if (isBad(pk.kind)) {
               catchBad(st, pk.kind, at);
             } else {
@@ -3006,6 +3062,10 @@ export default function MotoGame({
         setSkillOn(lit);
       }
       skillRef.current?.style.setProperty("--p", String(1 - st.cd / sk.cooldown));
+      if (fuelBar.current) {
+        fuelBar.current.style.width = `${st.fuel * 100}%`;
+        fuelBar.current.style.background = st.fuel < 0.25 ? (Math.floor(now / 250) % 2 ? "#ef4444" : "#fca5a5") : "#22c55e";
+      }
       const b: Buffs = {
         earn: Math.floor(st.earn),
         glow: Math.ceil(st.cheapLamp),
@@ -3109,6 +3169,19 @@ export default function MotoGame({
       const SUN_R = 26;
       ctx.save();
       ctx.globalAlpha = 1 - st.nightVis;
+      // 8 rays, long and short, turning with the sun
+      const spin = ((now / 1000 / SUN_SPIN) % 1) * TAU;
+      ctx.fillStyle = "rgba(253,224,71,0.85)";
+      SUN_RAYS.forEach((len, i) => {
+        const a = spin + (i / SUN_RAYS.length) * TAU;
+        const r0 = SUN_R + 6;
+        const half = 0.13; // (the ray's width at its foot, in radians)
+        ctx.beginPath();
+        ctx.moveTo(sunX + Math.cos(a - half) * r0, sunY + Math.sin(a - half) * r0);
+        ctx.lineTo(sunX + Math.cos(a) * (r0 + len), sunY + Math.sin(a) * (r0 + len));
+        ctx.lineTo(sunX + Math.cos(a + half) * r0, sunY + Math.sin(a + half) * r0);
+        ctx.fill();
+      });
       ctx.fillStyle = "rgba(254,243,199,0.9)";
       ctx.beginPath();
       ctx.arc(sunX, sunY, SUN_R + (sunFace.complete && sunFace.naturalWidth ? 3 : 0), 0, TAU);
@@ -3120,7 +3193,7 @@ export default function MotoGame({
         ctx.clip();
         // turning round, once every SUN_SPIN s
         ctx.translate(sunX, sunY);
-        ctx.rotate(((now / 1000 / SUN_SPIN) % 1) * TAU);
+        ctx.rotate(spin);
         ctx.drawImage(sunFace, -SUN_R, -SUN_R, SUN_R * 2, SUN_R * 2);
         ctx.restore();
       }
@@ -3235,9 +3308,11 @@ export default function MotoGame({
             ? "rgba(196,181,253,0.8)"
             : pk.kind === "rider"
               ? "rgba(134,239,172,0.85)"
-              : isBad(pk.kind)
-                ? "rgba(239,68,68,0.85)"
-                : "rgba(253,230,138,0.8)",
+              : pk.kind === "fuel"
+                ? "rgba(248,113,113,0.9)"
+                : isBad(pk.kind)
+                  ? "rgba(239,68,68,0.85)"
+                  : "rgba(253,230,138,0.8)",
         );
         glow.addColorStop(1, "rgba(196,181,253,0)");
         ctx.fillStyle = glow;
@@ -3259,7 +3334,7 @@ export default function MotoGame({
           ctx.fillRect(-1.5, -5, 3, 3);
         } else {
           ctx.fillStyle = "rgba(15,23,42,0.85)";
-          ctx.strokeStyle = pk.kind === "rider" ? "#86efac" : isBad(pk.kind) ? "#ef4444" : "#fde68a";
+          ctx.strokeStyle = pk.kind === "rider" ? "#86efac" : pk.kind === "fuel" ? "#f87171" : isBad(pk.kind) ? "#ef4444" : "#fde68a";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(0, 0, 13, 0, TAU);
@@ -3268,7 +3343,7 @@ export default function MotoGame({
           ctx.font = "16px system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(pk.kind === "rider" ? "🙋" : ITEMS[pk.kind].icon, 0, 1);
+          ctx.fillText(pk.kind === "rider" ? "🙋" : pk.kind === "fuel" ? "⛽" : ITEMS[pk.kind].icon, 0, 1);
           ctx.textBaseline = "alphabetic";
         }
         ctx.restore();
@@ -3712,6 +3787,12 @@ export default function MotoGame({
               Anh không bao giờ tặng vật phẩm xấu.
             </li>
             <li>
+              <b>Xăng</b> ⛽: thanh nhiên liệu dưới tên xe cạn dần theo quãng đường, đầy bình đi được {FUEL_TANK} điểm đường. Ăn{" "}
+              <b>bình xăng</b> ⛽ trên đường (sát mặt đường, cứ chạy là ăn) thì đầy lại; các bình cách nhau vừa đủ để tới bình sau, nên ăn
+              trượt một bình là hết xăng giữa đường: bỏ <b>{FUEL_COST}</b> bá khí đổ đầy bình để chạy tiếp, không thì thua. Xe đạp, xe lăn
+              và 2 cẳng không cần xăng.
+            </li>
+            <li>
               Bị đâm thì bỏ bá khí để <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Lần đầu <b>{reviveCost(0)}</b> bá khí,
               mỗi lần sau trong cùng ván đắt hơn 20% (ván mới lại từ {reviveCost(0)}). Bá khí còn để mua đồ ở cửa hàng và mở khoá Exciter.
               Mỗi ngày điểm danh được tặng <b>{DAILY_GIFT}</b> bá khí.
@@ -3748,9 +3829,20 @@ export default function MotoGame({
         >
           ✕
         </button>
-        <span className="mt-2 text-sm font-semibold text-white/70">
-          {team ? "🚩" : "🏍️"} {MOTO_BIKES[riding]}
-        </span>
+        <div className="mt-2 space-y-1">
+          <span className="text-sm font-semibold text-white/70">
+            {team ? "🚩" : "🏍️"} {MOTO_BIKES[riding]}
+          </span>
+          {/* the tank */}
+          {!NO_FUEL.has(riding) && (
+            <div className="flex items-center gap-1" aria-label="Nhiên liệu">
+              <span className="text-xs">⛽</span>
+              <div className="h-2 w-20 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/25">
+                <div ref={fuelBar} className="h-full rounded-full" style={{ width: "100%", background: "#22c55e" }} />
+              </div>
+            </div>
+          )}
+        </div>
         <span className="flex-1" />
         <div className="text-right">
           <p className="font-mono text-3xl font-black tabular-nums text-white drop-shadow">{String(score).padStart(5, "0")}</p>
@@ -4012,11 +4104,22 @@ export default function MotoGame({
                 +{buffs.earn} bá khí ván này · đang có {BK} {wallet.coins.toLocaleString("vi-VN")}
               </p>
             )}
-            <Button className="w-full !bg-violet-600" onClick={revive} disabled={wallet.coins < reviveCost(revives, pactRun)}>
-              ✨ Hồi sinh{revives > 0 ? ` lần ${revives + 1}` : ""} ({reviveCost(revives, pactRun)} {BK})
-            </Button>
-            {wallet.coins < reviveCost(revives, pactRun) && (
-              <p className="-mt-2 text-xs text-dim">Cần {reviveCost(revives, pactRun)} bá khí để hồi sinh</p>
+            {dry ? (
+              <>
+                <Button className="w-full !bg-red-600" onClick={refuel} disabled={wallet.coins < FUEL_COST}>
+                  ⛽ Đổ đầy bình ({FUEL_COST} {BK})
+                </Button>
+                {wallet.coins < FUEL_COST && <p className="-mt-2 text-xs text-dim">Cần {FUEL_COST} bá khí để đổ xăng</p>}
+              </>
+            ) : (
+              <>
+                <Button className="w-full !bg-violet-600" onClick={revive} disabled={wallet.coins < reviveCost(revives, pactRun)}>
+                  ✨ Hồi sinh{revives > 0 ? ` lần ${revives + 1}` : ""} ({reviveCost(revives, pactRun)} {BK})
+                </Button>
+                {wallet.coins < reviveCost(revives, pactRun) && (
+                  <p className="-mt-2 text-xs text-dim">Cần {reviveCost(revives, pactRun)} bá khí để hồi sinh</p>
+                )}
+              </>
             )}
             {saving ? (
               <p className="text-sm text-dim">Đang lưu điểm…</p>

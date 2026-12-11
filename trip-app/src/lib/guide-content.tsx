@@ -478,16 +478,18 @@ export const MEMBER: Section[] = [
             (vòng đỏ, mỗi cái 5 giây; né được hoặc khiên chặn được): say xỉn 🍺 (màn hình chao, nhảy trễ; Bò húc chặn), hỏng IC 🔧 (không có
             kỹ năng, hồi chiêu đứng yên; Motul rút còn 2 giây), lốp non 🎈 (nhảy thấp 20%, không nhào lộn; Michelin chặn), phạt nguội 🚓 (bá
             khí nhặt được không tính; bảo hiểm nộp thay). Kim Anh không tặng vật phẩm xấu. Mỗi cú giữ tay nhảy cao được thêm +1 bá khí, mỗi
-            cú nhào lộn +5 bá khí (+15 nếu có lốp Michelin). Bị đâm thì bỏ bá khí để <B>hồi sinh</B>, chạy tiếp và bất tử 3 giây: lần đầu
-            150, mỗi lần sau trong cùng ván đắt hơn 20%. Cửa hàng bán Motul (điểm +10%), bảo hiểm (đâm không sao, hồi 25 giây), lốp Michelin
-            (nhào lộn +20 điểm và +15 bá khí), Bò húc (120 bá khí: không gặp đinh, câu đố Kim Anh dễ hơn: 10 giây, câu đố màu 3 lựa chọn,
-            cốc trộn chậm hơn 30%) , Monster (140 bá khí: nhìn xa hơn, sương mù mờ một nửa), Đèn trợ sáng giá rẻ (85 bá khí: tự bật 5 giây
-            khi sương mù, 10 giây khi trời tối; đi R 1250 GS thì không bật và không bị trừ), Khế ước quỷ dữ (888 bá khí: không còn vật phẩm
-            tốt nào, kể cả quà Kim Anh (vật phẩm xấu vẫn có), nhưng điểm x2, bá khí x1,5, hồi sinh đắt hơn 30%); bật “Mang theo” thì mỗi ván
-            tốn 1 cái. Xe <B>Exciter</B> mở bằng 8.386 bá khí (cần đăng nhập, dùng được 15 ngày, hết hạn thì mở lại) và được bắt chó ven
-            đường để kiếm thêm; xe <B>R 1250 GS</B> mở bằng 3.836 bá khí (không cần đăng nhập), đèn của nó soi sáng hết màn đêm trong 10
-            giây. Mỗi ngày bấm <B>Điểm danh</B> ở màn chọn xe nhận thêm 500 bá khí. Đăng nhập thì bá khí lưu vào tài khoản, không thì lưu
-            trên máy.
+            cú nhào lộn +5 bá khí (+15 nếu có lốp Michelin). Xe máy cần <B>xăng</B> ⛽: thanh nhiên liệu cạn dần theo quãng đường (đầy bình
+            đi được 700 điểm đường), ăn bình xăng trên đường là đầy lại; các bình cách nhau vừa đủ, ăn trượt một bình là hết xăng: bỏ 200 bá
+            khí đổ đầy để chạy tiếp, không thì thua (xe đạp, xe lăn, 2 cẳng không cần xăng). Bị đâm thì bỏ bá khí để <B>hồi sinh</B>, chạy
+            tiếp và bất tử 3 giây: lần đầu 150, mỗi lần sau trong cùng ván đắt hơn 20%. Cửa hàng bán Motul (điểm +10%), bảo hiểm (đâm không
+            sao, hồi 25 giây), lốp Michelin (nhào lộn +20 điểm và +15 bá khí), Bò húc (120 bá khí: không gặp đinh, câu đố Kim Anh dễ hơn: 10
+            giây, câu đố màu 3 lựa chọn, cốc trộn chậm hơn 30%) , Monster (140 bá khí: nhìn xa hơn, sương mù mờ một nửa), Đèn trợ sáng giá
+            rẻ (85 bá khí: tự bật 5 giây khi sương mù, 10 giây khi trời tối; đi R 1250 GS thì không bật và không bị trừ), Khế ước quỷ dữ
+            (888 bá khí: không còn vật phẩm tốt nào, kể cả quà Kim Anh (vật phẩm xấu vẫn có), nhưng điểm x2, bá khí x1,5, hồi sinh đắt hơn
+            30%); bật “Mang theo” thì mỗi ván tốn 1 cái. Xe <B>Exciter</B> mở bằng 8.386 bá khí (cần đăng nhập, dùng được 15 ngày, hết hạn
+            thì mở lại) và được bắt chó ven đường để kiếm thêm; xe <B>R 1250 GS</B> mở bằng 3.836 bá khí (không cần đăng nhập), đèn của nó
+            soi sáng hết màn đêm trong 10 giây. Mỗi ngày bấm <B>Điểm danh</B> ở màn chọn xe nhận thêm 500 bá khí. Đăng nhập thì bá khí lưu
+            vào tài khoản, không thì lưu trên máy.
           </>,
           <>
             <B>🐺 Ma sói</B> (4–16 người, ngồi cùng nhau): chủ phòng chọn có quản trò thật hay để app tự dẫn, rồi bấm <B>Chia vai</B>. Giữ
