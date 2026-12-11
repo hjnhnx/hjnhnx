@@ -56,7 +56,7 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     icon: "🏍️",
     url: "/game/boc-dau",
     pitch: "Chọn xe, mỗi xe một kỹ năng. Nhảy qua chướng ngại, nhào lộn trên không, và coi chừng Kim Anh đố toán!",
-    maxPerSecond: 450, // (x3 under the devil's pact)
+    maxPerSecond: 450, // (x2 under the devil's pact)
     slack: 120,
     variants: { ...MOTO_BIKES, ...MOTO_MODES },
     // walking hands over to a random bike, wiping the score on the way; leading a convoy is a game

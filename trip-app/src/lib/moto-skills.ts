@@ -11,6 +11,8 @@ export type MotoSkill = {
   /** Seconds before it can be used again, counted from when it was used. */
   cooldown: number;
   color: string;
+  /** Not on a button: it comes on by itself when it's needed (and ready). */
+  auto?: boolean;
 };
 
 export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
@@ -25,7 +27,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   mt15: {
     name: "Bốc đầu dài",
     icon: "🔥",
-    desc: "Bốc đầu 4 giây, điểm quãng đường +30%: không sợ đinh, ổ gà, nước hay bùn; nhảy lên vẫn giữ bốc đầu, đáp xuống chạy tiếp trên bánh sau.",
+    desc: "Bốc đầu 4 giây, điểm quãng đường +30%: không sợ đinh, ổ gà, nước hay bùn, cọc nhỏ thì bánh trước gạt đổ; nhảy lên vẫn giữ bốc đầu, đáp xuống chạy tiếp trên bánh sau.",
     duration: 4,
     cooldown: 8,
     color: "#f97316",
@@ -41,17 +43,17 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   exciter: {
     name: "Vợt chó",
     icon: "🐕",
-    desc: "Mở khoá: đăng nhập + 8.386 bá khí. Chạy Exciter thì ven đường có chó: lướt qua là tóm (chó nhỏ +10, chó to +20 bá khí). Kỹ năng: 5 giây mọi vật cản (trừ vệt nứt) hoá thành chó to nhỏ ngẫu nhiên và bị tóm luôn.",
-    duration: 5,
-    cooldown: 12,
+    desc: "Mở khoá: đăng nhập + 8.386 bá khí, dùng được 15 ngày (hết hạn thì mở lại). Chạy Exciter thì ven đường có chó: lướt qua là tóm (chó nhỏ +7, chó to +17 bá khí), chó chạy ra giữa đường cũng bị tóm luôn thay vì đâm (+7). Kỹ năng: 4 giây mọi vật cản (trừ vệt nứt) hoá thành chó to nhỏ ngẫu nhiên và bị tóm luôn.",
+    duration: 4,
+    cooldown: 13,
     color: "#2563eb",
   },
   z1000: {
     name: "Gầm máy",
     icon: "🦁",
-    desc: "Tiếng pô làm mọi vật cản trên màn hình (trừ vệt nứt) vỡ tan, mỗi cái thành 20 bá khí.",
+    desc: "Tiếng pô làm mọi vật cản trên màn hình (trừ vệt nứt) vỡ tan, mỗi cái thành 10 bá khí.",
     duration: 0,
-    cooldown: 6,
+    cooldown: 12,
     color: "#22c55e",
   },
   xr190l: {
@@ -65,10 +67,11 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   cl500: {
     name: "Lội suối",
     icon: "🌊",
-    desc: "4 giây không bị nước, bùn hay đinh làm chậm; +5 mỗi lần té nước, cán đinh. Lội qua nước, bùn thì mọi vật phẩm đang dùng được làm mới đủ giờ (15 hoặc 8 giây).",
+    desc: "Tự bật khi lội vào nước, bùn (nếu đã hồi xong), không cần bấm. 4 giây không bị nước, bùn hay đinh làm chậm; +5 điểm mỗi lần té nước, cán đinh, té nước còn được +5 bá khí. Lội qua nước, bùn thì mọi vật phẩm đang dùng được làm mới đủ giờ (15 hoặc 8 giây).",
     duration: 4,
-    cooldown: 15,
+    cooldown: 10,
     color: "#06b6d4",
+    auto: true,
   },
   rebel300: {
     name: "Ga đều",
@@ -83,13 +86,13 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
     icon: "🛡️",
     desc: "Khiên đỡ 2 cú đâm, giữ tối đa 8 giây.",
     duration: 8,
-    cooldown: 16,
+    cooldown: 12,
     color: "#f59e0b",
   },
   gs1250: {
     name: "Đèn trợ sáng",
     icon: "🔦",
-    desc: "Mở khoá: 2.555 bá khí (không cần đăng nhập). 10 giây xua sương mù, soi sáng màn đêm, soi rõ đinh và báo trước vật cản ở mép màn hình. Dẫn đoàn: điểm thêm 15%.",
+    desc: "Mở khoá: 3.836 bá khí (không cần đăng nhập). 10 giây xua sương mù, soi sáng màn đêm, soi rõ đinh và báo trước vật cản ở mép màn hình; bật đèn lúc trời tối thì điểm quãng đường +25%. Dẫn đoàn: điểm thêm 15%.",
     duration: 10,
     cooldown: 16,
     color: "#fde047",
@@ -97,7 +100,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   bicycle: {
     name: "Vác xe",
     icon: "🚶",
-    desc: "3 giây vác xe đi xuyên mọi vật cản (chậm một nửa). Xe đạp không bao giờ bị đinh làm chậm.",
+    desc: "3 giây vác xe đi xuyên mọi vật cản (chỉ chậm 20%). Xe đạp không bao giờ bị đinh làm chậm.",
     duration: 3,
     cooldown: 10,
     color: "#4ade80",
@@ -105,8 +108,8 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
   tractor: {
     name: "Húc tung",
     icon: "🚜",
-    desc: "3 giây húc tung cọc, rào, lốp, đá, thú, mỗi cái thành 10 bá khí. Không húc được xe tải và barie.",
-    duration: 3,
+    desc: "4 giây húc tung cọc, rào, lốp, đá, thú, mỗi cái thành 10 bá khí. Không húc được xe tải và barie.",
+    duration: 4,
     cooldown: 12,
     color: "#ef4444",
   },
@@ -123,7 +126,7 @@ export const MOTO_SKILLS: Record<MotoBike, MotoSkill> = {
     icon: "♿",
     desc: "Mọi vật cản đang trên màn hình đều nhường đường.",
     duration: 0,
-    cooldown: 18,
+    cooldown: 11,
     color: "#60a5fa",
   },
 };

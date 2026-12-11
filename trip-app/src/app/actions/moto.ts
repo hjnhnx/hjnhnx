@@ -9,6 +9,7 @@ import {
   EARN_SLACK,
   isLockedRide,
   LOCKED,
+  unlockRide,
   reviveCost,
   SHOP,
   SHOP_ITEMS,
@@ -73,12 +74,10 @@ export async function motoRevive(): Promise<WalletResult> {
   });
 }
 
-/** A ride bought with bá khí (the Exciter, 2 cẳng), once for good. */
+/** A ride bought with bá khí: 2 cẳng and the GS for good, the Exciter for EXCITER_DAYS (then bought again). */
 export async function motoUnlock(ride: string): Promise<WalletResult> {
   const user = await requireUser();
   if (!isLockedRide(ride)) return { error: "Xe này không cần mở khoá" };
   const { cost } = LOCKED[ride];
-  return changeMotoWallet(user.id, (w) =>
-    w[ride] ? w : w.coins < cost ? `Chưa đủ ${cost} bá khí` : { ...w, coins: w.coins - cost, [ride]: true },
-  );
+  return changeMotoWallet(user.id, (w) => (w[ride] ? w : w.coins < cost ? `Chưa đủ ${cost} bá khí` : { ...w, ...unlockRide(w, ride) }));
 }

@@ -2,28 +2,29 @@
 // Shared by the game (client), the wallet's checks (server) and the guide.
 
 export const COIN = 15; // one bá khí orb
-export const DOG_SMALL = 10; // a small roadside dog caught on the Exciter…
-export const DOG_BIG = 20; // … a big one (30% of them): ~200 bá khí a minute
+export const DOG_SMALL = 7; // a small roadside dog caught on the Exciter…
+export const DOG_BIG = 17; // … a big one (30% of them): ~150 bá khí a minute
 // back on the road after a crash, 3 s untouchable: 150 bá khí the first time in a run, each next one 20% more
 export const REVIVE_BASE = 150;
 export const REVIVE_STEP = 1.2;
 /** What the revive after `n` earlier ones (in the same run) costs: 150, 180, 216, 259, 311… */
 /** The revive after `n` in the run (30% dearer under the devil's pact). */
 export const reviveCost = (n: number, pact = false) => Math.round(REVIVE_BASE * REVIVE_STEP ** Math.max(0, n) * (pact ? PACT_REVIVE : 1));
-// the devil's pact: no items on the road, but points x3 and bá khí x1.5; revives 30% dearer
-export const PACT_POINTS = 3;
+// the devil's pact: no items on the road, but points x2 and bá khí x1.5; revives 30% dearer
+export const PACT_POINTS = 2;
 export const PACT_BK = 1.5;
 export const PACT_REVIVE = 1.3;
 export const REVIVE_SAFE = 3;
-export const EXCITER_COST = 8386; // the Exciter, once, logged in only
+export const EXCITER_COST = 8386; // the Exciter, logged in only, for EXCITER_DAYS…
+export const EXCITER_DAYS = 15; // … then it locks again (bought again for as long)
 export const DIBO_COST = 1111; // 2 cẳng, once
-export const GS_COST = 2555; // the R 1250 GS, once
-/** The rides bought with bá khí (once, for good): their price, and whether it takes an account. */
-export const LOCKED = {
-  exciter: { cost: EXCITER_COST, login: true },
+export const GS_COST = 3836; // the R 1250 GS, once
+/** The rides bought with bá khí: their price, whether it takes an account, and for how many days (none: for good). */
+export const LOCKED: Record<"exciter" | "dibo" | "gs1250", { cost: number; login: boolean; days?: number }> = {
+  exciter: { cost: EXCITER_COST, login: true, days: EXCITER_DAYS },
   dibo: { cost: DIBO_COST, login: false },
   gs1250: { cost: GS_COST, login: false },
-} as const;
+};
 export type LockedRide = keyof typeof LOCKED;
 export const isLockedRide = (b: string): b is LockedRide => b in LOCKED;
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
@@ -61,7 +62,7 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
     name: "Bảo hiểm xe máy",
     icon: "📄",
     price: 210,
-    desc: "Đâm vào vật cản thì bảo hiểm đền: không sao, chỉ rung màn hình. Hồi chiêu 15 giây.",
+    desc: "Đâm vào vật cản thì bảo hiểm đền: không sao, chỉ rung màn hình. Hồi chiêu 25 giây.",
   },
   michelin: {
     name: "Lốp Michelin",
@@ -78,29 +79,32 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
   monster: {
     name: "Monster",
     icon: "🧃",
-    price: 200,
+    price: 160,
     desc: "Tỉnh táo 10 tiếng: nhìn xa hơn (cộng dồn với kính lúp), sương mù mờ đi một nửa.",
   },
   lamp: {
     name: "Đèn trợ sáng giá rẻ",
     icon: "🔦",
-    price: 150,
-    desc: "Tự bật khi sương mù xuống (3 giây, xua sạch sương) và khi trời tối (5 giây, bớt tối nhiều). Kém đèn của R 1250 GS một chút.",
+    price: 85,
+    desc: "Tự bật khi sương mù xuống (5 giây, xua sạch sương) và khi trời tối (10 giây, bớt tối nhiều). Kém đèn của R 1250 GS một chút.",
   },
   pact: {
     name: "Khế ước quỷ dữ",
     icon: "📜",
-    price: 666,
-    desc: "Không còn vật phẩm nào xuất hiện (cả quà của Kim Anh), nhưng điểm x3, bá khí x1,5. Hồi sinh đắt hơn 30%.",
+    price: 888,
+    desc: "Không còn vật phẩm nào xuất hiện (cả quà của Kim Anh), nhưng điểm x2, bá khí x1,5. Hồi sinh đắt hơn 30%.",
   },
 };
 export const SHOP_ITEMS = Object.keys(SHOP) as ShopItem[];
-export const INSURE_COOLDOWN = 15;
+export const INSURE_COOLDOWN = 25;
 
 export type MotoWallet = {
   coins: number;
   items: Record<ShopItem, number>;
+  /** The Exciter is mine now… */
   exciter: boolean;
+  /** … until then (ms; 0: never bought) */
+  exciterUntil: number;
   dibo: boolean;
   gs1250: boolean;
   /** The last day (YYYY-MM-DD, Vietnam) the daily gift was taken. */
@@ -111,6 +115,7 @@ export const emptyWallet = (): MotoWallet => ({
   coins: 0,
   items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0, lamp: 0, pact: 0 },
   exciter: false,
+  exciterUntil: 0,
   dibo: false,
   gs1250: false,
   day: "",
@@ -125,7 +130,8 @@ export function parseWallet(raw: string | null | undefined): MotoWallet {
     const v = JSON.parse(raw || "{}");
     w.coins = count(v.coins);
     for (const it of SHOP_ITEMS) w.items[it] = count(v.items?.[it]);
-    w.exciter = v.exciter === true;
+    w.exciterUntil = count(v.exciterUntil);
+    w.exciter = w.exciterUntil > Date.now(); // (for EXCITER_DAYS: then locked again)
     w.dibo = v.dibo === true;
     w.gs1250 = v.gs1250 === true;
     w.day = typeof v.day === "string" ? v.day : "";
@@ -133,6 +139,17 @@ export function parseWallet(raw: string | null | undefined): MotoWallet {
     /* nothing yet */
   }
   return w;
+}
+
+/** A ride unlocked in the wallet: for good, or (the Exciter) for its days from now. */
+export function unlockRide(w: MotoWallet, ride: LockedRide, now = Date.now()): MotoWallet {
+  const days = LOCKED[ride].days;
+  return {
+    ...w,
+    coins: w.coins - LOCKED[ride].cost,
+    [ride]: true,
+    ...(ride === "exciter" && days ? { exciterUntil: now + days * 86_400_000 } : {}),
+  };
 }
 
 /** The bá khí sign, in text. */

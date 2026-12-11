@@ -40,6 +40,7 @@ import {
   PACT_BK,
   PACT_POINTS,
   reviveCost,
+  unlockRide,
   REVIVE_SAFE,
   SHOP,
   SHOP_ITEMS,
@@ -86,23 +87,27 @@ const JUMP = 800; // px/s
 const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a higher jump
 const FLIP_TIME = 0.5; // s for a full backflip
 const SPEED_MIN = 320;
-const SPEED_MAX = 650;
-const SPEED_GAIN = 1.2; // px/s faster every second, once past FAST_FROM points: top speed ~250 s later (~8000 points)
+const SPEED_MAX = 680;
+const SPEED_GAIN = 1.3; // px/s faster every second of day, once past FAST_FROM points: top speed ~277 s of day later
 const FAST_FROM = 1000; // until then the speed stays as it starts
 const PX_PER_POINT = 40; // distance points
-const DAY_LENGTH = 1000; // points of day…
-const NIGHT_LENGTH = 500; // … then of night (no speeding up), and day again…
+// day and night go by the clock of the run (not the points: a flip or Kim Anh's punch doesn't jolt the sun)
+const DAY_LENGTH = 80; // s of day…
+const NIGHT_LENGTH = 40; // … then of night (no speeding up), and day again…
 const NIGHT_SIGHT = 2 / 3; // … and at night only this much of the road ahead shows clearly
-const NIGHT_DARK = 0.7; // how dark the night gets (1: pitch black past NIGHT_SIGHT)
+const NIGHT_DARK = 0.85; // how dark the night gets (1: pitch black past NIGHT_SIGHT)
 // the cheap lamp (the shop's): on by itself as night falls and as fog comes down
-const CHEAP_LAMP_NIGHT = 5; // s…
-const CHEAP_LAMP_FOG = 3;
+const CHEAP_LAMP_NIGHT = 10; // s…
+const CHEAP_LAMP_FOG = 5;
 const CHEAP_LAMP_DARK = 0.25; // … the night only a quarter as dark (the GS's lamp: none), the fog gone
 const FLIP_POINTS = 10;
-const ROAR_BK = 20; // the Z1000's roar: each obstacle on screen, shattered
+const ROAR_BK = 10; // the Z1000's roar: each obstacle on screen, shattered
 const STOMP_BK = 30; // the TFX coming down from its double jump onto one
 const H48_HITS = 2; // crashes the Harley's steel frame takes
-const TRACTOR_BK = 10; // each one the tractor ploughs through
+const TRACTOR_BK = 10;
+const GS_NIGHT = 0.25; // the R 1250 GS, its lamp on at night: points for the road +25%
+const BICYCLE_CARRY = 0.8; // carrying the bicycle through it all: 20% slower
+const CL500_SPLASH_BK = 5; // each splash on the CL500's skill // each one the tractor ploughs through
 const EXCITER_DOGS = 0.4; // of the Exciter's skill-made dogs, this many are big ones
 const ROCK_FALL = 800; // half the falling rock's gravity: height = ROCK_FALL × (time left)²
 const MUD_SLOW = 0.65; // speed in water or mud…
@@ -173,16 +178,8 @@ const ITEMS = {
   double: { icon: "x2", name: "NHÂN ĐÔI", time: SHORT_PICKUP_TIME, chance: DOUBLE_CHANCE },
 } as const;
 type ItemKind = keyof typeof ITEMS;
-/** … and as the picker for Kim Anh's present says them. */
-const ITEM_NAMES: Record<ItemKind, string> = {
-  magnet: "Nam châm",
-  lens: "Kính lúp",
-  guard: "Khiên",
-  fly: "Chong chóng tre",
-  rain: "Mưa bá khí",
-  double: "Nhân đôi",
-};
 const PICK_TIME = 6; // s to choose Kim Anh's present
+const GIFT_BK = 100; // … bá khí instead of an item
 const RESUME_TIME = 3; // s of countdown before a paused run goes on
 const ITEM_KINDS = Object.keys(ITEMS) as ItemKind[];
 type Buffs = { earn: number; insure: number; safe: number; place: number; glow: number } & Record<ItemKind, number>;
@@ -234,8 +231,23 @@ type Obstacle = {
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string };
 type Popup = { text: string; x: number; y: number; life: number; color?: string };
 type Wave = { x: number; y: number; r: number; life: number; color: string };
-/** Kim Anh's sum (one right answer), or Vinh's question (no right answer: every one ends in a punch). */
-type Quiz = { who: "kim" | "vinh"; text: string; answer?: number; choices: (number | string)[] };
+/**
+ * Kim Anh's question (one right answer): a quick sum, the colour of a word's ink, or which cup the key is under after she
+ * shuffles them; or Vinh's question (no right answer: every one ends in a punch).
+ */
+type Quiz = {
+  who: "kim" | "vinh";
+  kind?: "math" | "color" | "cups";
+  text: string;
+  answer?: number | string;
+  choices: (number | string)[];
+  /** color: the ink */
+  color?: string;
+  /** cups: the swaps, slot with slot, in order */
+  swaps?: [number, number][];
+  /** what was right, when it wasn't picked */
+  reveal?: string;
+};
 const VINH_ASKS: Quiz = { who: "vinh", text: "Sao lại gặp Kim Anh?", choices: ["Vô tình", "Rủ đi chơi"] };
 /** Vinh's comeback to each answer (and to none). */
 const VINH_REPLY: Record<string, string> = { "Vô tình": "VÔ TÌNH À? 😤", "Rủ đi chơi": "RỦ ĐI CHƠI?! 😡", "": "IM LẶNG À? 😤" };
@@ -261,8 +273,61 @@ const randomRide = (): MotoBike => {
   return rides[Math.floor(Math.random() * rides.length)];
 };
 
-/** A quick sum with two-digit numbers, and four answers to pick from. */
+/** Kim Anh's question: a sum, a colour or the cups, at random. */
 function makeQuiz(): Quiz {
+  const r = Math.random();
+  return r < 1 / 3 ? makeSum() : r < 2 / 3 ? makeColor() : makeCups();
+}
+
+const COLORS = [
+  { name: "ĐỎ", hex: "#ef4444" },
+  { name: "XANH LÁ", hex: "#22c55e" },
+  { name: "XANH DƯƠNG", hex: "#3b82f6" },
+  { name: "VÀNG", hex: "#eab308" },
+  { name: "TÍM", hex: "#a855f7" },
+  { name: "CAM", hex: "#f97316" },
+  { name: "HỒNG", hex: "#ec4899" },
+];
+const shuffled = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
+
+/** A colour's name, written in another colour's ink: which ink? (as in Chuyền lốp) */
+function makeColor(): Quiz {
+  const [word, ink, ...rest] = shuffled(COLORS);
+  const choices = shuffled([ink, word, rest[0], rest[1]]).map((c) => c.name);
+  return { who: "kim", kind: "color", text: word.name, color: ink.hex, answer: ink.name, choices, reveal: `màu ${ink.name}` };
+}
+
+/** Kim Anh's key under one of the cups, the cups shuffled: which one? */
+const CUPS = 5;
+const CUP_LIFT = 1.4; // s the key shows under its cup…
+const CUP_DROP = 0.4; // … the cup coming down over it…
+const CUP_SWAP = 0.45; // … each swap (not too fast)…
+const CUP_SWAPS = 7; // … this many
+const CUP_SHOW = CUP_LIFT + CUP_DROP + CUP_SWAP * CUP_SWAPS; // then the time to answer starts
+function makeCups(): Quiz {
+  const key = Math.floor(Math.random() * CUPS);
+  const swaps: [number, number][] = [];
+  for (let i = 0; i < CUP_SWAPS; i++) {
+    const a = Math.floor(Math.random() * CUPS);
+    const b = (a + 1 + Math.floor(Math.random() * (CUPS - 1))) % CUPS;
+    swaps.push([a, b]);
+  }
+  // which cup ends where (slot → cup), for keys 1–5 and the answer's place
+  const slots = Array.from({ length: CUPS }, (_, i) => i);
+  for (const [a, b] of swaps) [slots[a], slots[b]] = [slots[b], slots[a]];
+  return {
+    who: "kim",
+    kind: "cups",
+    text: "Chìa khoá ở cốc nào?",
+    answer: key,
+    choices: slots,
+    swaps,
+    reveal: `ở cốc số ${slots.indexOf(key) + 1}`,
+  };
+}
+
+/** A quick sum with two-digit numbers, and four answers to pick from. */
+function makeSum(): Quiz {
   const a = 10 + Math.floor(Math.random() * 90);
   const b = 10 + Math.floor(Math.random() * 90);
   const plus = Math.random() < 0.5;
@@ -275,7 +340,7 @@ function makeQuiz(): Quiz {
   }
   for (let d = 3; wrong.size < 3; d++) wrong.add(answer + d);
   const choices = [answer, ...wrong].sort(() => Math.random() - 0.5);
-  return { who: "kim", text: `${x} ${plus ? "+" : "−"} ${y}`, answer, choices };
+  return { who: "kim", kind: "math", text: `${x} ${plus ? "+" : "−"} ${y}`, answer, choices, reveal: `= ${answer}` };
 }
 
 /** What a tractor can smash, or a shield break. */
@@ -305,11 +370,26 @@ const DEBRIS: Record<ObstacleKind, string[]> = {
   chasm: ["#a16207", "#78716c"],
 };
 
+/** Whole days (rounded up) until then. */
+const daysLeft = (until: number) => Math.max(1, Math.ceil((until - Date.now()) / 86_400_000));
+
 /** My best on a bike, on this phone. */
 const localBestKey = (b: string) => `moto-best-${b}`;
 const BOARDS = Object.keys(SOLO_GAMES.moto.variants!); // every bike, and "doan"
 const LOCAL_BIKE = "moto-bike";
 const LOCAL_WALLET = "moto-wallet"; // a guest's bá khí and items
+/**
+ * Everything was wiped once (2026-12-11: records set through holes found while testing, bá khí, unlocked rides): this phone's
+ * own records and a guest's wallet go too, once. Bump it to wipe them again.
+ */
+const LOCAL_RESET = "moto-reset";
+const RESET_VERSION = "2026-12-11";
+function wipeOldLocal() {
+  if (localStorage.getItem(LOCAL_RESET) === RESET_VERSION) return;
+  for (const k of Object.keys(localStorage)) if (k.startsWith("moto-best-")) localStorage.removeItem(k);
+  localStorage.removeItem(LOCAL_WALLET);
+  localStorage.setItem(LOCAL_RESET, RESET_VERSION);
+}
 const LOCAL_GEAR = "moto-gear"; // the items chosen for the next runs
 
 const TAU = Math.PI * 2;
@@ -557,6 +637,91 @@ function useSfx() {
 
 /* ------------------------------- bike previews ------------------------------- */
 
+/**
+ * Kim Anh's cups: the key shows under one, the cup comes down, the cups swap places (by the game's clock, so a pause stops
+ * them too), then one is picked.
+ */
+function CupShuffle({ quiz, clock, onPick }: { quiz: Quiz; clock: () => number; onPick: (cup: number) => void }) {
+  const cups = useRef<(HTMLButtonElement | null)[]>([]);
+  const key = useRef<HTMLSpanElement | null>(null);
+  const hint = useRef<HTMLParagraphElement | null>(null);
+  const STEP = 54; // px between places
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      const t = clock();
+      const swaps = quiz.swaps ?? [];
+      const slot = Array.from({ length: CUPS }, (_, i) => i); // cup → its place
+      const lift = Array<number>(CUPS).fill(0);
+      const x = Array<number>(CUPS).fill(0);
+      const keyCup = Number(quiz.answer);
+      if (t < CUP_LIFT) lift[keyCup] = 1;
+      else if (t < CUP_LIFT + CUP_DROP) lift[keyCup] = 1 - (t - CUP_LIFT) / CUP_DROP;
+      const into = Math.max(0, t - CUP_LIFT - CUP_DROP);
+      const done = Math.min(swaps.length, Math.floor(into / CUP_SWAP));
+      const at = (place: number) => slot.indexOf(place);
+      for (let i = 0; i < done; i++) {
+        const [a, b] = swaps[i];
+        const ca = at(a);
+        const cb = at(b);
+        slot[ca] = b;
+        slot[cb] = a;
+      }
+      for (let c = 0; c < CUPS; c++) x[c] = slot[c] * STEP;
+      const arc = Array<number>(CUPS).fill(0);
+      if (done < swaps.length && into > 0) {
+        const f = (into - done * CUP_SWAP) / CUP_SWAP;
+        const e = f * f * (3 - 2 * f); // eased
+        const [a, b] = swaps[done];
+        const ca = at(a);
+        const cb = at(b);
+        x[ca] = (a + (b - a) * e) * STEP;
+        x[cb] = (b + (a - b) * e) * STEP;
+        arc[ca] = -Math.sin(Math.PI * f) * 14;
+        arc[cb] = Math.sin(Math.PI * f) * 6;
+      }
+      cups.current.forEach((el, c) => {
+        if (el) el.style.transform = `translate(${x[c]}px, ${arc[c] - lift[c] * 34}px)`;
+      });
+      if (key.current) {
+        key.current.style.transform = `translateX(${keyCup * STEP}px)`;
+        key.current.style.opacity = t < CUP_LIFT + CUP_DROP ? "1" : "0";
+      }
+      if (hint.current) hint.current.textContent = t < CUP_LIFT ? "Nhìn kỹ chìa khoá…" : t < CUP_SHOW ? "Đang trộn…" : "Chọn một cốc!";
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [quiz, clock]);
+  return (
+    <div className="space-y-2">
+      <p ref={hint} className="text-sm font-semibold text-ink/85" />
+      <div className="relative mx-auto h-24" style={{ width: STEP * (CUPS - 1) + 44 }}>
+        <span ref={key} className="absolute bottom-1 left-[6px] text-2xl transition-opacity">
+          🔑
+        </span>
+        {Array.from({ length: CUPS }, (_, c) => (
+          <button
+            key={c}
+            ref={(el) => {
+              cups.current[c] = el;
+            }}
+            type="button"
+            aria-label={`Cốc ${c + 1}`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              if (clock() >= CUP_SHOW) onPick(c);
+            }}
+            className="absolute bottom-0 left-0 h-14 w-11 bg-gradient-to-b from-rose-400 to-rose-700 shadow-lg active:brightness-125"
+            style={{ clipPath: "polygon(18% 0, 82% 0, 100% 100%, 0 100%)", borderRadius: "6px 6px 2px 2px" }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function BikePreview({ bike }: { bike: MotoBike }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
@@ -598,6 +763,7 @@ function useWallet(guest: boolean, initial: MotoWallet | null) {
   );
   useEffect(() => {
     if (!guest) return;
+    wipeOldLocal();
     // a guest can't own the Exciter (it needs an account)
     const w = { ...parseWallet(localStorage.getItem(LOCAL_WALLET)), exciter: false };
     setTimeout(() => put(w), 0);
@@ -665,7 +831,7 @@ function useWallet(guest: boolean, initial: MotoWallet | null) {
       isLockedRide(ride) &&
       !(guest && LOCKED[ride].login) &&
       change(
-        (w) => (w.coins >= LOCKED[ride].cost && !w[ride] ? { ...add(w, -LOCKED[ride].cost), [ride]: true } : null),
+        (w) => (w.coins >= LOCKED[ride].cost && !w[ride] ? unlockRide(w, ride) : null),
         () => motoUnlock(ride),
       ),
   };
@@ -770,6 +936,7 @@ export default function MotoGame({
     fogCd: 0,
     fogVis: 0, // how thick it looks (fades in and out)
     isNight: false,
+    dayT: 0, // s of the run so far, for the sun, the moon and the night
     stomp: 0, // the TFX's double jump: s left of landing on things safely
     floor: 0, // what the ride stands on: the road (0), or a truck's top, a bridge
     cheapLamp: 0, // s left of the cheap lamp
@@ -807,6 +974,7 @@ export default function MotoGame({
     } catch {
       /* none */
     }
+    wipeOldLocal();
     const local = Object.fromEntries(BOARDS.map((b) => [b, Number(localStorage.getItem(localBestKey(b))) || 0]));
     setTimeout(() => {
       if (saved && saved in MOTO_BIKES) setBike(saved as MotoBike);
@@ -879,6 +1047,7 @@ export default function MotoGame({
       fogVis: 0,
       nightVis: 0,
       isNight: false,
+      dayT: 0,
       stomp: 0,
       floor: 0,
       cheapLamp: 0,
@@ -1096,6 +1265,7 @@ export default function MotoGame({
     const st = s.current;
     if (st.phase !== "playing" || st.cd > 0 || st.kim || st.paused || st.resume > 0) return;
     const sk = MOTO_SKILLS[st.bike];
+    if (sk.auto) return; // (it comes on by itself)
     const grounded = st.y <= st.floor + 0.5 && st.vy <= 0;
     // the TFX's second jump needs a first one: on the road it's a plain jump, the skill kept
     if (st.bike === "tfx" && grounded) {
@@ -1137,16 +1307,21 @@ export default function MotoGame({
     }
   }, [sfx, jump]);
 
-  /** Kim Anh's present, chosen (or one at random, when time runs out): on at once, or on for longer. */
+  /** Kim Anh's present, chosen: an item at random (also when time runs out), or bá khí. */
   const takeGift = useCallback(
-    (k: ItemKind | null) => {
+    (k: "item" | "bk" | null) => {
       const st = s.current;
       const kim = st.kim;
       if (kim?.stage !== "pick") return;
-      const item = k ?? ITEM_KINDS[Math.floor(Math.random() * ITEM_KINDS.length)];
-      grant(st, item);
-      const it = ITEMS[item];
-      st.popups.push({ text: `🎁 ${it.icon} ${it.name} +${it.time}s`, x: W / 2, y: GROUND - 160, life: 1.8, color: "#fde68a" });
+      if (k === "bk") {
+        st.earn += GIFT_BK;
+        st.popups.push({ text: `🎁 +${GIFT_BK} ${BK}`, x: W / 2, y: GROUND - 160, life: 1.8, color: "#c4b5fd" });
+      } else {
+        const item = ITEM_KINDS[Math.floor(Math.random() * ITEM_KINDS.length)];
+        grant(st, item);
+        const it = ITEMS[item];
+        st.popups.push({ text: `🎁 ${it.icon} ${it.name} +${it.time}s`, x: W / 2, y: GROUND - 160, life: 1.8, color: "#fde68a" });
+      }
       sfx.item();
       setPicking(false);
       kim.stage = "out";
@@ -1154,6 +1329,9 @@ export default function MotoGame({
     },
     [sfx],
   );
+
+  /** Kim Anh's clock (s into her question; it stops while paused), for the cups. */
+  const kimClock = useCallback(() => s.current.kim?.t ?? 0, []);
 
   /** An answer to Kim Anh (or none, when time runs out). */
   const answer = useCallback(
@@ -1180,7 +1358,7 @@ export default function MotoGame({
       } else {
         kim.stage = "punch";
         st.popups.push({
-          text: n == null ? "HẾT GIỜ! ⏰" : `SAI! = ${kim.quiz.answer}`,
+          text: `${n == null ? "HẾT GIỜ! ⏰" : "SAI!"} ${kim.quiz.reveal ?? ""}`,
           x: kim.x,
           y: GROUND - 120,
           life: 1.2,
@@ -1195,11 +1373,12 @@ export default function MotoGame({
     const down = (e: KeyboardEvent) => {
       // keys 1–4 answer Kim Anh
       const kim = s.current.kim;
-      if (kim?.stage === "pick" && /^Digit[1-6]$/.test(e.code)) {
-        takeGift(ITEM_KINDS[Number(e.code.slice(5)) - 1]);
+      if (kim?.stage === "pick" && /^Digit[1-2]$/.test(e.code)) {
+        takeGift(e.code === "Digit1" ? "item" : "bk");
         return;
       }
-      if (kim?.quiz && kim.stage === "ask" && /^Digit[1-4]$/.test(e.code)) {
+      if (kim?.quiz && kim.stage === "ask" && /^Digit[1-5]$/.test(e.code)) {
+        if (kim.quiz.kind === "cups" && kim.t < CUP_SHOW) return; // (still shuffling)
         const c = kim.quiz.choices[Number(e.code.slice(5)) - 1];
         if (c !== undefined) answer(c);
         return;
@@ -1927,7 +2106,7 @@ export default function MotoGame({
           if (kim.t >= KIM_IN) {
             kim.stage = "ask";
             kim.t = 0;
-            kim.left = quizTime;
+            kim.left = quizTime + (kim.quiz?.kind === "cups" ? CUP_SHOW : 0); // (the clock starts once the cups stop)
             setQuiz(kim.quiz ?? null);
             sfx.ready();
             buzz(40);
@@ -1943,7 +2122,7 @@ export default function MotoGame({
           if (kim.left <= 0) takeGift(null);
         } else if (kim.stage === "ask") {
           kim.left -= dt;
-          quizBar.current?.style.setProperty("width", `${Math.max(0, kim.left / quizTime) * 100}%`);
+          quizBar.current?.style.setProperty("width", `${Math.min(1, Math.max(0, kim.left / quizTime)) * 100}%`);
           if (kim.left <= 0) answer(null);
         } else if (kim.stage === "punch") {
           kim.x = home + (BX + 50 - home) * Math.min(1, kim.t / KIM_LUNGE);
@@ -2069,9 +2248,10 @@ export default function MotoGame({
         st.flat = Math.max(0, st.flat - gdt);
         // on foot nothing stops you, so it goes faster still, and much faster sprinting: Kim Anh in ~30 s at best
         const walk = st.bike === "dibo" ? (on ? WALK_SPRINT : WALK_PACE) : 1;
-        const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (st.bike === "bicycle" && on ? 0.5 : 1) * walk;
+        const pace = (st.mud > 0 ? MUD_SLOW : 1) * (st.flat > 0 ? FLAT_SLOW : 1) * (st.bike === "bicycle" && on ? BICYCLE_CARRY : 1) * walk;
         // day and night (the cheap lamp comes on as night falls); no speeding up at night
-        const isNight = pointsOf(st) % (DAY_LENGTH + NIGHT_LENGTH) >= DAY_LENGTH;
+        st.dayT += dt; // (it stands still while paused, and while Kim Anh is there)
+        const isNight = st.dayT % (DAY_LENGTH + NIGHT_LENGTH) >= DAY_LENGTH;
         if (isNight && !st.isNight && st.gear.lamp) {
           st.cheapLamp = Math.max(st.cheapLamp, CHEAP_LAMP_NIGHT);
           st.popups.push({ text: "🔦 BẬT ĐÈN!", x: BX + 40, y: GROUND - 120, life: 1.2, color: "#fde047" });
@@ -2084,6 +2264,7 @@ export default function MotoGame({
         st.spin += dx / 12;
         if (ducking || (st.bike === "dibo" && on)) st.bonus += (dx / PX_PER_POINT) * 0.5;
         if (wheelieRide) st.bonus += (dx / PX_PER_POINT) * 0.3; // the MT-15 up on the back wheel: +30%
+        if (lamp && st.isNight) st.bonus += (dx / PX_PER_POINT) * GS_NIGHT; // the GS's lamp on in the dark
 
         // jump (from the road, or a truck's top, a bridge: off its end the ride falls)
         st.floor = floorOf(st);
@@ -2211,7 +2392,15 @@ export default function MotoGame({
             sfx.smash();
             return;
           }
-          if (st.bike === "exciter" && on && o.kind === "dog") {
+          if (wheelieRide && (o.kind === "cone" || o.kind === "cones")) {
+            // the MT-15 up on its back wheel: the front wheel knocks the little cones over
+            scatter(st, o);
+            st.popups.push({ text: "GẠT! 🔥", x: o.x + o.w / 2, y: GROUND - 60, life: 0.8, color: sk.color });
+            sfx.smash();
+            return;
+          }
+          if (st.bike === "exciter" && o.kind === "dog") {
+            // (on the Exciter, always)
             // into the bag
             o.gone = true;
             st.earn += DOG_SMALL;
@@ -2310,13 +2499,22 @@ export default function MotoGame({
               break;
             case "water":
               if (grounded && !ghost && st.guard <= 0 && o.x < BX + 10 && o.x + o.w > BX - 10) {
-                const dry = wheelieRide || (st.bike === "cl500" && on);
+                // the CL500's skill comes on by itself, wading in (when it's ready)
+                if (st.bike === "cl500" && !o.hit && st.active <= 0 && st.cd <= 0) {
+                  st.cd = sk.cooldown;
+                  st.active = sk.duration;
+                  sfx.skill(st.bike);
+                  st.popups.push({ text: `${sk.icon} ${sk.name.toUpperCase()}!`, x: BX + 60, y: GROUND - 100, life: 1.2, color: sk.color });
+                }
+                const wade = st.bike === "cl500" && st.active > 0;
+                const dry = wheelieRide || wade;
                 if (!o.hit) {
                   o.hit = true;
                   sfx.splash();
-                  if (st.bike === "cl500" && on) {
+                  if (wade) {
                     st.bonus += 5;
-                    st.popups.push({ text: "+5 🌊", x: BX + 30, y: GROUND - 90, life: 0.9, color: sk.color });
+                    st.earn += CL500_SPLASH_BK;
+                    st.popups.push({ text: `+5 🌊 +${CL500_SPLASH_BK} ${BK}`, x: BX + 30, y: GROUND - 90, life: 0.9, color: sk.color });
                     // the CL500 wading through: every item on now starts afresh
                     const fresh = ITEM_KINDS.filter((k) => st[k] > 0);
                     for (const k of fresh) grant(st, k);
@@ -2435,7 +2633,7 @@ export default function MotoGame({
           st.nextDog -= dx;
           if (st.nextDog <= 0) {
             st.dogs.push({ x: view + 40, big: Math.random() < 0.3, t: 0 });
-            // about one every 4 s, 13 bá khí on average: ~200 a minute on the Exciter
+            // about one every 4 s, 10 bá khí on average: ~150 a minute on the Exciter
             st.nextDog = (st.speed * rand(2.5, 5.5)) / (st.convoy ? CONVOY_BK : 1);
           }
         }
@@ -2512,7 +2710,7 @@ export default function MotoGame({
           st.bonus += dx / PX_PER_POINT + Math.max(0, st.bonus - bonus0);
           st.earn += Math.max(0, st.earn - earn0);
         }
-        // the devil's pact: bá khí x1.5 (the points are x3 through the multiplier)
+        // the devil's pact: bá khí x1.5 (the points are x2 through the multiplier)
         if (st.gear.pact) st.earn += Math.max(0, st.earn - earn0) * (PACT_BK - 1);
         const p = pointsOf(st);
         if (p !== shownScore) {
@@ -2613,7 +2811,7 @@ export default function MotoGame({
       sky.addColorStop(1, "#f59e0b");
       ctx.fillStyle = sky;
       ctx.fillRect(-20, top - 20, W + 40, H - top + 40);
-      // night falls after each DAY_LENGTH points of day, for NIGHT_LENGTH points
+      // night falls after each DAY_LENGTH s of day, for NIGHT_LENGTH s
       const night = st.phase !== "pick" && st.isNight;
       st.nightVis += ((night ? 1 : 0) - st.nightVis) * Math.min(1, dt * 0.8);
       if (st.nightVis > 0.01) {
@@ -2633,7 +2831,7 @@ export default function MotoGame({
       }
       // the sun crosses the sky through the day: up from the right, high over the middle, down behind the hills on the left;
       // then the crescent moon does the same through the night
-      const cycle = pointsOf(st) % (DAY_LENGTH + NIGHT_LENGTH);
+      const cycle = st.dayT % (DAY_LENGTH + NIGHT_LENGTH);
       const arcY = (u: number, from: number, to: number) => GROUND - from + (from - to) * u - Math.sin(Math.PI * u) * GROUND * 0.6;
       if (st.nightVis > 0.01) {
         const v = Math.max(0, cycle - DAY_LENGTH) / NIGHT_LENGTH;
@@ -3116,6 +3314,11 @@ export default function MotoGame({
                 {isLockedRide(b) && !wallet[b] && (
                   <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">🔒</span>
                 )}
+                {b === "exciter" && wallet.exciter && (
+                  <span className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    ⏳ {daysLeft(wallet.exciterUntil)} ngày
+                  </span>
+                )}
               </span>
               <span
                 className={`text-xs font-semibold ${isLockedRide(b) ? "bg-gradient-to-r from-amber-200 to-fuchsia-300 bg-clip-text font-black text-transparent" : ""}`}
@@ -3145,7 +3348,8 @@ export default function MotoGame({
                   <b>đăng nhập</b> và{" "}
                 </>
               )}
-              <b>{LOCKED[bike].cost.toLocaleString("vi-VN")} bá khí</b> {BK} (trả một lần, mở mãi mãi).
+              <b>{LOCKED[bike].cost.toLocaleString("vi-VN")} bá khí</b> {BK}{" "}
+              {LOCKED[bike].days ? `(mở được ${LOCKED[bike].days} ngày, hết hạn thì mở lại).` : "(trả một lần, mở mãi mãi)."}
             </p>
             {guest && LOCKED[bike].login ? (
               <Link href={`/login?next=${encodeURIComponent(SOLO_GAMES.moto.url)}`} className="block font-semibold text-gold">
@@ -3186,59 +3390,68 @@ export default function MotoGame({
         )}
         {purse.note && <p className="text-center text-sm text-danger">{purse.note}</p>}
         <MotoShop wallet={wallet} gearOn={gearOn} onToggle={toggleGear} onBuy={buy} />
-        <ul className="list-disc space-y-1 pl-5 text-sm text-ink/85">
-          <li>Chạm để nhảy qua cọc, rào, lốp và ổ gà. Giữ lâu để nhảy cao hơn.</li>
-          <li>
-            Đang bay mà chạm thêm lần nữa: <b>nhào lộn</b> 360°. Mỗi cú được <b>+10</b>, luôn tiếp đất an toàn rồi bốc đầu ăn mừng. Bay càng
-            cao lộn được càng nhiều vòng!
-          </li>
-          <li>
-            Nút tròn góc phải (máy tính: phím <b>Shift</b>) dùng <b>kỹ năng</b> của xe; dùng xong phải chờ hồi chiêu.
-          </li>
-          <li>
-            Càng đi xa đường càng khó: đinh 📌 (thủng lốp, chậm), nước và bùn 🌊 (chậm, nhảy thấp), barie 🚧 (đừng nhảy, chui qua), chó và
-            trâu 🐕, xe tải 🚛 (giữ để nhảy cao, lên được nóc thì chạy trên đó rồi xuống), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️, và
-            từ 1500 điểm vệt nứt 🕳️ quá rộng để nhảy qua: phải nhảy lên cầu treo mà đi.
-          </li>
-          <li>
-            Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một phép tính hai chữ số, 7 giây để trả lời. Đúng thì được{" "}
-            <b>chọn một vật phẩm</b> 🎁 dùng ngay (đang có thì cộng thêm giờ). Sai hay hết giờ là bị đấm văng khỏi xe,{" "}
-            <b>−{QUIZ_PENALTY}</b> điểm, rồi chạy tiếp.
-          </li>
-          <li>
-            <b>2 cẳng</b> 🚶 (mở khoá bằng {LOCKED.dibo.cost.toLocaleString("vi-VN")} bá khí): xuyên mọi vật cản tới 1000 điểm và chắc chắn
-            gặp Kim Anh. Sau đó Vinh 🧢 chặn đường hỏi “Sao lại gặp Kim Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới được nhận
-            một xe ngẫu nhiên cùng 2 vật phẩm ngẫu nhiên khác nhau làm bồi thường, và chơi lại từ đầu bằng xe đó. 2 cẳng có bảng xếp hạng
-            riêng, không tính vào bảng chung. Đi bộ thì chưa có bá khí, nhận xe rồi mới có.
-          </li>
-          <li>
-            <b>Dẫn đoàn</b> 🚩 (không dùng được với 2 cẳng): xuất phát một mình, nhảy lên đón người 🙋 lơ lửng trên vật cản (hiếm hơn bá
-            khí) để thêm một xe ngẫu nhiên vào đoàn, tối đa {CONVOY_MAX} xe. Mỗi lần đâm vật cản rớt một xe ở cuối; xe dẫn đoàn rớt sau
-            cùng, rớt nốt là thua. Không gặp Kim Anh: cứ {PLACE_EVERY} điểm qua một tỉnh, từ Hà Giang tới Cà Mau, đủ {PROVINCES.length}{" "}
-            tỉnh, mỗi tỉnh <b>+{PLACE_BK}</b> bá khí; lần đầu đi hết cả {PROVINCES.length} tỉnh nhận huy hiệu {XUYEN_VIET} Xuyên Việt. Xe
-            sau nhảy theo đúng đường xe dẫn. Tốc độ tăng dần như chạy một mình (tối đa {SPEED_MAX}), điểm +20% (R 1250 GS dẫn đoàn thêm 15%
-            nữa), bá khí nhặt được ít hơn 60%, bảo hiểm không có tác dụng. Bảng xếp hạng riêng, kèm tỉnh xa nhất.
-          </li>
-          <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
-          <li>
-            Ngày kéo dài {DAY_LENGTH} điểm, rồi tới đêm {NIGHT_LENGTH} điểm, cứ thế xoay vòng; ban đêm tốc độ không tăng. Ban đêm chỉ nhìn
-            thấy {Math.round(NIGHT_SIGHT * 3)}/3 quãng đường phía trước (đèn của R 1250 GS soi được hết).
-          </li>
-          <li>
-            <b>Bá khí</b> {BK} lơ lửng trên vật cản, nhảy lên chạm là được <b>+{COIN}</b>. Thỉnh thoảng có <b>nam châm</b> 🧲 (hút bá khí
-            trên màn hình), <b>kính lúp</b> 🔍 (nhìn xa hơn) và <b>chong chóng tre</b> 🚁 (xe bay cao; giữ tay để hạ thấp ăn bá khí, buông
-            ra lại bay lên; bay mà va vật cản vẫn bị tính), mỗi món {PICKUP_TIME} giây; <b>khiên</b> 🛡️ (đâm vật cản nào cũng hất văng nó,
-            cả đinh, nước, bùn; có khiên thì không nhào lộn được), <b>mưa bá khí</b> 🌧️ (mọi vật cản biến thành 5 bá khí, mỗi viên +
-            {RAIN_BK}) và <b>x2</b> (điểm và bá khí gấp đôi), mỗi món {SHORT_PICKUP_TIME} giây. Ăn trùng thì thời gian về lại từ đầu (không
-            cộng dồn). Mỗi cú <b>giữ tay nhảy cao</b> (không phải chạm nhanh) được thêm <b>+{HELD_JUMP_BK}</b> bá khí, mỗi cú nhào lộn{" "}
-            <b>+{FLIP_BK}</b> bá khí.
-          </li>
-          <li>
-            Bị đâm thì bỏ bá khí để <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Lần đầu <b>{reviveCost(0)}</b> bá khí, mỗi
-            lần sau trong cùng ván đắt hơn 20% (ván mới lại từ {reviveCost(0)}). Bá khí còn để mua đồ ở cửa hàng và mở khoá Exciter. Mỗi
-            ngày điểm danh được tặng <b>{DAILY_GIFT}</b> bá khí.
-          </li>
-        </ul>
+        {/* the how-to, folded away (it's long): open it when wanted */}
+        <details className="group rounded-2xl bg-surface p-3 ring-1 ring-line">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+            📖 Cách chơi
+            <span className="text-xs font-normal text-ink/60 group-open:hidden">Bấm để xem ▾</span>
+            <span className="hidden text-xs font-normal text-ink/60 group-open:inline">Thu gọn ▴</span>
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink/85">
+            <li>Chạm để nhảy qua cọc, rào, lốp và ổ gà. Giữ lâu để nhảy cao hơn.</li>
+            <li>
+              Đang bay mà chạm thêm lần nữa: <b>nhào lộn</b> 360°. Mỗi cú được <b>+10</b>, luôn tiếp đất an toàn rồi bốc đầu ăn mừng. Bay
+              càng cao lộn được càng nhiều vòng!
+            </li>
+            <li>
+              Nút tròn góc phải (máy tính: phím <b>Shift</b>) dùng <b>kỹ năng</b> của xe; dùng xong phải chờ hồi chiêu.
+            </li>
+            <li>
+              Càng đi xa đường càng khó: đinh 📌 (thủng lốp, chậm), nước và bùn 🌊 (chậm, nhảy thấp), barie 🚧 (đừng nhảy, chui qua), chó và
+              trâu 🐕, xe tải 🚛 (giữ để nhảy cao, lên được nóc thì chạy trên đó rồi xuống), đá rơi 🪨 (nhìn bóng trên đường), sương mù 🌫️,
+              và từ 1500 điểm vệt nứt 🕳️ quá rộng để nhảy qua: phải nhảy lên cầu treo mà đi.
+            </li>
+            <li>
+              Cứ mỗi <b>1000 điểm</b>, Kim Anh 🙋‍♀️ ra đường đố một câu, 7 giây để trả lời: một phép tính hai chữ số, chữ được tô{" "}
+              <b>màu gì</b> (màu mực, không phải chữ), hoặc giấu chìa khoá 🔑 dưới 1 trong 5 chiếc cốc rồi trộn lên, đoán đúng cốc. Đúng thì
+              được chọn quà 🎁: <b>một vật phẩm ngẫu nhiên</b> hoặc <b>+{GIFT_BK} bá khí</b>. Sai hay hết giờ là bị đấm văng khỏi xe,{" "}
+              <b>−{QUIZ_PENALTY}</b> điểm, rồi chạy tiếp.
+            </li>
+            <li>
+              <b>2 cẳng</b> 🚶 (mở khoá bằng {LOCKED.dibo.cost.toLocaleString("vi-VN")} bá khí): xuyên mọi vật cản tới 1000 điểm và chắc
+              chắn gặp Kim Anh. Sau đó Vinh 🧢 chặn đường hỏi “Sao lại gặp Kim Anh?”: trả lời gì cũng bị đấm bay hết điểm, rơi xuống mới
+              được nhận một xe ngẫu nhiên cùng 2 vật phẩm ngẫu nhiên khác nhau làm bồi thường, và chơi lại từ đầu bằng xe đó. 2 cẳng có bảng
+              xếp hạng riêng, không tính vào bảng chung. Đi bộ thì chưa có bá khí, nhận xe rồi mới có.
+            </li>
+            <li>
+              <b>Dẫn đoàn</b> 🚩 (không dùng được với 2 cẳng): xuất phát một mình, nhảy lên đón người 🙋 lơ lửng trên vật cản (hiếm hơn bá
+              khí) để thêm một xe ngẫu nhiên vào đoàn, tối đa {CONVOY_MAX} xe. Mỗi lần đâm vật cản rớt một xe ở cuối; xe dẫn đoàn rớt sau
+              cùng, rớt nốt là thua. Không gặp Kim Anh: cứ {PLACE_EVERY} điểm qua một tỉnh, từ Hà Giang tới Cà Mau, đủ {PROVINCES.length}{" "}
+              tỉnh, mỗi tỉnh <b>+{PLACE_BK}</b> bá khí; lần đầu đi hết cả {PROVINCES.length} tỉnh nhận huy hiệu {XUYEN_VIET} Xuyên Việt. Xe
+              sau nhảy theo đúng đường xe dẫn. Tốc độ tăng dần như chạy một mình (tối đa {SPEED_MAX}), điểm +20% (R 1250 GS dẫn đoàn thêm
+              15% nữa), bá khí nhặt được ít hơn 60%, bảo hiểm không có tác dụng. Bảng xếp hạng riêng, kèm tỉnh xa nhất.
+            </li>
+            <li>Tốc độ giữ nguyên tới {FAST_FROM} điểm, sau đó càng chạy càng nhanh. Điểm = quãng đường + điểm nhào lộn + điểm kỹ năng.</li>
+            <li>
+              Ngày kéo dài {DAY_LENGTH} giây, rồi tới đêm {NIGHT_LENGTH} giây, cứ thế xoay vòng; ban đêm tốc độ không tăng. Ban đêm chỉ nhìn
+              thấy {Math.round(NIGHT_SIGHT * 3)}/3 quãng đường phía trước (đèn của R 1250 GS soi được hết).
+            </li>
+            <li>
+              <b>Bá khí</b> {BK} lơ lửng trên vật cản, nhảy lên chạm là được <b>+{COIN}</b>. Thỉnh thoảng có <b>nam châm</b> 🧲 (hút bá khí
+              trên màn hình), <b>kính lúp</b> 🔍 (nhìn xa hơn) và <b>chong chóng tre</b> 🚁 (xe bay cao; giữ tay để hạ thấp ăn bá khí, buông
+              ra lại bay lên; bay mà va vật cản vẫn bị tính), mỗi món {PICKUP_TIME} giây; <b>khiên</b> 🛡️ (đâm vật cản nào cũng hất văng nó,
+              cả đinh, nước, bùn; có khiên thì không nhào lộn được), <b>mưa bá khí</b> 🌧️ (mọi vật cản biến thành 5 bá khí, mỗi viên +
+              {RAIN_BK}) và <b>x2</b> (điểm và bá khí gấp đôi), mỗi món {SHORT_PICKUP_TIME} giây. Ăn trùng thì thời gian về lại từ đầu
+              (không cộng dồn). Mỗi cú <b>giữ tay nhảy cao</b> (không phải chạm nhanh) được thêm <b>+{HELD_JUMP_BK}</b> bá khí, mỗi cú nhào
+              lộn <b>+{FLIP_BK}</b> bá khí.
+            </li>
+            <li>
+              Bị đâm thì bỏ bá khí để <b>hồi sinh</b>: chạy tiếp ván đó, bất tử {REVIVE_SAFE} giây. Lần đầu <b>{reviveCost(0)}</b> bá khí,
+              mỗi lần sau trong cùng ván đắt hơn 20% (ván mới lại từ {reviveCost(0)}). Bá khí còn để mua đồ ở cửa hàng và mở khoá Exciter.
+              Mỗi ngày điểm danh được tặng <b>{DAILY_GIFT}</b> bá khí.
+            </li>
+          </ul>
+        </details>
       </div>
     );
   }
@@ -3357,30 +3570,45 @@ export default function MotoGame({
             ) : (
               <>
                 <p className="text-sm font-semibold text-pink-300">🙋‍♀️ Kim Anh đố nhanh! Sai là ăn đấm, −{QUIZ_PENALTY}</p>
-                <p className="text-4xl font-black tabular-nums">{quiz.text} = ?</p>
+                {quiz.kind === "color" ? (
+                  <>
+                    <p className="text-xs text-dim">Chữ này được tô màu gì? (màu mực, không phải chữ)</p>
+                    <p className="text-4xl font-black" style={{ color: quiz.color }}>
+                      {quiz.text}
+                    </p>
+                  </>
+                ) : quiz.kind === "cups" ? (
+                  <p className="text-2xl font-black">🔑 {quiz.text}</p>
+                ) : (
+                  <p className="text-4xl font-black tabular-nums">{quiz.text} = ?</p>
+                )}
               </>
             )}
             <div className="h-2 overflow-hidden rounded-full bg-white/10">
               <div ref={quizBar} className={`h-full ${quiz.who === "vinh" ? "bg-sky-400" : "bg-pink-400"}`} style={{ width: "100%" }} />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {quiz.choices.map((c, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    answer(c);
-                  }}
-                  className={`rounded-xl bg-white/10 py-3 font-bold tabular-nums ring-1 ring-line ${
-                    quiz.who === "vinh" ? "text-lg active:bg-sky-500/40" : "text-2xl active:bg-pink-500/40"
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
+            {quiz.kind === "cups" ? (
+              <CupShuffle quiz={quiz} clock={kimClock} onPick={answer} />
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {quiz.choices.map((c, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      answer(c);
+                    }}
+                    className={`rounded-xl bg-white/10 py-3 font-bold tabular-nums ring-1 ring-line ${
+                      quiz.who === "vinh" ? "text-lg active:bg-sky-500/40" : "text-2xl active:bg-pink-500/40"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3389,12 +3617,17 @@ export default function MotoGame({
       {picking && phase === "playing" && (
         <div className="absolute inset-x-0 top-[16%] flex justify-center px-4" onPointerDown={(e) => e.stopPropagation()}>
           <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-4 text-center shadow-xl ring-2 ring-amber-300">
-            <p className="text-sm font-semibold text-amber-200">🎁 Đúng rồi! Kim Anh tặng bạn một món, chọn đi:</p>
+            <p className="text-sm font-semibold text-amber-200">🎁 Đúng rồi! Kim Anh tặng quà, chọn đi:</p>
             <div className="h-2 overflow-hidden rounded-full bg-white/10">
               <div ref={quizBar} className="h-full bg-amber-300" style={{ width: "100%" }} />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {ITEM_KINDS.map((k) => (
+              {(
+                [
+                  ["item", "🎲", "Vật phẩm ngẫu nhiên"],
+                  ["bk", BK, `+${GIFT_BK} bá khí`],
+                ] as const
+              ).map(([k, icon, label]) => (
                 <button
                   key={k}
                   type="button"
@@ -3403,16 +3636,14 @@ export default function MotoGame({
                     e.preventDefault();
                     takeGift(k);
                   }}
-                  className="rounded-xl bg-white/10 px-2 py-2.5 font-bold ring-1 ring-line active:bg-amber-400/40"
+                  className="rounded-xl bg-white/10 px-2 py-3 font-bold ring-1 ring-line active:bg-amber-400/40"
                 >
-                  <span className="block text-2xl leading-none">{ITEMS[k].icon}</span>
-                  <span className="mt-1 block text-xs">
-                    {ITEM_NAMES[k]} · {ITEMS[k].time}s
-                  </span>
+                  <span className="block text-3xl leading-none">{icon}</span>
+                  <span className="mt-1 block text-sm">{label}</span>
                 </button>
               ))}
             </div>
-            <p className="text-xs text-dim">Hết giờ thì nhận một món ngẫu nhiên. Đang có món đó thì thời gian về lại từ đầu.</p>
+            <p className="text-xs text-dim">Hết giờ thì nhận một vật phẩm ngẫu nhiên.</p>
           </div>
         </div>
       )}
@@ -3465,7 +3696,7 @@ export default function MotoGame({
             fire();
           }}
           className={`absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 h-20 w-20 rounded-full p-[5px] transition ${
-            cdLeft === 0 && !skillOn ? "animate-pulse" : ""
+            cdLeft === 0 && !skillOn && !sk.auto ? "animate-pulse" : ""
           }`}
           style={{
             background: `conic-gradient(${sk.color} calc(var(--p, 1) * 1turn), rgba(255,255,255,0.15) 0)`,
@@ -3474,7 +3705,9 @@ export default function MotoGame({
         >
           <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-black/80 text-white">
             <span className={`text-2xl leading-none ${cdLeft > 0 && !skillOn ? "opacity-50" : ""}`}>{sk.icon}</span>
-            <span className="mt-0.5 text-[10px] font-bold leading-tight">{skillOn ? "ĐANG BẬT" : cdLeft > 0 ? `${cdLeft}s` : sk.name}</span>
+            <span className="mt-0.5 text-[10px] font-bold leading-tight">
+              {skillOn ? "ĐANG BẬT" : cdLeft > 0 ? `${cdLeft}s` : sk.auto ? "Tự bật" : sk.name}
+            </span>
           </span>
         </button>
       )}
@@ -3485,7 +3718,7 @@ export default function MotoGame({
           {team && <p className="text-sm font-semibold text-white/85">Nhảy lên đón 🙋 để thêm xe vào đoàn · từ Hà Giang tới Cà Mau</p>}
           <p className="animate-pulse text-lg font-semibold text-white/90">Chạm để chạy</p>
           <p className="text-sm text-white/75">
-            Kỹ năng: {sk.icon} {sk.name} · nút tròn góc phải
+            Kỹ năng: {sk.icon} {sk.name} · {sk.auto ? "tự bật khi lội nước, bùn" : "nút tròn góc phải"}
           </p>
         </div>
       )}
