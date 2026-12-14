@@ -152,6 +152,6 @@ export function costsPrompt(c: PromptCosts) {
     ...(c.transfers.length ? c.transfers.map((t) => `- ${t.from} → ${t.to}: ${t.amount}`) : ["- Không ai phải gửi tiền cho ai."]),
     "",
     "- Không vẽ thêm người, khoản chi hay số tiền nào ngoài danh sách trên.",
-    `- Cuối tranh một dòng nhỏ: "Ride or Die — đi cùng nhau, chia đều nhau"`,
+    `- Cuối tranh một dòng nhỏ: "Ride or Die cảm ơn đã tham gia"`,
   ].join("\n");
 }
