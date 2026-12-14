@@ -104,8 +104,8 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
   sling: {
     name: "Nỏ cao su",
     icon: "🏹",
-    price: 555,
-    desc: "Xuất phát: xe được gắn vào nỏ kéo căng rồi phóng thẳng về trước 300–600 điểm (chỉ theo đường ngang), phá tan mọi vật cản trên đường, mỗi cái +5 bá khí. Không dùng được khi đi bộ.",
+    price: 668,
+    desc: "Xuất phát: xe được gắn vào nỏ kéo căng rồi phóng thẳng về trước 300–600 điểm (chỉ theo đường ngang), phá tan mọi vật cản trên đường, mỗi cái +5 bá khí, và hút hết bá khí lơ lửng trên màn hình vào người. Không dùng được khi đi bộ.",
   },
   pact: {
     name: "Khế ước quỷ dữ",

@@ -1388,7 +1388,7 @@ export default function MotoGame({
         // into the slingshot, pulled back: the start's tap doesn't jump
         st.sling = SLING_PULL;
         st.slingLeft = rand(SLING_MIN, SLING_MAX) * PX_PER_POINT;
-        st.slingX = Math.max(BX + 60, W / 2); // (in the middle of the screen: the pull well in view)
+        st.slingX = Math.max(BX + 60, (W * 2) / 3); // (two thirds across the screen: the pull well in view)
         st.popups.push({ text: `${SHOP.sling.icon} KÉO CĂNG…`, x: BX + 40, y: GROUND - 120, life: SLING_PULL, color: "#fde68a" });
         return;
       }
@@ -2982,11 +2982,12 @@ export default function MotoGame({
           pk.t += gdt;
           pk.x -= dx;
           if (st.phase !== "playing" || pk.got) continue;
-          if (st.magnet > 0 && pk.kind === "orb" && pk.x < view && pk.x > BX - 40) {
+          if ((st.magnet > 0 || flung) && pk.kind === "orb" && pk.x < view && pk.x > BX - 40) {
+            // (a magnet, or flung by the slingshot: every bá khí on screen flies to the ride)
             const ax = BX - pk.x;
             const ay = st.y + tall / 2 - pk.y;
             const d = Math.hypot(ax, ay) || 1;
-            const v = Math.min(d, 1100 * dt);
+            const v = Math.min(d, (flung ? 5000 : 1100) * dt); // (much faster flung: it keeps up)
             pk.x += (ax / d) * v;
             pk.y += (ay / d) * v;
           }
