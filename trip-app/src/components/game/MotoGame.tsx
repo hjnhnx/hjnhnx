@@ -53,6 +53,9 @@ import {
   REVIVE_SAFE,
   SHOP,
   SHOP_ITEMS,
+  SLING_BK,
+  SLING_MAX,
+  SLING_MIN,
   type MotoWallet,
   type ShopItem,
 } from "@/lib/moto-shop";
@@ -90,7 +93,8 @@ const RIDER_H = 68; // the ride's height with its rider, in drawing units
 // up in the sky, from SKY_FROM points: a flock of birds or a little plane every so often, out of reach of a plain jump
 // (a jump held high, a jump off a truck, the propeller can meet them: a crash like any other)
 const SKY_FROM = 300;
-const SKY_EVERY: [number, number] = [7.5, 12.5]; // s between them
+const SKY_EVERY: [number, number] = [6.25, 10.4]; // s between them
+const SKY_WARN = 1; // s of the (!) at the screen's edge before they fly in
 const PLANE_SHARE = 0.3;
 const BIRD_ALT: [number, number] = [215, 265];
 const PLANE_ALT: [number, number] = [230, 280];
@@ -128,6 +132,11 @@ const tankOf = (b: MotoBike) =>
       };
 const OUT_OF = new Set([tankOf("bicycle").out, tankOf("r15").out]);
 const FUEL_Y = 34; // a can's height over the road: caught riding along (or flying low)
+// the slingshot: pulled back (only along the road), then the ride flies forward, fast, slowing to the road's speed at the end
+const SLING_PULL = 0.9; // s pulling back
+const SLING_BACK = 70; // px the ride is drawn back
+const SLING_V = 2600; // px/s at full fling…
+const SLING_EASE = 2500; // … slowing down over the last px
 const SUN_SPIN = 10; // s for the sun to turn once round
 const SUN_RAYS = [24, 13, 19, 11, 27, 15, 20, 12]; // the rays round it: how far each reaches past its edge
 const HOLD_GRAVITY = 0.55; // while the finger stays down on the way up: a higher jump
@@ -214,7 +223,16 @@ type Pickup = { kind: "orb" | ItemKind | "rider" | "fuel"; x: number; y: number;
 /** A dog by the roadside (Exciter): caught on the way past. */
 type RoadDog = { x: number; big: boolean; t: number; got?: boolean };
 type Gear = Record<ShopItem, boolean>;
-const noGear = (): Gear => ({ motul: false, insure: false, michelin: false, redbull: false, monster: false, lamp: false, pact: false });
+const noGear = (): Gear => ({
+  motul: false,
+  insure: false,
+  michelin: false,
+  redbull: false,
+  monster: false,
+  lamp: false,
+  sling: false,
+  pact: false,
+});
 /** The items on the road (not bá khí): what they show, what they're called, how long they last, how often they come. */
 const ITEMS = {
   magnet: { icon: "🧲", name: "NAM CHÂM", time: PICKUP_TIME, chance: MAGNET_CHANCE },
@@ -1036,6 +1054,9 @@ export default function MotoGame({
     nextDog: 0,
     nextSky: 5, // s until the next birds or plane (counted from SKY_FROM points)
     fuel: 1, // the tank (1 full)
+    sling: 0, // s left pulling the slingshot back…
+    slingLeft: 0, // … then px of road left to fly
+    slingX: -999, // where the slingshot stands (it stays behind on the road)
     nextFuel: FUEL_TANK * FUEL_GAP, // the road's points where the next can comes on
     magnet: 0, // s left of each pickup's effect
     lens: 0,
@@ -1156,6 +1177,9 @@ export default function MotoGame({
       nextSky: 5,
       fuel: 1,
       nextFuel: FUEL_TANK * FUEL_GAP,
+      sling: 0,
+      slingLeft: 0,
+      slingX: -999,
       magnet: 0,
       lens: 0,
       guard: 0,
@@ -1344,7 +1368,11 @@ export default function MotoGame({
       // (no insurance when leading a convoy: it isn't used up either)
       // (nor the cheap lamp on the R 1250 GS, which has its own)
       const use = gearRef.current.filter(
-        (it) => p.ref.current.items[it] > 0 && !(st.convoy && it === "insure") && !(st.bike === "gs1250" && it === "lamp"),
+        (it) =>
+          p.ref.current.items[it] > 0 &&
+          !(st.convoy && it === "insure") &&
+          !(st.bike === "gs1250" && it === "lamp") &&
+          !(st.bike === "dibo" && it === "sling"), // (and no slingshot on foot)
       );
       st.gear = Object.fromEntries(SHOP_ITEMS.map((it) => [it, use.includes(it)])) as Gear;
       st.mult =
@@ -1356,8 +1384,17 @@ export default function MotoGame({
       setRevives(0);
       setRunGear(use);
       setPhase("playing");
+      if (st.gear.sling) {
+        // into the slingshot, pulled back: the start's tap doesn't jump
+        st.sling = SLING_PULL;
+        st.slingLeft = rand(SLING_MIN, SLING_MAX) * PX_PER_POINT;
+        st.slingX = Math.max(BX + 60, W / 2); // (in the middle of the screen: the pull well in view)
+        st.popups.push({ text: `${SHOP.sling.icon} KÉO CĂNG…`, x: BX + 40, y: GROUND - 120, life: SLING_PULL, color: "#fde68a" });
+        return;
+      }
     }
     if (st.phase !== "playing" || st.kim || st.paused || st.resume > 0) return;
+    if (st.sling > 0 || st.slingLeft > 0) return; // (flung: no jumping)
     st.holding = true;
     if (st.fly > 0) return; // flying: the finger down only takes the ride lower
     if (st.y <= st.floor + 0.5 && st.vy <= 0) {
@@ -1406,6 +1443,7 @@ export default function MotoGame({
   const fire = useCallback(() => {
     const st = s.current;
     if (st.phase !== "playing" || st.cd > 0 || st.kim || st.paused || st.resume > 0) return;
+    if (st.sling > 0 || st.slingLeft > 0) return; // (flung: no skill)
     if (st.ic > 0) {
       st.popups.push({ text: "🔧 HỎNG IC!", x: BX + 60, y: GROUND - st.y - 100, life: 0.8, color: "#fca5a5" });
       return;
@@ -2191,7 +2229,8 @@ export default function MotoGame({
 
     /** Birds (2 or 3) or a plane, coming on high up. */
     const spawnSky = (st: typeof s.current) => {
-      const x0 = spawnEdge(st);
+      // (a little further out: room for the warning at the edge first)
+      const x0 = spawnEdge(st) + Math.min(550, (st.speed + BIRD_VX) * SKY_WARN);
       if (Math.random() < PLANE_SHARE) {
         st.obstacles.push({ kind: "plane", x: x0, w: 90, h: 26, alt: rand(...PLANE_ALT), vx: PLANE_VX, t: 0 });
         return;
@@ -2221,7 +2260,7 @@ export default function MotoGame({
       if (p >= 500) pool.push(Math.random() < 0.6 ? "dog" : "buffalo");
       if (p >= 600) pool.push("truck");
       if (p >= 800) pool.push("rock");
-      if (p >= CHASM_FROM && st.bike !== "dibo" && Math.random() < 0.5) pool.push("chasm"); // rarer than the rest
+      if (p >= CHASM_FROM && st.bike !== "dibo" && st.slingLeft <= 0 && Math.random() < 0.5) pool.push("chasm"); // rarer than the rest
       const kind = pool[Math.floor(Math.random() * pool.length)];
       const base = spawnEdge(st);
       // a gate or a truck needs a clear run up: no jump still in the air, no quick pair
@@ -2535,7 +2574,37 @@ export default function MotoGame({
         }
         st.isNight = isNight;
         if (!isNight && pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
-        const dx = st.speed * pace * gdt;
+        let dx = st.speed * pace * gdt;
+        if (st.sling > 0) {
+          // pulling back: the world waits
+          dx = 0;
+          st.sling = Math.max(0, st.sling - gdt);
+          if (st.sling === 0) {
+            st.popups.push({ text: "PHÓNG! 🚀", x: BX + 60, y: GROUND - 120, life: 1.2, color: "#fde68a" });
+            st.shake = 0.3;
+            sfx.skill("xr190l");
+            buzz(60);
+          }
+        } else if (st.slingLeft > 0) {
+          // flung along the road: fast, slowing down to the road's own speed at the end
+          const v = st.speed + (SLING_V - st.speed) * Math.min(1, st.slingLeft / SLING_EASE);
+          dx = Math.min(st.slingLeft, v * gdt);
+          st.slingLeft -= dx;
+          st.y = 0;
+          st.vy = 0;
+          if (Math.random() < 0.8)
+            st.particles.push({
+              x: BX - 30,
+              y: GROUND - rand(5, 50),
+              vx: -900,
+              vy: 0,
+              life: 0.25,
+              max: 0.25,
+              size: rand(1.5, 3),
+              color: "#fde68a",
+            });
+        }
+        if (st.slingX > -200) st.slingX -= dx;
         st.dist += dx;
         st.scroll += dx;
         st.spin += dx / 12;
@@ -2647,15 +2716,19 @@ export default function MotoGame({
 
         // obstacles
         st.nextAt -= dx;
-        if (st.nextAt <= 0 && Math.abs(st.zoom - st.zoomTo) < 0.01) spawn(st); // none while the view zooms
+        // (none while the view zooms; none as a slingshot's fling slows down, so the road is clear where it lands)
+        const landing = st.slingLeft > 0 && st.slingLeft < SLING_EASE + spawnEdge(st);
+        if (landing) st.nextAt = Math.max(st.nextAt, st.speed);
+        else if (st.nextAt <= 0 && Math.abs(st.zoom - st.zoomTo) < 0.01) spawn(st);
         if (pointsOf(st) >= SKY_FROM && (st.nextSky -= gdt) <= 0) {
           st.nextSky = rand(...SKY_EVERY);
           spawnSky(st);
         }
         // fuel: the road drinks it; a can now and then (not over a truck or the crack, where the ride rides high)
         const road = st.dist / PX_PER_POINT;
-        if (NO_FUEL.has(st.bike)) {
-          st.fuel = 1;
+        if (NO_FUEL.has(st.bike) || st.sling > 0 || st.slingLeft > 0) {
+          // (none drunk while flung, and no can on the way: the first comes a tank's gap after landing)
+          if (NO_FUEL.has(st.bike)) st.fuel = 1;
           st.nextFuel = road + FUEL_TANK * FUEL_GAP;
         } else {
           st.fuel = Math.max(0, st.fuel - dx / PX_PER_POINT / FUEL_TANK);
@@ -2794,9 +2867,18 @@ export default function MotoGame({
         const right = BX + 30 * SCALE;
         const bottom = GROUND - st.y;
         const grounded = st.y < 1;
+        const flung = st.slingLeft > 0;
         for (const o of st.obstacles) {
           if (o.safe || o.flee || o.gone) continue;
           if (o.x + o.w < left + 6 || o.x > right - 6) continue;
+          if (flung) {
+            // flung by the slingshot: everything on the road in the way smashed, bá khí for each (not what flies over it)
+            if (o.kind !== "chasm" && o.kind !== "bird" && o.kind !== "plane") {
+              breakFor(st, o, SLING_BK);
+              st.shake = Math.max(st.shake, 0.1);
+            }
+            continue;
+          }
           switch (o.kind) {
             case "pothole":
               // only a wheel on the ground over the hole falls in
@@ -2933,7 +3015,7 @@ export default function MotoGame({
               st.popups.push({ text: tankOf(st.bike).full, ...at, life: 1.1, color: "#fca5a5" });
               sfx.item();
             } else if (isBad(pk.kind)) {
-              catchBad(st, pk.kind, at);
+              if (!flung) catchBad(st, pk.kind, at); // (flung past it, too fast to catch anything)
             } else {
               grant(st, pk.kind);
               const it = ITEMS[pk.kind];
@@ -3008,7 +3090,16 @@ export default function MotoGame({
           sfx.trick();
           buzz(40);
         }
-        if (!st.convoy && st.phase === "playing" && pointsOf(st) >= st.nextQuiz && st.y < 1 && st.vy <= 0 && !st.flipping) {
+        if (
+          !st.convoy &&
+          st.phase === "playing" &&
+          st.sling <= 0 &&
+          st.slingLeft <= 0 &&
+          pointsOf(st) >= st.nextQuiz &&
+          st.y < 1 &&
+          st.vy <= 0 &&
+          !st.flipping
+        ) {
           st.nextQuiz += QUIZ_EVERY;
           for (const o of st.obstacles) {
             if (o.x < W && o.kind !== "chasm") scatter(st, o);
@@ -3316,6 +3407,28 @@ export default function MotoGame({
       }
 
       for (const o of st.obstacles) if (o.x < W + 40) drawObstacle(o, lamp);
+      // birds or a plane on the way: a (!) at the screen's edge, at their height, until they fly in
+      for (const o of st.obstacles) {
+        if ((o.kind !== "bird" && o.kind !== "plane") || o.gone || o.x <= W - 6 || st.phase !== "playing") continue;
+        const wy = GROUND - (o.alt ?? 0) - o.h / 2;
+        const pulse = 1 + Math.sin(now / 90) * 0.12;
+        ctx.save();
+        ctx.translate(W - 20, wy);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = "#dc2626";
+        ctx.strokeStyle = "#fef2f2";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("!", 0, 1);
+        ctx.restore();
+      }
 
       // bá khí (a glowing violet crystal), magnets and magnifiers, bobbing
       for (const pk of st.pickups) {
@@ -3480,8 +3593,42 @@ export default function MotoGame({
           });
       }
 
+      // the slingshot, standing on the road (left behind once it has flung the ride); its bands while pulled back
+      const pull = st.sling > 0 ? SLING_BACK * Math.sin((Math.min(1, 1 - st.sling / SLING_PULL) * Math.PI) / 2) : 0;
+      if (st.slingX > -60 && st.slingX < W + 60) {
+        const sx = st.slingX;
+        ctx.save();
+        ctx.strokeStyle = "#78350f";
+        ctx.lineCap = "round";
+        ctx.lineWidth = 7;
+        ctx.beginPath(); // the stem and its fork
+        ctx.moveTo(sx, GROUND);
+        ctx.lineTo(sx, GROUND - 45);
+        ctx.moveTo(sx, GROUND - 45);
+        ctx.lineTo(sx - 12, GROUND - 82);
+        ctx.moveTo(sx, GROUND - 45);
+        ctx.lineTo(sx + 12, GROUND - 82);
+        ctx.stroke();
+        if (st.sling > 0) {
+          // the rubber bands, from the fork's tips back to the ride
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 3;
+          const bx = BX - pull - 34;
+          ctx.beginPath();
+          ctx.moveTo(sx - 12, GROUND - 80);
+          ctx.lineTo(bx, GROUND - 30);
+          ctx.moveTo(sx + 12, GROUND - 80);
+          ctx.lineTo(bx, GROUND - 30);
+          ctx.stroke();
+          ctx.fillStyle = "#7f1d1d"; // the pouch
+          ctx.fillRect(bx - 4, GROUND - 40, 8, 20);
+        }
+        ctx.restore();
+      }
+
       // the ride: rotate round its middle in the air, round the back wheel on the road
       ctx.save();
+      if (pull) ctx.translate(-pull, 0);
       const [rw] = wheelsOf(st.bike);
       const angle = st.phase === "dead" ? st.crashRot : st.rot;
       if (st.y > 0 || st.phase === "dead") {

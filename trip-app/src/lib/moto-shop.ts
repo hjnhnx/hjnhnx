@@ -29,7 +29,7 @@ export type LockedRide = keyof typeof LOCKED;
 export const isLockedRide = (b: string): b is LockedRide => b in LOCKED;
 // fuel: a full tank lasts FUEL_TANK points of road; a can fills it up, one every FUEL_GAP of a tank (enough to reach
 // the next one, not two: miss one and it runs dry), and running dry ends the run unless the tank is bought full
-export const FUEL_TANK = 700;
+export const FUEL_TANK = 560;
 export const FUEL_GAP = 0.75;
 export const FUEL_COST = 200;
 export const DAILY_GIFT = 500; // điểm danh: once a day (Vietnam's calendar day)
@@ -65,7 +65,7 @@ export const SOFT_JUMP = 0.8; // 🎈 a soft tyre: jumps this high, no flips (no
 export const EARN_PER_SECOND = 90; // (room for flips on Michelin tyres, or a rain of bá khí, under an x2)
 export const EARN_SLACK = 200;
 
-export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster" | "lamp" | "pact";
+export type ShopItem = "motul" | "insure" | "michelin" | "redbull" | "monster" | "lamp" | "sling" | "pact";
 export type ShopSpec = { name: string; icon: string; price: number; desc: string };
 
 /** One of each item chosen is used up per run (a revive keeps the same run). */
@@ -101,6 +101,12 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
     price: 85,
     desc: "Tự bật khi sương mù xuống (5 giây, xua sạch sương) và khi trời tối (10 giây, bớt tối nhiều). Kém đèn của R 1250 GS một chút. Đi R 1250 GS thì không bật và không bị trừ.",
   },
+  sling: {
+    name: "Nỏ cao su",
+    icon: "🏹",
+    price: 555,
+    desc: "Xuất phát: xe được gắn vào nỏ kéo căng rồi phóng thẳng về trước 300–600 điểm (chỉ theo đường ngang), phá tan mọi vật cản trên đường, mỗi cái +5 bá khí. Không dùng được khi đi bộ.",
+  },
   pact: {
     name: "Khế ước quỷ dữ",
     icon: "📜",
@@ -110,6 +116,10 @@ export const SHOP: Record<ShopItem, ShopSpec> = {
 };
 export const SHOP_ITEMS = Object.keys(SHOP) as ShopItem[];
 export const INSURE_COOLDOWN = 25;
+// the slingshot: points of road it flings the ride (at random between), and the bá khí for each obstacle smashed on the way
+export const SLING_MIN = 300;
+export const SLING_MAX = 600;
+export const SLING_BK = 5;
 
 export type MotoWallet = {
   coins: number;
@@ -126,7 +136,7 @@ export type MotoWallet = {
 
 export const emptyWallet = (): MotoWallet => ({
   coins: 0,
-  items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0, lamp: 0, pact: 0 },
+  items: { motul: 0, insure: 0, michelin: 0, redbull: 0, monster: 0, lamp: 0, sling: 0, pact: 0 },
   exciter: false,
   exciterUntil: 0,
   dibo: false,
