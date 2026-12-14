@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Sheet from "@/components/Sheet";
-import { Alert, Button } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { copyText } from "@/lib/clipboard";
 import { invitationPrompt, posterPrompt, splitNames, type PromptBike, type PromptTour } from "@/lib/tour-prompts";
 import { focusOnDesktop } from "@/lib/focus";
+import PromptResult, { type PromptShown } from "./PromptResult";
 
 /**
  * Admin: copy a ready-to-paste prompt for an image AI. Poster = info + description +
@@ -16,7 +17,7 @@ export default function TourPrompts({ tour, bikes }: { tour: PromptTour; bikes: 
   const [kind, setKind] = useState<"person" | "group">("person");
   const [invitee, setInvitee] = useState(""); // a person's name, or the group's name
   const [memberNames, setMemberNames] = useState(""); // group only, optional: "An, Bình, Chi"
-  const [result, setResult] = useState<{ title: string; text: string; copied: boolean } | null>(null);
+  const [result, setResult] = useState<PromptShown | null>(null);
 
   const give = async (title: string, text: string) => {
     const copied = await copyText(text);
@@ -109,24 +110,7 @@ export default function TourPrompts({ tour, bikes }: { tour: PromptTour; bikes: 
         </form>
       </Sheet>
 
-      <Sheet open={!!result} onClose={() => setResult(null)} title={result?.title ?? ""}>
-        {result && (
-          <div className="space-y-3">
-            <Alert kind={result.copied ? "success" : "info"}>
-              {result.copied ? "Đã copy! Dán vào ChatGPT, Gemini… để AI vẽ." : "Chưa copy được tự động, bấm nút Copy bên dưới."}
-            </Alert>
-            <textarea
-              readOnly
-              value={result.text}
-              onFocus={(e) => e.currentTarget.select()}
-              className="block h-[40dvh] w-full resize-none rounded-xl border border-line bg-surface p-3 text-xs leading-relaxed text-ink/85"
-            />
-            <Button className="w-full" onClick={async () => setResult({ ...result, copied: await copyText(result.text) })}>
-              📋 Copy lại
-            </Button>
-          </div>
-        )}
-      </Sheet>
+      <PromptResult result={result} onChange={setResult} />
     </>
   );
 }

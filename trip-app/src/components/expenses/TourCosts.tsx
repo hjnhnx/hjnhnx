@@ -4,9 +4,11 @@ import { listExpenses, parseParticipants } from "@/lib/db/expenses";
 import type { TourRow } from "@/lib/db/tours";
 import { listUsers, type PublicUser } from "@/lib/db/users";
 import { toExpenseViews } from "@/lib/expense-view";
-import { formatVND } from "@/lib/format";
-import { debtsByPayer } from "@/lib/settle";
+import { formatDateRange, formatVND } from "@/lib/format";
+import { debtsByPayer, perPerson } from "@/lib/settle";
+import { costsPrompt } from "@/lib/tour-prompts";
 import type { TourPerson } from "@/lib/tour-view";
+import CostsPrompt from "./CostsPrompt";
 import ExpenseItem from "./ExpenseItem";
 
 type Props = { tour: TourRow; people: TourPerson[]; viewer: PublicUser };
@@ -75,6 +77,35 @@ export async function SummaryTab({ tour, people, viewer }: Props) {
     return { id, name: p?.name ?? userById.get(id)?.name ?? "?", avatarUrl: p?.avatarUrl ?? "" };
   };
   const done = !!tour.closedAt;
+
+  // the same summary as a prompt for an image AI: every expense, what each payer spent, who sends whom how much
+  const everyone = people.map((p) => p.id);
+  const prompt = costsPrompt({
+    tour: tour.name,
+    dates: formatDateRange(tour.startDate, tour.endDate),
+    total: formatVND(sum(approved.map((e) => Number(e.amount) || 0))),
+    people: people.length,
+    items: approved.map((e) => {
+      const amount = Number(e.amount) || 0;
+      const parts = parseParticipants(e.participants);
+      const whom = parts.length ? parts : everyone;
+      return {
+        title: e.title || "Khoản chi",
+        amount: formatVND(amount),
+        payer: personOf(e.paidBy).name,
+        forWhom: parts.length ? parts.map((id) => personOf(id).name).join(", ") : "cả đoàn",
+        count: whom.length,
+        each: formatVND(perPerson(amount, whom.length)),
+      };
+    }),
+    spent: [...debts.keys()].map((id) => ({
+      name: personOf(id).name,
+      amount: formatVND(sum(approved.filter((e) => e.paidBy === id).map((e) => Number(e.amount) || 0))),
+    })),
+    transfers: [...debts].flatMap(([to, owed]) =>
+      [...owed].map(([from, amount]) => ({ from: personOf(from).name, to: personOf(to).name, amount: formatVND(amount) })),
+    ),
+  });
 
   // What the viewer owes / is owed, for a one-line personal recap.
   const iOwe = sum([...debts].filter(([payer]) => payer !== viewer.id).map(([, m]) => m.get(viewer.id) ?? 0));
@@ -154,6 +185,7 @@ export async function SummaryTab({ tour, people, viewer }: Props) {
         );
       })}
       {!done && <p className="text-xs text-dim">Đây là số tạm tính, sẽ chốt khi admin xác nhận tour đã kết thúc.</p>}
+      <CostsPrompt text={prompt} />
     </div>
   );
 }

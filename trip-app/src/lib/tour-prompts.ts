@@ -108,3 +108,50 @@ export function invitationPrompt(t: PromptTour, who: Invitee) {
     t.description,
   ].join("\n");
 }
+
+/** The cost summary, as the image AI is to draw it. Amounts already written out ("1.250.000đ"). */
+export type PromptCosts = {
+  tour: string;
+  dates: string;
+  total: string;
+  people: number;
+  /** each approved expense: what, how much, who paid, for whom ("cả đoàn" or names), per person */
+  items: { title: string; amount: string; payer: string; forWhom: string; count: number; each: string }[];
+  /** each payer: how much they spent */
+  spent: { name: string; amount: string }[];
+  /** who sends whom how much */
+  transfers: { from: string; to: string; amount: string }[];
+};
+
+/** Cost summary: a simple, clear chibi infographic of who spent what, for how many, and who sends whom how much. */
+export function costsPrompt(c: PromptCosts) {
+  return [
+    `Hãy vẽ một infographic dọc (tỉ lệ 4:5 hoặc dài hơn nếu cần) TỔNG KẾT CHI PHÍ chuyến đi xe máy "${c.tour}" của nhóm biker "Ride or Die".`,
+    "",
+    "PHONG CÁCH",
+    "- Đơn giản, trực quan, dễ đọc như một bảng tổng kết vui: nền sáng sạch, bố cục chia khối rõ ràng, nhiều khoảng trống.",
+    "- Nhân vật dạng CHIBI dễ thương (đầu to, thân nhỏ, nét tròn, màu phẳng), mặc áo khoác biker, có thể đội mũ bảo hiểm. Không cần giống người thật.",
+    "- Mỗi người là một chibi riêng với TÊN hiển thị rõ ngay phía trên đầu, đúng chính tả; cùng một người thì giữ cùng một kiểu chibi ở mọi chỗ.",
+    "- Dùng icon nhỏ minh hoạ từng khoản (xăng ⛽, ăn uống 🍜, nhà nghỉ 🏨, vé, cà phê…) theo tên khoản.",
+    "- Số tiền viết to, đậm, đúng từng chữ số như bên dưới. Toàn bộ chữ đúng tiếng Việt có dấu, không sai chính tả, không thêm chữ hay số nào khác.",
+    "",
+    "PHẦN ĐẦU",
+    `- Tiêu đề: "TỔNG KẾT CHI PHÍ"`,
+    `- Tên chuyến: "${c.tour}"${c.dates ? ` · ${c.dates}` : ""}`,
+    `- Tổng chi: ${c.total} · ${c.people} người`,
+    "",
+    "PHẦN 1: TỪNG KHOẢN CHI (mỗi khoản một dòng/thẻ nhỏ: chibi người trả đang cầm tiền, icon khoản chi, số tiền, chi cho bao nhiêu người)",
+    ...c.items.map(
+      (it, i) => `${i + 1}. ${it.title}: ${it.amount}, ${it.payer} trả, chia cho ${it.forWhom} (${it.count} người, mỗi người ${it.each})`,
+    ),
+    "",
+    "PHẦN 2: AI ĐÃ CHI BAO NHIÊU (chibi từng người đứng cạnh cột tiền cao thấp theo số tiền)",
+    ...c.spent.map((p) => `- ${p.name}: đã chi ${p.amount}`),
+    "",
+    "PHẦN 3: AI GỬI AI BAO NHIÊU (quan trọng nhất, vẽ to nhất: mỗi dòng là chibi người gửi → mũi tên có ghi số tiền → chibi người nhận)",
+    ...(c.transfers.length ? c.transfers.map((t) => `- ${t.from} → ${t.to}: ${t.amount}`) : ["- Không ai phải gửi tiền cho ai."]),
+    "",
+    "- Không vẽ thêm người, khoản chi hay số tiền nào ngoài danh sách trên.",
+    `- Cuối tranh một dòng nhỏ: "Ride or Die — đi cùng nhau, chia đều nhau"`,
+  ].join("\n");
+}
