@@ -5,7 +5,7 @@ import type { TourRow } from "@/lib/db/tours";
 import { listUsers, type PublicUser } from "@/lib/db/users";
 import { toExpenseViews } from "@/lib/expense-view";
 import { formatDateRange, formatVND } from "@/lib/format";
-import { debtsByPayer, perPerson } from "@/lib/settle";
+import { debtsByPayer, netPairs, perPerson } from "@/lib/settle";
 import { costsPrompt } from "@/lib/tour-prompts";
 import type { TourPerson } from "@/lib/tour-view";
 import CostsPrompt from "./CostsPrompt";
@@ -102,9 +102,8 @@ export async function SummaryTab({ tour, people, viewer }: Props) {
       name: personOf(id).name,
       amount: formatVND(sum(approved.filter((e) => e.paidBy === id).map((e) => Number(e.amount) || 0))),
     })),
-    transfers: [...debts].flatMap(([to, owed]) =>
-      [...owed].map(([from, amount]) => ({ from: personOf(from).name, to: personOf(to).name, amount: formatVND(amount) })),
-    ),
+    // (in the picture two people's back-and-forth is netted into one transfer)
+    transfers: netPairs(debts).map((t) => ({ from: personOf(t.from).name, to: personOf(t.to).name, amount: formatVND(t.amount) })),
   });
 
   // What the viewer owes / is owed, for a one-line personal recap.

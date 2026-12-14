@@ -38,3 +38,23 @@ export function debtsByPayer(people: string[], expenses: SplitExpense[]) {
   }
   return out;
 }
+
+/**
+ * The debts as transfers, two people's back-and-forth netted into one (A owes B 300, B owes A 100: A sends B 200;
+ * even: nothing). Only pair by pair: no one is routed through a third person. First-seen order kept.
+ */
+export function netPairs(debts: Map<string, Map<string, number>>) {
+  const owe = (from: string, to: string) => debts.get(to)?.get(from) ?? 0;
+  const out: { from: string; to: string; amount: number }[] = [];
+  const done = new Set<string>();
+  for (const [to, owed] of debts)
+    for (const from of owed.keys()) {
+      const pair = [from, to].sort().join("|");
+      if (done.has(pair)) continue;
+      done.add(pair);
+      const net = owe(from, to) - owe(to, from);
+      if (net > 0) out.push({ from, to, amount: net });
+      else if (net < 0) out.push({ from: to, to: from, amount: -net });
+    }
+  return out;
+}
