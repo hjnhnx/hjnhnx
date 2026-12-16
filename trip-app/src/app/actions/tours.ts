@@ -25,6 +25,8 @@ import type { FormState } from "@/lib/profile-input";
 import { tourFormData, toursWithPeople } from "@/lib/tour-view";
 import { formatDateRange, todayVN } from "@/lib/format";
 import { notify } from "@/lib/push";
+import { drawPicture } from "@/lib/ai-art";
+import { posterArtPrompt } from "@/lib/tour-prompts";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -193,6 +195,28 @@ export async function saveTour(_: FormState, form: FormData): Promise<FormState>
 
   revalidatePath("/", "layout");
   redirect(`/tours/${tourId}`);
+}
+
+/** A tour's poster picture drawn by the image AI (admins): the scene only, the app writes the words over it. */
+export async function drawTourPoster(tourId: string): Promise<{ image: string } | { error: string }> {
+  await requireAdmin();
+  const tour = await findTourById(tourId);
+  if (!tour) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+  const people = (await listTourMemberIds(tour.id)).length;
+  const bikes = parseFormation(tour.formation).length || Math.max(1, Math.ceil(people / 2));
+  return drawPicture(posterArtPrompt(tour.location, bikes, people));
+}
+
+/** A new cover for a tour (an AI poster just uploaded): only the picture changes, even on a closed tour. */
+export async function setTourCover(tourId: string, coverUrl: string, coverPublicId: string): Promise<{ error?: string }> {
+  await requireAdmin();
+  const tour = await findTourById(tourId);
+  if (!tour) return { error: "Tour không tồn tại hoặc đã bị xoá" };
+  if (!coverUrl || !coverPublicId || !validCover(coverUrl, coverPublicId)) return { error: "Ảnh bìa không hợp lệ" };
+  await updateTour(tour, { coverUrl, coverPublicId });
+  if (tour.coverPublicId && tour.coverPublicId !== coverPublicId) await destroyAsset(tour.coverPublicId).catch(() => false);
+  revalidatePath("/", "layout");
+  return {};
 }
 
 /** Who can be picked for a tour, loaded when the home page's "Thêm người" sheet opens. */

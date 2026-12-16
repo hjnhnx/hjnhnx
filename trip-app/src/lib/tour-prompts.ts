@@ -157,3 +157,22 @@ export function costsPrompt(c: PromptCosts) {
     `- Cuối tranh một dòng nhỏ: "Ride or Die cảm ơn đã tham gia"`,
   ].join("\n");
 }
+
+/**
+ * The poster's picture, for the image AI (in English, which it follows best): the scene and the ride only, no words
+ * and no names (the app writes those over it, spelled right). Nothing about who is in it leaves the app.
+ */
+export function posterArtPrompt(location: string, bikes: number, people: number) {
+  const n = Math.max(1, Math.min(bikes, 8));
+  const where = location ? `${location}, Vietnam` : "the mountains of northern Vietnam";
+  return [
+    `A breathtaking wide landscape illustration of ${where} at golden sunset: the scenery is the main subject and fills most of the picture,`,
+    "layered mountains and valleys, terraced fields or pine forests, clouds drifting over the peaks, a dramatic glowing sky.",
+    `A winding mountain road climbs through the middle of the scenery, and on it, right at the centre of the image (half way down),`,
+    `a small line of ${n} motorbikes (${people} riders) rides together, seen from a distance: the riders are tiny, no more than a tenth of the image.`,
+    "Riders as small cute chibi bikers in leather jackets and helmets with visors down, gender neutral.",
+    "Flat colors, clean simple illustration, warm orange and deep blue tones, cinematic light, vertical composition.",
+    "Keep the top third calm (open sky) and the bottom third calm (a quiet valley, grass or flowers in the foreground, no riders there), for text to be added later.",
+    "Absolutely no text, no letters, no words, no logos, no signs, no watermark.",
+  ].join(" ");
+}

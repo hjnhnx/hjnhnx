@@ -1,3 +1,4 @@
+import AssistantChat from "@/components/AssistantChat";
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import BottomNav from "@/components/nav/BottomNav";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </div>
         <BottomNav />
+        <AssistantChat />
       </body>
     </html>
   );

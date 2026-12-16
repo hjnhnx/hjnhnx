@@ -6,13 +6,14 @@ import { Button } from "@/components/ui";
 import { copyText } from "@/lib/clipboard";
 import { invitationPrompt, posterPrompt, splitNames, type PromptBike, type PromptTour } from "@/lib/tour-prompts";
 import { focusOnDesktop } from "@/lib/focus";
+import AiPoster from "./AiPoster";
 import PromptResult, { type PromptShown } from "./PromptResult";
 
 /**
  * Admin: copy a ready-to-paste prompt for an image AI. Poster = info + description +
  * formation; invitation = info + description for one named person.
  */
-export default function TourPrompts({ tour, bikes }: { tour: PromptTour; bikes: PromptBike[] }) {
+export default function TourPrompts({ tourId, tour, bikes }: { tourId: string; tour: PromptTour; bikes: PromptBike[] }) {
   const [asking, setAsking] = useState(false); // invitation: ask for the name
   const [kind, setKind] = useState<"person" | "group">("person");
   const [invitee, setInvitee] = useState(""); // a person's name, or the group's name
@@ -38,6 +39,7 @@ export default function TourPrompts({ tour, bikes }: { tour: PromptTour; bikes: 
           💌 Lấy prompt tạo thư mời
         </Button>
       </div>
+      <AiPoster tourId={tourId} tour={tour} bikes={bikes} />
 
       <Sheet open={asking} onClose={() => setAsking(false)} title="Thư mời gửi ai?">
         <form

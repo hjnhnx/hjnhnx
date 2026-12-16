@@ -167,6 +167,7 @@ export default async function TourPage({ params, searchParams }: PageProps<"/tou
         )}
         {isAdmin && (
           <TourPrompts
+            tourId={tour.id}
             tour={{
               name: tour.name,
               dates: formatDateRange(tour.startDate, tour.endDate),
