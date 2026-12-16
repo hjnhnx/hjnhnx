@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
 import { Button } from "@/components/ui";
-import { drawBike } from "@/lib/moto-draw";
+import { bikeThumb } from "@/lib/bike-thumb";
 import { MOTO_BIKES, rankingUrl, showScore, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
 import GuestNote from "./GuestNote";
 import InviteButton from "./InviteButton";
@@ -122,17 +122,7 @@ function useThumbs() {
   const [thumbs, setThumbs] = useState<Partial<Record<MotoBike, string>>>({});
   useEffect(() => {
     const out: Partial<Record<MotoBike, string>> = {};
-    for (const b of RIDES) {
-      const c = document.createElement("canvas");
-      c.width = 192;
-      c.height = 160;
-      const ctx = c.getContext("2d");
-      if (!ctx) continue;
-      ctx.scale(2, 2);
-      ctx.translate(48, 74);
-      drawBike(ctx, b, 0);
-      out[b] = c.toDataURL();
-    }
+    for (const b of RIDES) out[b] = bikeThumb(b);
     setTimeout(() => setThumbs(out), 0);
   }, []);
   return thumbs;

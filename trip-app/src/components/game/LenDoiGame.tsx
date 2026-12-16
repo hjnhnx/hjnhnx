@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
 import { Button } from "@/components/ui";
-import { drawBike } from "@/lib/moto-draw";
+import { bikeThumb } from "@/lib/bike-thumb";
 import { rankingUrl, SOLO_GAMES, type MotoBike } from "@/lib/solo-games";
 import GuestNote from "./GuestNote";
 import InviteButton from "./InviteButton";
@@ -121,17 +121,7 @@ function canMove(tiles: Tile[]) {
 function useThumbs() {
   const [thumbs, setThumbs] = useState<string[]>([]);
   useEffect(() => {
-    const out = LADDER.map(({ bike }) => {
-      const c = document.createElement("canvas");
-      c.width = 192;
-      c.height = 160;
-      const ctx = c.getContext("2d");
-      if (!ctx) return "";
-      ctx.scale(2, 2);
-      ctx.translate(48, 74);
-      drawBike(ctx, bike, 0);
-      return c.toDataURL();
-    });
+    const out = LADDER.map(({ bike }) => bikeThumb(bike));
     setTimeout(() => setThumbs(out), 0);
   }, []);
   return thumbs;
@@ -335,214 +325,240 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
 
   const ready = thumbs.length > 0;
   const pct = 100 / N;
+  // while a game is on, it takes the whole screen and the page doesn't scroll (until it's ended)
+  const full = phase === "playing" || phase === "milestone";
+  useEffect(() => {
+    if (!full) return;
+    const els = [document.documentElement, document.body];
+    const was = els.map((e) => [e.style.overflow, e.style.overscrollBehavior]);
+    els.forEach((e) => {
+      e.style.overflow = "hidden";
+      e.style.overscrollBehavior = "none";
+    });
+    return () => els.forEach((e, i) => ([e.style.overflow, e.style.overscrollBehavior] = was[i]));
+  }, [full]);
+
   return (
     <div className="space-y-3">
       <style>{`@keyframes ld-pop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes ld-new{0%{transform:scale(0)}100%{transform:scale(1)}}
 @keyframes ld-glow{0%,100%{box-shadow:0 0 6px 2px rgba(250,204,21,.7)}50%{box-shadow:0 0 16px 6px rgba(239,68,68,.8)}}`}</style>
 
-      <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-2.5 ring-1 ring-line">
-        <div className="flex-1">
-          <p className="font-mono text-2xl font-black tabular-nums text-gold">{score.toLocaleString("vi-VN")}</p>
-          <p className="text-xs text-dim">
-            Kỷ lục: {best > 0 ? best.toLocaleString("vi-VN") : "chưa có"}
-            {bestTop > 0 && <> · xe cao nhất: {LADDER[bestTop - 1].name}</>}
-          </p>
-        </div>
-        {top > 0 && phase !== "ready" && thumbs[top - 1] && (
-          <div className="text-center">
-            <span
-              className="mx-auto block h-9 w-11 bg-contain bg-center bg-no-repeat"
-              style={{ backgroundImage: `url(${thumbs[top - 1]})` }}
-            />
-            <p className="text-[10px] font-semibold text-dim">{LADDER[top - 1].name}</p>
-          </div>
-        )}
-      </div>
-
       <div
-        className="relative mx-auto aspect-square w-full max-w-md touch-none select-none rounded-2xl bg-[#3b2f26] p-1.5 ring-1 ring-line"
-        onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
-        onPointerUp={onUp}
-        onPointerCancel={() => (swipe.current = null)}
+        className={
+          full
+            ? "fixed inset-0 z-[60] flex touch-none flex-col justify-center gap-3 bg-bg px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]"
+            : "space-y-3"
+        }
       >
-        <div className="relative h-full w-full">
-          {Array.from({ length: N * N }, (_, i) => (
-            <div
-              key={i}
-              className="absolute p-[3px]"
-              style={{ left: `${(i % N) * pct}%`, top: `${Math.floor(i / N) * pct}%`, width: `${pct}%`, height: `${pct}%` }}
-            >
-              <div className="h-full w-full rounded-lg bg-white/10" />
+        <div
+          className={`flex items-center gap-3 rounded-2xl bg-surface px-4 py-2.5 ring-1 ring-line ${full ? "mx-auto w-full" : ""}`}
+          style={full ? { maxWidth: "min(28rem, calc(100dvh - 11rem))" } : undefined}
+        >
+          <div className="flex-1">
+            <p className="font-mono text-2xl font-black tabular-nums text-gold">{score.toLocaleString("vi-VN")}</p>
+            <p className="text-xs text-dim">
+              Kỷ lục: {best > 0 ? best.toLocaleString("vi-VN") : "chưa có"}
+              {bestTop > 0 && <> · xe cao nhất: {LADDER[bestTop - 1].name}</>}
+            </p>
+          </div>
+          {top > 0 && phase !== "ready" && thumbs[top - 1] && (
+            <div className="text-center">
+              <span
+                className="mx-auto block h-9 w-11 bg-contain bg-center bg-no-repeat"
+                style={{ backgroundImage: `url(${thumbs[top - 1]})` }}
+              />
+              <p className="text-[10px] font-semibold text-dim">{LADDER[top - 1].name}</p>
             </div>
-          ))}
-          {tiles.map((t) => {
-            const l = LADDER[t.lvl - 1];
-            return (
-              <div
-                key={t.id}
-                className="absolute p-[3px]"
-                style={{
-                  left: `${t.c * pct}%`,
-                  top: `${t.r * pct}%`,
-                  width: `${pct}%`,
-                  height: `${pct}%`,
-                  transition: `left ${SLIDE_MS}ms ease-out, top ${SLIDE_MS}ms ease-out`,
-                  zIndex: t.gone ? 1 : 2,
-                }}
-              >
-                <div
-                  key={t.pop ?? 0}
-                  className="relative h-full w-full overflow-hidden rounded-lg shadow-[0_2px_0_rgba(0,0,0,0.35)]"
-                  style={{
-                    background: l.bg,
-                    color: l.fg,
-                    animation: t.isNew
-                      ? `ld-new 140ms ease-out ${SLIDE_MS}ms both`
-                      : t.pop
-                        ? `ld-pop 180ms ease-out ${SLIDE_MS}ms`
-                        : t.lvl >= 12
-                          ? "ld-glow 1.6s ease-in-out infinite"
-                          : undefined,
-                  }}
-                >
-                  <span className="absolute left-1 top-0.5 text-[9px] font-black leading-none opacity-70">{value(t.lvl)}</span>
-                  {thumbs[t.lvl - 1] && (
-                    <span
-                      className="absolute inset-x-0.5 bottom-3 top-2 bg-contain bg-center bg-no-repeat"
-                      style={{ backgroundImage: `url(${thumbs[t.lvl - 1]})` }}
-                    />
-                  )}
-                  <span className="absolute inset-x-0 bottom-0.5 truncate px-0.5 text-center text-[9px] font-bold leading-tight">
-                    {l.name}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+          )}
         </div>
 
-        {toast && (
-          <p className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 text-center text-xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-            {toast}
-          </p>
-        )}
-
-        {phase === "ready" && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl bg-surface/95 p-6 text-center ring-1 ring-line">
-            <p className="text-4xl">⏫</p>
-            <p className="text-sm text-ink/85">
-              Vuốt để dồn cả bảng về một phía. <b>2 xe giống nhau đâm vào nhau thì lên đời</b> thành xe bậc trên, được cộng điểm bằng số của
-              xe mới. Từ xe lăn lên tới R 1250 GS (2048)… và còn 2 bậc nữa!
-            </p>
-            <p className="text-xs text-dim">Máy tính dùng phím mũi tên. Không có nút đi lại; bảng kín hết nước đi là hết ván.</p>
-            {saved ? (
-              <>
-                <Button className="w-full" onClick={() => resume(saved)} disabled={!ready}>
-                  ▶ Chơi tiếp ván dở ({saved.score.toLocaleString("vi-VN")} điểm)
-                </Button>
-                <Button variant="secondary" className="w-full" onClick={newGame} disabled={!ready}>
-                  🆕 Ván mới
-                </Button>
-              </>
-            ) : (
-              <Button className="w-full" onClick={newGame} disabled={!ready}>
-                ▶ Bắt đầu
-              </Button>
-            )}
-          </div>
-        )}
-
-        {phase === "milestone" && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
-            <div className="w-full space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
-              {thumbs[milestone - 1] && (
-                <span
-                  className="mx-auto block h-20 w-24 bg-contain bg-center bg-no-repeat"
-                  style={{ backgroundImage: `url(${thumbs[milestone - 1]})` }}
-                />
-              )}
-              {milestone === TOP ? (
-                <>
-                  <p className="text-2xl font-black text-gold">🧘 Giác ngộ!</p>
-                  <p className="text-sm text-dim">Đi hết các xe rồi, quay về với 2 cẳng (8192).</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-2xl font-black text-gold">🎉 Lên đời R 1250 GS!</p>
-                  <p className="text-sm text-dim">Chạm mốc 2048. Chơi tiếp để săn Exciter thần thánh?</p>
-                </>
-              )}
-              <div className="flex gap-2">
-                <Button
-                  className="flex-1"
-                  onClick={() => {
-                    setPhase("playing");
-                    sfx.levelUp();
+        <div
+          className="relative mx-auto aspect-square w-full max-w-md touch-none select-none rounded-2xl bg-[#3b2f26] p-1.5 ring-1 ring-line"
+          style={full ? { maxWidth: "min(28rem, calc(100dvh - 11rem))" } : undefined}
+          onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
+          onPointerUp={onUp}
+          onPointerCancel={() => (swipe.current = null)}
+        >
+          <div className="relative h-full w-full">
+            {Array.from({ length: N * N }, (_, i) => (
+              <div
+                key={i}
+                className="absolute p-[3px]"
+                style={{ left: `${(i % N) * pct}%`, top: `${Math.floor(i / N) * pct}%`, width: `${pct}%`, height: `${pct}%` }}
+              >
+                <div className="h-full w-full rounded-lg bg-white/10" />
+              </div>
+            ))}
+            {tiles.map((t) => {
+              const l = LADDER[t.lvl - 1];
+              return (
+                <div
+                  key={t.id}
+                  className="absolute p-[3px]"
+                  style={{
+                    left: `${t.c * pct}%`,
+                    top: `${t.r * pct}%`,
+                    width: `${pct}%`,
+                    height: `${pct}%`,
+                    transition: `left ${SLIDE_MS}ms ease-out, top ${SLIDE_MS}ms ease-out`,
+                    zIndex: t.gone ? 1 : 2,
                   }}
                 >
-                  ▶ Chơi tiếp
-                </Button>
-                <Button variant="secondary" className="flex-1" onClick={() => finish(score, top)}>
-                  🏁 Dừng
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {phase === "done" && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
-            <div className="w-full space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
-              <p className="text-sm font-semibold uppercase tracking-wider text-dim">Hết ván!</p>
-              <p className="text-5xl font-black tabular-nums text-gold">{score.toLocaleString("vi-VN")}</p>
-              {top > 0 && (
-                <p className="text-sm text-dim">
-                  Xe cao nhất: <b className="text-ink">{LADDER[top - 1].name}</b> ({value(top)})
-                </p>
-              )}
-              {saving ? (
-                <p className="text-sm text-dim">Đang lưu…</p>
-              ) : result && "error" in result ? (
-                <p className="text-sm text-danger">{result.error}</p>
-              ) : result ? (
-                <div className="space-y-0.5 text-sm">
-                  {result.record && <p className="font-bold text-ember">🎉 Kỷ lục mới của bạn!</p>}
-                  <p className="text-dim">
-                    Cao nhất tuần này: <b className="text-ink">{result.weekBest.toLocaleString("vi-VN")}</b>
-                    {result.rank && <> · hạng {result.rank}</>}
-                  </p>
-                  <p className="text-dim">
-                    Kỷ lục: <b className="text-ink">{result.best.toLocaleString("vi-VN")}</b>
-                  </p>
+                  <div
+                    key={t.pop ?? 0}
+                    className="relative h-full w-full overflow-hidden rounded-lg shadow-[0_2px_0_rgba(0,0,0,0.35)]"
+                    style={{
+                      background: l.bg,
+                      color: l.fg,
+                      animation: t.isNew
+                        ? `ld-new 140ms ease-out ${SLIDE_MS}ms both`
+                        : t.pop
+                          ? `ld-pop 180ms ease-out ${SLIDE_MS}ms`
+                          : t.lvl >= 12
+                            ? "ld-glow 1.6s ease-in-out infinite"
+                            : undefined,
+                    }}
+                  >
+                    <span className="absolute left-1 top-0.5 text-[9px] font-black leading-none opacity-70">{value(t.lvl)}</span>
+                    {thumbs[t.lvl - 1] && (
+                      <span
+                        className="absolute inset-x-0.5 bottom-3 top-3.5 bg-contain bg-center bg-no-repeat"
+                        style={{ backgroundImage: `url(${thumbs[t.lvl - 1]})` }}
+                      />
+                    )}
+                    <span className="absolute inset-x-0 bottom-0.5 truncate px-0.5 text-center text-[9px] font-bold leading-tight">
+                      {l.name}
+                    </span>
+                  </div>
                 </div>
-              ) : (
-                <p className="text-sm text-dim">Kỷ lục: {best.toLocaleString("vi-VN")}</p>
-              )}
-              <div className="flex gap-2">
-                <Button className="flex-1" onClick={newGame}>
-                  🔁 Chơi lại
-                </Button>
-                {!guest && (
-                  <Link href={rankingUrl("lendoi")} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-gold ring-1 ring-gold/40">
-                    🏆 Xếp hạng
-                  </Link>
-                )}
-              </div>
-              <InviteButton game="lendoi" score={score} className="w-full" />
-              {guest && <GuestNote url={SOLO_GAMES.lendoi.url} />}
-            </div>
+              );
+            })}
           </div>
+
+          {toast && (
+            <p className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 text-center text-xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+              {toast}
+            </p>
+          )}
+
+          {phase === "ready" && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl bg-surface/95 p-6 text-center ring-1 ring-line">
+              <p className="text-4xl">⏫</p>
+              <p className="text-sm text-ink/85">
+                Vuốt để dồn cả bảng về một phía. <b>2 xe giống nhau đâm vào nhau thì lên đời</b> thành xe bậc trên, được cộng điểm bằng số
+                của xe mới. Từ xe lăn lên tới R 1250 GS (2048)… và còn 2 bậc nữa!
+              </p>
+              <p className="text-xs text-dim">Máy tính dùng phím mũi tên. Không có nút đi lại; bảng kín hết nước đi là hết ván.</p>
+              {saved ? (
+                <>
+                  <Button className="w-full" onClick={() => resume(saved)} disabled={!ready}>
+                    ▶ Chơi tiếp ván dở ({saved.score.toLocaleString("vi-VN")} điểm)
+                  </Button>
+                  <Button variant="secondary" className="w-full" onClick={newGame} disabled={!ready}>
+                    🆕 Ván mới
+                  </Button>
+                </>
+              ) : (
+                <Button className="w-full" onClick={newGame} disabled={!ready}>
+                  ▶ Bắt đầu
+                </Button>
+              )}
+            </div>
+          )}
+
+          {phase === "milestone" && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+              <div className="w-full space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
+                {thumbs[milestone - 1] && (
+                  <span
+                    className="mx-auto block h-20 w-24 bg-contain bg-center bg-no-repeat"
+                    style={{ backgroundImage: `url(${thumbs[milestone - 1]})` }}
+                  />
+                )}
+                {milestone === TOP ? (
+                  <>
+                    <p className="text-2xl font-black text-gold">🧘 Giác ngộ!</p>
+                    <p className="text-sm text-dim">Đi hết các xe rồi, quay về với 2 cẳng (8192).</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-2xl font-black text-gold">🎉 Lên đời R 1250 GS!</p>
+                    <p className="text-sm text-dim">Chạm mốc 2048. Chơi tiếp để săn Exciter thần thánh?</p>
+                  </>
+                )}
+                <div className="flex gap-2">
+                  <Button
+                    className="flex-1"
+                    onClick={() => {
+                      setPhase("playing");
+                      sfx.levelUp();
+                    }}
+                  >
+                    ▶ Chơi tiếp
+                  </Button>
+                  <Button variant="secondary" className="flex-1" onClick={() => finish(score, top)}>
+                    🏁 Dừng
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {phase === "done" && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+              <div className="w-full space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
+                <p className="text-sm font-semibold uppercase tracking-wider text-dim">Hết ván!</p>
+                <p className="text-5xl font-black tabular-nums text-gold">{score.toLocaleString("vi-VN")}</p>
+                {top > 0 && (
+                  <p className="text-sm text-dim">
+                    Xe cao nhất: <b className="text-ink">{LADDER[top - 1].name}</b> ({value(top)})
+                  </p>
+                )}
+                {saving ? (
+                  <p className="text-sm text-dim">Đang lưu…</p>
+                ) : result && "error" in result ? (
+                  <p className="text-sm text-danger">{result.error}</p>
+                ) : result ? (
+                  <div className="space-y-0.5 text-sm">
+                    {result.record && <p className="font-bold text-ember">🎉 Kỷ lục mới của bạn!</p>}
+                    <p className="text-dim">
+                      Cao nhất tuần này: <b className="text-ink">{result.weekBest.toLocaleString("vi-VN")}</b>
+                      {result.rank && <> · hạng {result.rank}</>}
+                    </p>
+                    <p className="text-dim">
+                      Kỷ lục: <b className="text-ink">{result.best.toLocaleString("vi-VN")}</b>
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-dim">Kỷ lục: {best.toLocaleString("vi-VN")}</p>
+                )}
+                <div className="flex gap-2">
+                  <Button className="flex-1" onClick={newGame}>
+                    🔁 Chơi lại
+                  </Button>
+                  {!guest && (
+                    <Link
+                      href={rankingUrl("lendoi")}
+                      className="rounded-xl px-3 py-2.5 text-sm font-semibold text-gold ring-1 ring-gold/40"
+                    >
+                      🏆 Xếp hạng
+                    </Link>
+                  )}
+                </div>
+                <InviteButton game="lendoi" score={score} className="w-full" />
+                {guest && <GuestNote url={SOLO_GAMES.lendoi.url} />}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {phase === "playing" && (
+          <Button variant="secondary" className="mx-auto w-full max-w-md" onClick={() => finish(score, top)}>
+            🏁 Kết thúc ván, lưu điểm
+          </Button>
         )}
       </div>
-
-      {phase === "playing" && (
-        <div className="flex justify-end">
-          <button type="button" className="text-xs font-semibold text-dim underline" onClick={() => finish(score, top)}>
-            🏁 Kết thúc ván, lưu điểm
-          </button>
-        </div>
-      )}
 
       <details className="rounded-2xl bg-surface p-3 ring-1 ring-line">
         <summary className="cursor-pointer text-sm font-semibold text-gold">🪜 Thang lên đời (13 bậc)</summary>
