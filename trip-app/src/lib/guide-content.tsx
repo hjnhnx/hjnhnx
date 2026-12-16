@@ -538,7 +538,7 @@ export const ADMIN: Section[] = [
         title: "Tạo tour",
         steps: [
           <>
-            <B>Trang chủ</B> → <B>+ Tạo tour</B>.
+            <B>Trang chủ</B> → <B>+ Tour</B>.
           </>,
           <>
             Bắt buộc: <B>ảnh bìa/poster</B>, tên tour, ngày. Bỏ trống mô tả thì app tự viết.

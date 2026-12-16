@@ -59,7 +59,7 @@ export default async function HomePage() {
                 href="/tours/new"
                 className="rounded-full bg-ember px-3.5 py-1.5 text-sm font-semibold text-white shadow-lg shadow-ember/25"
               >
-                + Tạo tour
+                + Tour
               </Link>
             )}
           </div>
