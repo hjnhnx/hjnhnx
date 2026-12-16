@@ -476,7 +476,7 @@ export const MEMBER: Section[] = [
           <>
             <B>🧩 Ghép Xế</B> (chơi một mình): bảng 7 × 8 ô toàn các xe của Bốc Đầu. Chạm 2 xe giống nhau mà nối được bằng một đường gấp
             khúc tối đa 2 lần, đi qua ô trống (cả vòng ngoài bảng), thì cả hai biến mất. Dọn sạch 28 cặp càng nhanh càng tốt: bảng xếp hạng
-            xếp ai giải nhanh nhất. Hết nước đi thì tự xáo lại; mỗi lần bấm gợi ý cộng 10 giây.
+            xếp ai giải nhanh nhất. Hết nước đi thì tự xáo lại (miễn phí); mỗi lần bấm 💡 gợi ý hoặc 🔀 xáo bảng cộng 3 giây.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua

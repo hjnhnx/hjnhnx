@@ -16,7 +16,8 @@ const COLS = 7; // the board's squares (a phone's width): 28 pairs…
 const ROWS = 8;
 const W = COLS + 2; // … with a ring of empty squares round it, for the lines going round the outside
 const H = ROWS + 2;
-const HINT_PENALTY = 100; // tenths of a second added for a hint
+const HINT_PENALTY = 30; // tenths of a second added for a hint…
+const SHUFFLE_PENALTY = 30; // … and for dealing the board again by hand
 const LOCAL_BEST = "ghep-best";
 const RIDES = Object.keys(MOTO_BIKES) as MotoBike[];
 
@@ -233,6 +234,15 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
     setPenalty((p) => p + HINT_PENALTY);
   };
 
+  /** The rides left dealt again on their squares (by hand: it costs time; stuck, it's free and by itself). */
+  const shuffle = () => {
+    if (phase !== "playing") return;
+    setBoard(reshuffle(board));
+    setPicked(null);
+    setHint(null);
+    setPenalty((p) => p + SHUFFLE_PENALTY);
+  };
+
   const left = board.filter(Boolean).length;
   return (
     <div className="space-y-3">
@@ -241,13 +251,18 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
           <p className="font-mono text-2xl font-black tabular-nums text-gold">{showScore("ghep", time)}</p>
           <p className="text-xs text-dim">
             {phase === "playing" ? `Còn ${left / 2} cặp` : best > 0 ? `Kỷ lục: ${showScore("ghep", best)}` : "Chưa có kỷ lục"}
-            {penalty > 0 && phase === "playing" && <span className="text-danger"> · +{penalty / 10}s gợi ý</span>}
+            {penalty > 0 && phase === "playing" && <span className="whitespace-nowrap text-danger"> · +{penalty / 10}s phạt</span>}
           </p>
         </div>
         {phase === "playing" && (
-          <Button variant="secondary" className="!px-3 text-sm" onClick={askHint}>
-            💡 Gợi ý (+{HINT_PENALTY / 10}s)
-          </Button>
+          <div className="flex gap-1.5">
+            <Button variant="secondary" className="!px-2.5 text-sm" onClick={askHint}>
+              💡 Gợi ý +{HINT_PENALTY / 10}s
+            </Button>
+            <Button variant="secondary" className="!px-2.5 text-sm" onClick={shuffle}>
+              🔀 Xáo +{SHUFFLE_PENALTY / 10}s
+            </Button>
+          </div>
         )}
       </div>
 
@@ -307,7 +322,8 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
               mất. Dọn sạch {(COLS * ROWS) / 2} cặp nhanh nhất có thể!
             </p>
             <p className="text-xs text-dim">
-              Đồng hồ chạy khi bấm bắt đầu. Hết nước đi thì tự xáo lại; gợi ý cộng {HINT_PENALTY / 10} giây.
+              Đồng hồ chạy khi bấm bắt đầu. Hết nước đi thì tự xáo lại (miễn phí); bấm gợi ý cộng {HINT_PENALTY / 10} giây, tự xáo cộng{" "}
+              {SHUFFLE_PENALTY / 10} giây.
             </p>
             <Button className="w-full" onClick={start} disabled={Object.keys(thumbs).length === 0}>
               ▶ Bắt đầu
