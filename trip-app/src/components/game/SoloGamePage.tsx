@@ -79,7 +79,7 @@ export default async function SoloGamePage({
             byId={byId}
             me={user.id}
             limit={3}
-            variants={g.variants}
+            variants={g.timed ? undefined : g.variants}
             empty="Tuần này chưa ai chơi. Mở hàng đi!"
           />
         </section>

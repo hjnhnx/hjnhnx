@@ -48,19 +48,22 @@ export default async function SoloRanking({ game, tab: raw, variant: rawVariant 
         </div>
         {g.variants && (
           <div className="flex flex-wrap gap-2">
-            {[["", "Tất cả xe"], ...Object.entries(g.variants)].map(([v, label]) => (
-              <Link
-                key={v}
-                href={href(tab, v || undefined)}
-                replace
-                scroll={false}
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${
-                  (variant ?? "") === v ? "bg-gold/20 text-gold ring-gold" : "text-dim ring-line"
-                }`}
-              >
-                {label}
-              </Link>
-            ))}
+            {/* (a race against the clock: its plain board, and the ways to play kept apart) */}
+            {[["", g.timed ? "Thường" : "Tất cả xe"], ...Object.entries(g.variants).filter(([v]) => !g.timed || g.apart?.includes(v))].map(
+              ([v, label]) => (
+                <Link
+                  key={v}
+                  href={href(tab, v || undefined)}
+                  replace
+                  scroll={false}
+                  className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${
+                    (variant ?? "") === v ? "bg-gold/20 text-gold ring-gold" : "text-dim ring-line"
+                  }`}
+                >
+                  {label}
+                </Link>
+              ),
+            )}
           </div>
         )}
         {variant && <p className="text-center text-sm text-dim">Kỷ lục riêng: {g.variants![variant]}</p>}
@@ -71,7 +74,7 @@ export default async function SoloRanking({ game, tab: raw, variant: rawVariant 
           byId={byId}
           me={user.id}
           limit={50}
-          variants={variant ? undefined : g.variants}
+          variants={variant || g.timed ? undefined : g.variants}
           empty={tab === "tuan" ? "Tuần này chưa ai chơi. Mở hàng đi!" : undefined}
         />
         {tab === "tuan" && <p className="text-center text-xs text-dim">Bảng tuần làm mới vào 0 giờ thứ Hai.</p>}

@@ -19,6 +19,9 @@ const H = ROWS + 2;
 const HINT_PENALTY = 30; // tenths of a second added for a hint…
 const SHUFFLE_PENALTY = 30; // … and for dealing the board again by hand
 const LOCAL_BEST = "ghep-best";
+const LOCAL_CHAOS_BEST = "ghep-best-chaos";
+/** "thuong": the plain game; "honloan" (chaos): the board dealt again after every pair, a board of records of its own. */
+type Mode = "thuong" | "honloan";
 const RIDES = Object.keys(MOTO_BIKES) as MotoBike[];
 
 type Cell = MotoBike | null;
@@ -135,10 +138,54 @@ function useThumbs() {
   return thumbs;
 }
 
-const center = (i: number) => `${(i % W) + 0.5},${Math.floor(i / W) + 0.5}`;
+// the ring round the board is half a square wide (room for the lines round the outside, the rest for bigger squares)
+const RING = 0.5;
+/** A square's centre in board units (a square 1, the ring RING). */
+const at = (k: number, last: number) => (k === 0 ? RING / 2 : k === last ? last - 1 + RING + RING / 2 : k - 1 + RING + 0.5);
+/** Little sounds made in code (no files): a bright "ting-ting" for a pair, a short fanfare for a cleared board. */
+function useSounds() {
+  const ctx = useRef<AudioContext | null>(null);
+  const tone = useCallback((freq: number, at: number, ms: number, vol = 0.08) => {
+    try {
+      ctx.current ??= new AudioContext();
+      const c = ctx.current;
+      if (c.state === "suspended") c.resume();
+      const t = c.currentTime + at;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
+      o.connect(g).connect(c.destination);
+      o.start(t);
+      o.stop(t + ms / 1000);
+    } catch {
+      /* no audio */
+    }
+  }, []);
+  return {
+    pair: useCallback(() => {
+      tone(880, 0, 90);
+      tone(1318, 0.07, 140);
+    }, [tone]),
+    clear: useCallback(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 220, 0.1)), [tone]),
+  };
+}
 
-export default function GhepXeGame({ initialBest, guest }: { initialBest: number; guest: boolean }) {
+const center = (i: number) => `${at(i % W, W - 1)},${at(Math.floor(i / W), H - 1)}`;
+
+export default function GhepXeGame({
+  initialBest,
+  initialChaosBest,
+  guest,
+}: {
+  initialBest: number;
+  initialChaosBest: number;
+  guest: boolean;
+}) {
   const thumbs = useThumbs();
+  const sfx = useSounds();
   const [board, setBoard] = useState<Cell[]>(() => Array<Cell>(W * H).fill(null));
   const [phase, setPhase] = useState<Phase>("ready");
   const [picked, setPicked] = useState<number | null>(null);
@@ -147,7 +194,9 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
   const [note, setNote] = useState("");
   const [penalty, setPenalty] = useState(0); // tenths of a second
   const [time, setTime] = useState(0); // tenths of a second, as shown
-  const [best, setBest] = useState(initialBest);
+  const [mode, setMode] = useState<Mode>("thuong");
+  const [bests, setBests] = useState<Record<Mode, number>>({ thuong: initialBest, honloan: initialChaosBest });
+  const best = bests[mode];
   const [result, setResult] = useState<SoloResult | null>(null);
   const [saving, setSaving] = useState(false);
   const started = useRef(0);
@@ -155,8 +204,9 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
 
   // the best on this phone (a guest's only record; the lowest time)
   useEffect(() => {
-    const local = Number(localStorage.getItem(LOCAL_BEST)) || 0;
-    if (local > 0) setTimeout(() => setBest((b) => (b > 0 ? Math.min(b, local) : local)), 0);
+    const local = { thuong: Number(localStorage.getItem(LOCAL_BEST)) || 0, honloan: Number(localStorage.getItem(LOCAL_CHAOS_BEST)) || 0 };
+    const low = (b: number, l: number) => (l > 0 && (b <= 0 || l < b) ? l : b);
+    setTimeout(() => setBests((b) => ({ thuong: low(b.thuong, local.thuong), honloan: low(b.honloan, local.honloan) })), 0);
   }, []);
 
   // the clock, while playing
@@ -166,7 +216,8 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
     return () => clearInterval(t);
   }, [phase, penalty]);
 
-  const start = () => {
+  const start = (m: Mode = mode) => {
+    setMode(m);
     setBoard(newBoard());
     setPicked(null);
     setLine(null);
@@ -186,17 +237,17 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
       setTime(score);
       setPhase("done");
       if (best <= 0 || score < best) {
-        setBest(score);
-        localStorage.setItem(LOCAL_BEST, String(score));
+        setBests((b) => ({ ...b, [mode]: score }));
+        localStorage.setItem(mode === "honloan" ? LOCAL_CHAOS_BEST : LOCAL_BEST, String(score));
       }
       if (guest) return;
       setSaving(true);
-      submitSoloScore("ghep", score, Math.round(ms))
+      submitSoloScore("ghep", score, Math.round(ms), mode)
         .then(setResult)
         .catch((e: unknown) => setResult({ error: `Không lưu được (${e instanceof Error ? e.message : "mất mạng?"})` }))
         .finally(() => setSaving(false));
     },
-    [best, guest],
+    [best, guest, mode],
   );
 
   const tap = (i: number) => {
@@ -214,12 +265,15 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
     lineTimer.current = setTimeout(() => setLine(null), 320);
     navigator.vibrate?.(15);
     if (next.every((t) => !t)) {
+      sfx.clear();
       setBoard(next);
       finish(penalty);
       return;
     }
-    // no move left: dealt again (free)
-    if (!findMove(next)) {
+    sfx.pair();
+    // chaos: the board dealt again after every pair; else, with no move left, dealt again (free)
+    if (mode === "honloan") next = reshuffle(next);
+    else if (!findMove(next)) {
       next = reshuffle(next);
       setNote("Hết nước đi, xáo lại! 🔀");
       setTimeout(() => setNote(""), 1500);
@@ -249,25 +303,28 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
       <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-2.5 ring-1 ring-line">
         <div className="flex-1">
           <p className="font-mono text-2xl font-black tabular-nums text-gold">{showScore("ghep", time)}</p>
-          <p className="text-xs text-dim">
+          <p className="whitespace-nowrap text-xs text-dim">
+            {mode === "honloan" && "🌀 "}
             {phase === "playing" ? `Còn ${left / 2} cặp` : best > 0 ? `Kỷ lục: ${showScore("ghep", best)}` : "Chưa có kỷ lục"}
             {penalty > 0 && phase === "playing" && <span className="whitespace-nowrap text-danger"> · +{penalty / 10}s phạt</span>}
           </p>
         </div>
         {phase === "playing" && (
           <div className="flex gap-1.5">
-            <Button variant="secondary" className="!px-2.5 text-sm" onClick={askHint}>
+            <Button variant="secondary" className="!px-2 !py-2 text-xs" onClick={askHint}>
               💡 Gợi ý +{HINT_PENALTY / 10}s
             </Button>
-            <Button variant="secondary" className="!px-2.5 text-sm" onClick={shuffle}>
-              🔀 Xáo +{SHUFFLE_PENALTY / 10}s
-            </Button>
+            {mode !== "honloan" && (
+              <Button variant="secondary" className="!px-2 !py-2 text-xs" onClick={shuffle}>
+                🔀 Xáo +{SHUFFLE_PENALTY / 10}s
+              </Button>
+            )}
           </div>
         )}
       </div>
 
-      <div className="relative mx-auto w-full max-w-sm">
-        <div className="grid" style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }}>
+      <div className="relative mx-auto w-full max-w-md">
+        <div className="grid" style={{ gridTemplateColumns: `${RING}fr repeat(${COLS}, minmax(0, 1fr)) ${RING}fr` }}>
           {board.map((t, i) => {
             const on = picked === i;
             const hinted = hint?.includes(i);
@@ -280,7 +337,7 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
                   e.preventDefault();
                   tap(i);
                 }}
-                className={`relative m-[1.5px] aspect-square rounded-lg bg-amber-50 shadow-[0_2px_0_#d6a35c] transition ${
+                className={`relative m-px aspect-square rounded-lg bg-amber-50 shadow-[0_2px_0_#d6a35c] transition ${
                   on ? "z-10 scale-110 ring-4 ring-ember" : hinted ? "animate-pulse ring-4 ring-sky-400" : "ring-1 ring-amber-300"
                 }`}
               >
@@ -292,12 +349,28 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
                 )}
               </button>
             ) : (
-              <div key={i} className="aspect-square" />
+              // (the ring: half a square across, so its rows and corners are half as tall)
+              <div
+                key={i}
+                className={
+                  inner(i)
+                    ? "aspect-square"
+                    : i < W || i >= W * (H - 1)
+                      ? i % W === 0 || i % W === W - 1
+                        ? "aspect-square"
+                        : "aspect-[2/1]"
+                      : ""
+                }
+              />
             );
           })}
         </div>
         {line && (
-          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+          <svg
+            viewBox={`0 0 ${COLS + 2 * RING} ${ROWS + 2 * RING}`}
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+          >
             <polyline
               points={line.map(center).join(" ")}
               fill="none"
@@ -325,9 +398,13 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
               Đồng hồ chạy khi bấm bắt đầu. Hết nước đi thì tự xáo lại (miễn phí); bấm gợi ý cộng {HINT_PENALTY / 10} giây, tự xáo cộng{" "}
               {SHUFFLE_PENALTY / 10} giây.
             </p>
-            <Button className="w-full" onClick={start} disabled={Object.keys(thumbs).length === 0}>
+            <Button className="w-full" onClick={() => start("thuong")} disabled={Object.keys(thumbs).length === 0}>
               ▶ Bắt đầu
             </Button>
+            <Button variant="secondary" className="w-full" onClick={() => start("honloan")} disabled={Object.keys(thumbs).length === 0}>
+              🌀 Chế độ hỗn loạn
+            </Button>
+            <p className="text-xs text-dim">Hỗn loạn: ghép xong mỗi cặp là bảng tự xáo lại, không có nút xáo; xếp hạng riêng.</p>
           </div>
         )}
 
@@ -355,11 +432,14 @@ export default function GhepXeGame({ initialBest, guest }: { initialBest: number
                 <p className="text-sm text-dim">Kỷ lục: {showScore("ghep", best)}</p>
               )}
               <div className="flex gap-2">
-                <Button className="flex-1" onClick={start}>
-                  🔁 Chơi lại
+                <Button className="flex-1" onClick={() => start()}>
+                  {mode === "honloan" ? "🌀 Chơi lại" : "🔁 Chơi lại"}
                 </Button>
                 {!guest && (
-                  <Link href={rankingUrl("ghep")} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-gold ring-1 ring-gold/40">
+                  <Link
+                    href={`${rankingUrl("ghep")}${mode === "honloan" ? "?xe=honloan" : ""}`}
+                    className="rounded-xl px-3 py-2.5 text-sm font-semibold text-gold ring-1 ring-gold/40"
+                  >
                     🏆 Xếp hạng
                   </Link>
                 )}

@@ -74,6 +74,9 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     maxPerSecond: 0, // (not points: see `timed`)
     slack: 0,
     timed: { min: 175 }, // 28 pairs in under 17.5 s: not by hand
+    // the plain game, and the chaos one (the board dealt again after every pair), on a board of its own
+    variants: { thuong: "Thường", honloan: "🌀 Hỗn loạn" },
+    apart: ["honloan"],
   },
 };
 
