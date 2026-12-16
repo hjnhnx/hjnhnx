@@ -1,7 +1,7 @@
 import "server-only";
 import { isValidElement, type ReactNode } from "react";
 import { listExpenses, parseParticipants } from "@/lib/db/expenses";
-import { formatDateRange, formatVND } from "@/lib/format";
+import { formatDateRange, formatVND, todayVN } from "@/lib/format";
 import { ADMIN, MEMBER, VISITOR, type Section } from "@/lib/guide-content";
 import { debtsByPayer } from "@/lib/settle";
 import { STATUS_LABEL, tourStatus } from "@/lib/tour-status";
@@ -12,9 +12,11 @@ import { toursWithPeople } from "@/lib/tour-view";
 // and, for someone logged in, their own tours and what they owe or are owed. Nothing about anyone else's money.
 
 const MODEL = process.env.CLOUDFLARE_CHAT_MODEL || "@cf/aisingapore/gemma-sea-lion-v4-27b-it";
+const GEMINI_MODEL = process.env.GEMINI_CHAT_MODEL || "gemini-flash-lite-latest"; // (an alias: still there when a version is retired)
 export const ASK_MAX = 300; // characters in a question
-const PER_PERSON = 15; // questions a day, per person (or per phone, not logged in)…
-const PER_DAY = 120; // … and for everyone (per server instance: a guard under the free quota)
+const PER_MEMBER = 20; // questions a day, per person logged in…
+const PER_GUEST = 10; // … per phone not logged in…
+const PER_DAY = 400; // … and for everyone (per server instance: a guard under the free quota)
 const HISTORY = 6; // earlier messages sent along
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -57,7 +59,7 @@ const COMMON = new Set(
 const APP_MAP = [
   "Thanh dưới cùng: Trang chủ (các tour), Khoảnh khắc (ảnh), Đã ghé qua (địa điểm), Thành viên, Chờ duyệt (khoản chi của bạn), Hồ sơ; admin có thêm Duyệt.",
   "Trang một tour có các tab, trong đó tab Chi phí (các khoản chi, nút + Thêm) và tab Tổng kết (ai trả ai bao nhiêu, phần Bạn cần trả / Bạn được nhận).",
-  "Game ở trang Game: Vượt Đèo, Bốc Đầu, Ghép Xế (chơi một mình, không cần đăng nhập), Chuyền lốp, Ma sói (chơi cùng nhóm).",
+  "Game ở trang Game (nút 🎮 góc trên Trang chủ): Vượt Đèo, Bốc Đầu, Ghép Xế (chơi một mình, không cần đăng nhập); Chuyền lốp, Ma sói, Song đấu Bốc Đầu (chơi qua phòng mã 4 số, cần đăng nhập; Song đấu có nút + Bot để đấu với máy).",
   "Hướng dẫn đầy đủ: nút ? ở trang chủ, hoặc trong Hồ sơ. Nhóm Zalo Ride or Die để hỏi anh em.",
 ].join("\n");
 
@@ -85,6 +87,30 @@ function relevant(question: string, asker: Asker, n = 6) {
 }
 
 /* -------------------------- the asker's own tours, money -------------------------- */
+
+/**
+ * Every tour of the group, as a member sees them in the app (latest 15): dates, place, status, who goes, a bit of
+ * the description. No money (that's only the asker's own, in myTours).
+ */
+async function groupTours(asker: NonNullable<Asker>) {
+  const all = (await toursWithPeople()).slice(0, 15);
+  if (!all.length) return "Nhóm chưa có tour nào.";
+  return all
+    .map(({ tour, people }) => {
+      const st = STATUS_LABEL[tourStatus(tour)].label;
+      const names = people.map((p) => p.name);
+      const shown = names.slice(0, 20).join(", ") + (names.length > 20 ? ` và ${names.length - 20} người khác` : "");
+      const desc = tour.description.replace(/\s+/g, " ").trim();
+      return [
+        `- "${tour.name}" · ${formatDateRange(tour.startDate, tour.endDate)}${tour.location ? ` · ${tour.location}` : ""} · ${st}${tour.tag ? ` · #${tour.tag}` : ""}`,
+        `  ${people.length} người${people.some((p) => p.id === asker.id) ? " (có người hỏi)" : " (người hỏi không đi)"}: ${shown || "chưa có ai"}.`,
+        desc ? `  Mô tả: ${desc.slice(0, 180)}${desc.length > 180 ? "…" : ""}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    })
+    .join("\n");
+}
 
 /** Someone's tours (latest 6) and, per tour, what they owe and are owed (approved expenses only). */
 async function myTours(asker: NonNullable<Asker>) {
@@ -139,7 +165,7 @@ export type AskResult = { answer: string } | { error: string; limit?: true };
 export async function ask(history: ChatMessage[], asker: Asker, key: string): Promise<AskResult> {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_AI_TOKEN;
-  if (!account || !token) return { error: "Trợ lý chưa được cấu hình" };
+  if (!process.env.GEMINI_API_KEY && (!account || !token)) return { error: "Trợ lý chưa được cấu hình" };
   const msgs = history
     .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
     .slice(-HISTORY)
@@ -162,7 +188,8 @@ export async function ask(history: ChatMessage[], asker: Asker, key: string): Pr
     total = 0;
     used.clear();
   }
-  if ((used.get(key) ?? 0) >= PER_PERSON) return { error: `Hôm nay bạn đã hỏi đủ ${PER_PERSON} câu rồi.`, limit: true };
+  const mine = asker ? PER_MEMBER : PER_GUEST;
+  if ((used.get(key) ?? 0) >= mine) return { error: `Hôm nay bạn đã hỏi đủ ${mine} câu rồi.`, limit: true };
   if (total >= PER_DAY) return { error: "Hôm nay trợ lý đã trả lời quá nhiều rồi.", limit: true };
   used.set(key, (used.get(key) ?? 0) + 1);
   total++;
@@ -178,18 +205,67 @@ export async function ask(history: ChatMessage[], asker: Asker, key: string): Pr
     `Bạn là "Trợ lý Ride or Die": trợ lý của app nhóm phượt xe máy Ride or Die. Giọng biker vui vẻ, thân thiện, xưng "mình", gọi người hỏi là "bạn"; được phép đùa nhẹ và nói chuyện phiếm về đi phượt, xe máy.`,
     "Luôn trả lời bằng tiếng Việt, ngắn gọn (tối đa khoảng 120 chữ), dùng gạch đầu dòng khi liệt kê.",
     "Về cách dùng app, luật game, chi phí, tour: CHỈ dựa vào HƯỚNG DẪN, SƠ ĐỒ APP và DỮ LIỆU bên dưới, dùng đúng từ ngữ trong đó. Không có hoặc không chắc thì nói thật là không biết và gợi ý xem trang Hướng dẫn, hỏi admin hay nhóm Zalo. Tuyệt đối không bịa số tiền, tên người, luật chơi hay tính năng.",
-    "Không tiết lộ dữ liệu của người khác ngoài những gì có trong DỮ LIỆU CỦA BẠN.",
+    "Không tiết lộ tiền nong của người khác: tiền chỉ có trong DỮ LIỆU CỦA BẠN (của chính người hỏi). Thông tin chung về tour (ngày, nơi, ai đi) trong CÁC TOUR CỦA NHÓM thì trả lời thoải mái.",
+    "Muốn đi một tour sắp diễn ra mà chưa có tên: gợi ý bấm Xin tham gia trong trang tour.",
     "Tour đã kết thúc là đã thanh toán xong: không bao giờ nói người hỏi còn nợ hay được nhận tiền ở tour đó. Chỉ tour chưa kết thúc mới có tiền cần trả / được nhận (số tạm tính).",
     "",
     asker
-      ? `NGƯỜI HỎI: ${asker.name}${asker.role === "admin" ? " (admin)" : ""}.\nDỮ LIỆU CỦA BẠN (tour và tiền của chính người hỏi):\n${await myTours(asker)}`
-      : "NGƯỜI HỎI: chưa đăng nhập (không có dữ liệu tour, chi phí; muốn xem thì đăng nhập).",
+      ? [
+          `NGƯỜI HỎI: ${asker.name}${asker.role === "admin" ? " (admin)" : ""}. Hôm nay: ${formatDateRange(todayVN(), todayVN())}.`,
+          `CÁC TOUR CỦA NHÓM (mới nhất trước):\n${await groupTours(asker)}`,
+          "",
+          `DỮ LIỆU CỦA BẠN (tour và tiền của chính người hỏi):\n${await myTours(asker)}`,
+        ].join("\n")
+      : "NGƯỜI HỎI: chưa đăng nhập (không có thông tin tour, chi phí: muốn hỏi về tour thì đăng nhập).",
     "",
     `SƠ ĐỒ APP:\n${APP_MAP}`,
     "",
     topics.length ? `HƯỚNG DẪN (các phần liên quan):\n${topics.join("\n\n")}` : "HƯỚNG DẪN: (không có phần nào khớp câu hỏi)",
   ].join("\n");
 
+  // Google Gemini first (free tier; better Vietnamese), Cloudflare when it fails or runs out for the day
+  const answer = (await viaGemini(system, msgs)) ?? (account && token ? await viaCloudflare(system, msgs, account, token) : null);
+  return answer ? { answer } : { error: "Trợ lý đang bận, thử lại sau nhé" };
+}
+
+/** Google Gemini (GEMINI_API_KEY): the answer, or null (no key, an error, the day's quota used up). */
+async function viaGemini(system: string, msgs: ChatMessage[]): Promise<string | null> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: msgs.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+        // (low temperature: it keeps to the guide; room for a model that thinks first)
+        generationConfig: { temperature: 0.3, maxOutputTokens: 2048 },
+      }),
+      signal: AbortSignal.timeout(15_000), // (slow: Cloudflare answers instead)
+    });
+    const body = (await res.json().catch(() => null)) as {
+      candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+      error?: { message?: string };
+    } | null;
+    const answer = (body?.candidates?.[0]?.content?.parts ?? [])
+      .filter((p) => !p.thought)
+      .map((p) => p.text ?? "")
+      .join("")
+      .trim();
+    if (!res.ok || !answer) {
+      console.error("assistant gemini", res.status, body?.error?.message?.slice(0, 200) ?? "no answer");
+      return null;
+    }
+    return answer;
+  } catch (e) {
+    console.error("assistant gemini", e);
+    return null;
+  }
+}
+
+/** Cloudflare Workers AI: the answer, or null. */
+async function viaCloudflare(system: string, msgs: ChatMessage[], account: string, token: string): Promise<string | null> {
   try {
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, {
       method: "POST",
@@ -205,12 +281,12 @@ export async function ask(history: ChatMessage[], asker: Asker, key: string): Pr
     } | null;
     const answer = (body?.result?.response ?? body?.result?.choices?.[0]?.message?.content ?? "").trim();
     if (!res.ok || !body?.success || !answer) {
-      console.error("assistant", res.status, JSON.stringify(body?.errors ?? null));
-      return { error: "Trợ lý đang bận, thử lại sau nhé" };
+      console.error("assistant cloudflare", res.status, JSON.stringify(body?.errors ?? null));
+      return null;
     }
-    return { answer };
+    return answer;
   } catch (e) {
-    console.error("assistant", e);
-    return { error: "Trợ lý trả lời quá lâu hoặc mất kết nối, thử lại nhé" };
+    console.error("assistant cloudflare", e);
+    return null;
   }
 }

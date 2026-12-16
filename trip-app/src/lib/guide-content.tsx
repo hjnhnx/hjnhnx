@@ -60,7 +60,8 @@ const MOMENTS_VIEW: Topic = {
   title: "Xem khoảnh khắc",
   steps: [
     <>
-      Tab <B>Khoảnh khắc</B> có ảnh của mọi tour; cuộn xuống để tải thêm. Tìm theo nội dung, người đăng, tên tour hoặc chọn tag tour.
+      Tab <B>Khoảnh khắc</B> có ảnh của mọi tour: khoảnh khắc đăng trong 7 ngày gần nhất luôn ở trên cùng (mới nhất trước), phía dưới là ảnh
+      cũ hơn xáo ngẫu nhiên; cuộn xuống để tải thêm. Tìm theo nội dung, người đăng, tên tour hoặc chọn tag tour.
     </>,
     <>Bấm ảnh để xem toàn màn hình, vuốt để chuyển ảnh.</>,
     <>Mỗi bài hiện sẵn 2 bình luận mới nhất. Bấm vào chữ hoặc giờ đăng để mở bài và đọc hết bình luận.</>,
@@ -340,6 +341,11 @@ export const MEMBER: Section[] = [
           <>
             Số tiền là tạm tính tới khi admin chốt tour; khi đó mỗi bảng hiện <B>✓ Done</B>.
           </>,
+          <>
+            Cuối tab có nút <B>🎨 Lấy prompt vẽ tổng kết (chibi)</B>: app soạn sẵn yêu cầu cho AI (ChatGPT, Gemini…) vẽ một tranh tổng kết
+            dạng chibi: từng khoản chi, ai đã chi bao nhiêu, ai gửi ai bao nhiêu (hai người chi qua lại cho nhau được gộp thành một lần
+            gửi). Prompt được copy sẵn, dán vào AI là xong.
+          </>,
         ],
       },
     ],
@@ -439,7 +445,24 @@ export const MEMBER: Section[] = [
         steps: [
           <>
             Bấm <B>🎮</B> ở góc trên Trang chủ, chọn game rồi bấm <B>Tạo phòng</B>. Bấm <B>Mời</B> gửi link hoặc đọc mã phòng 4 số cho mọi
-            người.
+            người. Người được mời nhập mã vào ô <B>Vào phòng của bạn bè</B> (ô này luôn nằm trên cùng khi cuộn) rồi bấm <B>Vào</B>.
+          </>,
+          <>
+            <B>⚔️ Song đấu Bốc Đầu</B> (đúng 2 người, cần đăng nhập): chủ phòng tạo phòng, gửi mã 4 số, chọn <B>xe cho cả hai</B> (mọi xe
+            trừ 2 cẳng, kể cả Exciter và R 1250 GS chưa mở khoá, hoặc 🎲 Ngẫu nhiên) rồi bấm <B>⚔️ Bắt đầu song đấu</B>. Không có ai đấu
+            cùng thì chủ phòng bấm <B>🤖 + Bot</B> để đấu với máy (đấu với máy không lưu kết quả); bấm <B>Bỏ bot</B> để cho bot ra.
+          </>,
+          <>
+            Song đấu: hai máy đếm ngược 3‑2‑1 rồi cùng chạy trên <B>cùng một con đường</B> (vật cản, vật phẩm, chim, máy bay giống hệt nhau;
+            tốc độ tăng theo quãng đường, như nhau cho cả hai). Đối thủ hiện là một <B>bóng mờ</B> có tên trên đầu; ra khỏi màn hình thì
+            hiện “◀ tên −35m” hoặc “tên +80m ▶”. Ai <B>ngã trước thì thua</B> (không hồi sinh); hai người ngã cách nhau dưới nửa giây thì ai
+            đi xa hơn thắng; hết <B>5 phút</B> mà cả hai còn chạy thì ai nhiều điểm hơn thắng. Mất kết nối quá 10 giây là thua.
+          </>,
+          <>
+            Song đấu: nút <B>🎁 Gửi hiệu ứng</B> (thay chỗ nút tạm dừng, 15 giây một lần) gửi đối thủ một hiệu ứng bất lợi ngẫu nhiên trong
+            5 giây: 🍺 say xỉn, 🔧 hỏng IC, 🎈 lốp non hoặc 🌫️ sương mù. Khiên 🛡️ chặn được; vừa trúng thì được 3 giây miễn nhiễm. Trong
+            song đấu <B>không có</B> bá khí, cửa hàng, hồi sinh, xăng, Kim Anh, tạm dừng; kỹ năng xe vẫn dùng như thường. Đấu xong, chủ
+            phòng bấm <B>⚔️ Đấu lại</B> (đường mới) hoặc <B>🏍️ Đổi xe</B> (về sảnh chờ, giữ phòng và đối thủ).
           </>,
           <>
             <B>🛞 Chuyền lốp</B> (2–12 người): lốp “của ai đó trong nhóm” sắp nổ, rơi vào tay một người. Đang cầm lốp thì trả lời đúng câu
@@ -459,21 +482,22 @@ export const MEMBER: Section[] = [
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản thành bá khí, Harley có khiên đỡ 2 cú đâm, Z1000 gầm vỡ
-            vật cản thành bá khí, xe lăn được ưu tiên dọn đường… Càng xa càng nhiều thử thách: đinh, nước, barie, chó và trâu, xe tải (nhảy
-            lên được nóc thì chạy trên đó, chỉ đâm vào thành mới ngã), đá rơi, sương mù, từ 300 điểm chim và máy bay trên trời (nhảy thường
-            không chạm tới, nhảy cao hay bay chong chóng tre thì coi chừng, đâm là ngã), và từ 1500 điểm có vệt nứt quá rộng để nhảy qua,
-            phải nhảy lên cầu treo bắc ngang mới đi tiếp được; ngày kéo dài 80 giây rồi tới đêm 40 giây, ban đêm chỉ thấy 2/3 quãng đường
-            phía trước và tốc độ không tăng. Mỗi 1000 điểm Kim Anh ra đố một câu (phép tính, đoán màu mực của chữ, hoặc đoán chìa khoá ở cốc
-            nào sau khi trộn 5 chiếc cốc): đúng được chọn một vật phẩm ngẫu nhiên hoặc 100 bá khí, sai là bị đấm văng khỏi xe, −300 điểm.
-            Chọn <B>2 cẳng</B> (đi bộ, mở khoá bằng 1.111 bá khí, không cần đăng nhập) thì xuyên mọi vật cản tới 1000 điểm, gặp Kim Anh, rồi
-            bị Vinh hỏi “Sao lại gặp Kim Anh?” và đấm bay hết điểm (trả lời gì cũng vậy), sau đó được bồi thường một xe ngẫu nhiên cùng 2
-            vật phẩm ngẫu nhiên khác nhau và chơi lại từ đầu bằng xe đó (2 cẳng có bảng xếp hạng riêng, không tính vào bảng chung; lúc đi bộ
-            chưa có bá khí, nhận xe rồi mới có). Mỗi xe có bảng kỷ lục riêng. Bấm <B>Dẫn đoàn</B> (không có cho 2 cẳng) để xuất phát một
-            mình rồi nhảy lên đón người 🙋 dọc đường, mỗi người thêm một xe ngẫu nhiên vào đoàn (tối đa 8); đâm vật cản thì rớt một xe ở
-            cuối, xe dẫn đoàn rớt sau cùng, rớt nốt là thua; không gặp Kim Anh mà cứ 500 điểm qua một tỉnh, từ Hà Giang tới Cà Mau (63
-            tỉnh), mỗi tỉnh +50 bá khí, đi hết lần đầu nhận huy hiệu 🏅 Xuyên Việt; tốc độ tăng dần như chạy một mình (tối đa 680), điểm
-            +20% (R 1250 GS dẫn đoàn thêm 15% nữa), bá khí nhặt được ít hơn, bảo hiểm không dùng được; có bảng xếp hạng riêng, kèm tỉnh xa
-            nhất đã tới.
+            vật cản thành bá khí, xe lăn được ưu tiên dọn đường… Càng xa càng nhiều thử thách: đinh (thủng lốp, chậm), nước và bùn (chậm,
+            nhảy thấp), barie (thanh chắn ngang trên cao: đừng nhảy, cứ chạy chui qua bên dưới; nhảy lên là đập vào thanh chắn), chó và
+            trâu, xe tải (nhảy lên được nóc thì chạy trên đó, chỉ đâm vào thành mới ngã), đá rơi, sương mù, từ 300 điểm chim và máy bay trên
+            trời (nhảy thường không chạm tới, nhảy cao hay bay chong chóng tre thì coi chừng, đâm là ngã), và từ 1500 điểm có vệt nứt quá
+            rộng để nhảy qua, phải nhảy lên cầu treo bắc ngang mới đi tiếp được; ngày kéo dài 80 giây rồi tới đêm 40 giây, ban đêm chỉ thấy
+            2/3 quãng đường phía trước và tốc độ không tăng. Mỗi 1000 điểm Kim Anh ra đố một câu (phép tính, đoán màu mực của chữ, hoặc đoán
+            chìa khoá ở cốc nào sau khi trộn 5 chiếc cốc): đúng được chọn một vật phẩm ngẫu nhiên hoặc 100 bá khí, sai là bị đấm văng khỏi
+            xe, −300 điểm. Chọn <B>2 cẳng</B> (đi bộ, mở khoá bằng 1.111 bá khí, không cần đăng nhập) thì xuyên mọi vật cản tới 1000 điểm,
+            gặp Kim Anh, rồi bị Vinh hỏi “Sao lại gặp Kim Anh?” và đấm bay hết điểm (trả lời gì cũng vậy), sau đó được bồi thường một xe
+            ngẫu nhiên cùng 2 vật phẩm ngẫu nhiên khác nhau và chơi lại từ đầu bằng xe đó (2 cẳng có bảng xếp hạng riêng, không tính vào
+            bảng chung; lúc đi bộ chưa có bá khí, nhận xe rồi mới có). Mỗi xe có bảng kỷ lục riêng. Bấm <B>Dẫn đoàn</B> (không có cho 2
+            cẳng) để xuất phát một mình rồi nhảy lên đón người 🙋 dọc đường, mỗi người thêm một xe ngẫu nhiên vào đoàn (tối đa 8); đâm vật
+            cản thì rớt một xe ở cuối, xe dẫn đoàn rớt sau cùng, rớt nốt là thua; không gặp Kim Anh mà cứ 500 điểm qua một tỉnh, từ Hà Giang
+            tới Cà Mau (63 tỉnh), mỗi tỉnh +50 bá khí, đi hết lần đầu nhận huy hiệu 🏅 Xuyên Việt; tốc độ tăng dần như chạy một mình (tối đa
+            680), điểm +20% (R 1250 GS dẫn đoàn thêm 15% nữa), bá khí nhặt được ít hơn, bảo hiểm không dùng được; có bảng xếp hạng riêng,
+            kèm tỉnh xa nhất đã tới.
           </>,
           <>
             <B>💠 Bá khí</B> trong Bốc Đầu: lơ lửng trên vật cản, nhảy lên chạm là +15. Thỉnh thoảng có nam châm 🧲 (hút bá khí trên màn
@@ -509,10 +533,31 @@ export const MEMBER: Section[] = [
         ],
         notes: [
           <>
-            Bảng xếp hạng nằm trong từng game: Chuyền lốp hiện trong phòng chơi, Vượt Đèo, Bốc Đầu và Ghép Xế có nút 🏆 Xếp hạng ở góc trên.
+            Bảng xếp hạng nằm trong từng game: Chuyền lốp và Song đấu (số trận thắng) hiện trong phòng chơi, Vượt Đèo, Bốc Đầu và Ghép Xế có
+            nút 🏆 Xếp hạng ở góc trên.
           </>,
           <>Lâu không ai chơi thì máy chủ ngủ say; lần vào đầu chờ đánh thức trong giây lát.</>,
         ],
+      },
+      {
+        icon: "🤖",
+        title: "Hỏi ROD AI (trợ lý)",
+        steps: [
+          <>
+            Bấm nút <B>🤖</B> tròn ở góc phải dưới (có ở mọi trang, trừ trong game) để mở <B>ROD AI</B>, trợ lý của Ride or Die. Hỏi cách
+            dùng app, luật các game, hoặc trò chuyện vui về đi phượt.
+          </>,
+          <>
+            Đã đăng nhập thì ROD biết <B>mọi tour của nhóm</B> (ngày, nơi, trạng thái, ai đi; hỏi kiểu “tour sắp tới là gì?”, “tour Mộc Châu
+            có ai?”) và tiền nong của chính bạn: đã chi bao nhiêu, tour chưa kết thúc thì cần trả / được nhận bao nhiêu (tạm tính). Tour đã
+            kết thúc là đã thanh toán xong. ROD không xem được tiền của người khác.
+          </>,
+          <>
+            Mỗi ngày hỏi tối đa <B>20 câu</B> khi đã đăng nhập, <B>10 câu</B> khi chưa đăng nhập; hết lượt thì có nút{" "}
+            <B>💬 Tham gia nhóm Zalo</B> để hỏi thẳng anh em.
+          </>,
+        ],
+        notes: [<>ROD AI có thể trả lời sai: số tiền chính xác luôn xem ở tab Tổng kết của tour.</>],
       },
       {
         icon: "❓",
@@ -638,7 +683,15 @@ export const ADMIN: Section[] = [
             Prompt đã được copy: dán vào ChatGPT, Gemini… để AI vẽ. Chưa copy được thì bấm <B>📋 Copy lại</B>.
           </>,
         ],
-        notes: [<>Xếp đội hình trước để poster vẽ đúng thứ tự xe.</>],
+        notes: [
+          <>Xếp đội hình trước để poster vẽ đúng thứ tự xe.</>,
+          <>
+            Hoặc bấm <B>🖼️ Vẽ poster bằng AI (Cloudflare)</B> để app tự vẽ luôn, miễn phí: AI vẽ phong cảnh nơi đến với đoàn xe nhỏ, app tự
+            viết chữ lên (logo Ride or Die, tên tour, ngày, địa điểm, đội hình, hashtag) nên chữ luôn đúng chính tả. Không ưng thì{" "}
+            <B>🔁 Vẽ lại</B>; <B>⬇️ Lưu ảnh</B> (trên iPhone chọn “Lưu hình ảnh”); <B>🏷️ Đặt làm ảnh bìa tour</B>. Tối đa khoảng 20 ảnh mỗi
+            ngày.
+          </>,
+        ],
       },
       {
         icon: "🙋",

@@ -129,9 +129,7 @@ export default function AssistantChat() {
               Gửi
             </button>
           </form>
-          <p className="text-center text-[11px] text-dim">
-            Trợ lý AI (Cloudflare) có thể trả lời sai: số tiền chính xác xem ở tab Tổng kết.
-          </p>
+          <p className="text-center text-[11px] text-dim">ROD AI có thể trả lời sai: số tiền chính xác xem ở tab Tổng kết.</p>
         </div>
       </Sheet>
     </>
