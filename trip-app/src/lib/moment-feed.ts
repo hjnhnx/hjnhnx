@@ -6,11 +6,12 @@ import { fold } from "./format";
 import { momentSocial, shuffle, toMomentViews } from "./moment-view";
 
 export const FEED_PAGE = 20;
+const FRESH_DAYS = 7; // moments posted this recently come first, newest first
 export type FeedQuery = { tag: string; q: string; seed: number; offset: number };
 
 /**
- * One page of the mixed moments feed. No filter: random order from `seed` (stable across
- * pages). With a tag or a search: newest first. Search matches the text, the author's
+ * One page of the mixed moments feed. No filter: the last FRESH_DAYS' moments first (newest first), then the
+ * rest in a random order from `seed` (stable across pages). With a tag or a search: newest first. Search matches the text, the author's
  * name, the tour's name and its tag, ignoring accents and case.
  */
 export async function momentFeed({ tag, q, seed, offset }: FeedQuery, viewer: PublicUser | null) {
@@ -29,7 +30,12 @@ export async function momentFeed({ tag, q, seed, offset }: FeedQuery, viewer: Pu
       return [m.content, nameOf.get(m.authorId) ?? "", t.name, t.tag].some((s) => fold(s).includes(needle));
     });
   }
-  if (!tag && !needle) pool = shuffle(pool, seed);
+  if (!tag && !needle) {
+    // (the pool is newest first already)
+    const since = new Date(Date.now() - FRESH_DAYS * 86_400_000).toISOString();
+    const fresh = pool.filter((m) => m.createdAt >= since);
+    pool = [...fresh, ...shuffle(pool.slice(fresh.length), seed)];
+  }
 
   const page = pool.slice(offset, offset + FEED_PAGE);
   return {

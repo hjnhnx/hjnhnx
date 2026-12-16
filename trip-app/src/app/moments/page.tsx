@@ -10,8 +10,8 @@ import { newSeed } from "@/lib/moment-view";
 export const metadata = { title: "Khoảnh khắc" };
 
 /**
- * Every tour's moments, 20 at a time, more loaded on scroll. Without a filter the order is
- * random; `seed` keeps it the same while scrolling (a new visit reshuffles).
+ * Every tour's moments, 20 at a time, more loaded on scroll. Without a filter the last week's come first
+ * (newest first), then the rest at random; `seed` keeps it the same while scrolling (a new visit reshuffles).
  */
 export default async function MomentsPage({ searchParams }: PageProps<"/moments">) {
   const sp = await searchParams;
