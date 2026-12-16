@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { addGameResult, soloBests, weekStart } from "@/lib/db/games";
 import { motoWalletOf } from "@/lib/db/moto";
 import { isLockedRide } from "@/lib/moto-shop";
-import { isSoloGame, rankingUrl, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
+import { beats, isSoloGame, rankingUrl, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
 
 export type SoloResult = { error: string } | { best: number; weekBest: number; rank: number | null; record: boolean };
 
@@ -31,8 +31,10 @@ async function saveSoloScore(game: SoloGameId, score: number, ms: number, varian
   if (!isSoloGame(game)) return { error: "Không có game này" };
   const g = SOLO_GAMES[game];
   if (!Number.isInteger(score) || score < 0 || score > 1_000_000 || !Number.isFinite(ms) || ms < 0) return { error: "Điểm không hợp lệ" };
-  // more points than an honest run can make in that time
-  if (score > (ms / 1000) * g.maxPerSecond + g.slack) return { error: "Điểm không hợp lệ" };
+  if (g.timed) {
+    // a time: not under what a hand can do, nor under the run's own length (a little slack)
+    if (score < g.timed.min || score * 100 < ms - 1500) return { error: "Thời gian không hợp lệ" };
+  } else if (score > (ms / 1000) * g.maxPerSecond + g.slack) return { error: "Điểm không hợp lệ" }; // more points than an honest run makes
   if (g.variants ? !(variant in g.variants) : variant !== "") return { error: "Lựa chọn không hợp lệ" };
   // the Exciter and 2 cẳng are bought with bá khí
   if (game === "moto" && isLockedRide(variant) && !(await motoWalletOf(user.id))[variant]) return { error: "Chưa mở khoá xe này" };
@@ -42,17 +44,19 @@ async function saveSoloScore(game: SoloGameId, score: number, ms: number, varian
   const [week, ever] = await Promise.all([soloBests(game, weekStart(), v), soloBests(game, undefined, v)]);
   const weekBest = week.find((r) => r.userId === user.id)?.best ?? 0;
   const best = ever.find((r) => r.userId === user.id)?.best ?? 0;
-  if (score > 0 && score > weekBest) {
+  // (0: none yet; a time beats none)
+  const better = (a: number, b: number) => a > 0 && (b <= 0 || beats(game, a, b));
+  if (better(score, weekBest)) {
     await addGameResult({ game, roomCode: variant, playerIds: [user.id], winnerId: user.id, boomIds: [], score });
     revalidatePath(g.url);
     revalidatePath(rankingUrl(game));
   }
-  const newWeek = Math.max(weekBest, score);
+  const newWeek = better(score, weekBest) ? score : weekBest;
   const others = week.filter((r) => r.userId !== user.id).map((r) => r.best);
   return {
-    best: Math.max(best, score),
+    best: better(score, best) ? score : best,
     weekBest: newWeek,
-    rank: newWeek > 0 ? others.filter((b) => b > newWeek).length + 1 : null,
-    record: score > best && score > 0,
+    rank: newWeek > 0 ? others.filter((b) => beats(game, b, newWeek)).length + 1 : null,
+    record: better(score, best),
   };
 }

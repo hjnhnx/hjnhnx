@@ -64,8 +64,9 @@ export default async function SoloRanking({ game, tab: raw, variant: rawVariant 
           </div>
         )}
         {variant && <p className="text-center text-sm text-dim">Kỷ lục riêng: {g.variants![variant]}</p>}
-        <MyRank rows={rows} me={user.id} />
+        <MyRank game={game} rows={rows} me={user.id} />
         <SoloBoard
+          game={game}
           rows={rows}
           byId={byId}
           me={user.id}

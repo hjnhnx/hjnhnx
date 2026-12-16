@@ -1,7 +1,7 @@
 // Games played alone on the phone (no game server): their names, pages and score rules.
 // Shared by the games (client), the score check (server) and the leaderboards.
 
-export type SoloGameId = "pass" | "moto";
+export type SoloGameId = "pass" | "moto" | "ghep";
 
 type SoloGame = {
   name: string;
@@ -16,6 +16,8 @@ type SoloGame = {
   variants?: Record<string, string>;
   /** Variants with a board of their own, kept off the overall one. */
   apart?: readonly string[];
+  /** A race against the clock: the score is the time (tenths of a second), and the least wins. */
+  timed?: { min: number };
 };
 
 export const MOTO_BIKES = {
@@ -63,7 +65,27 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     // of its own: their own boards only
     apart: ["dibo", "doan"],
   },
+  // the time to clear the board, in tenths of a second: the fastest wins
+  ghep: {
+    name: "Ghép Xế",
+    icon: "🧩",
+    url: "/game/ghep-xe",
+    pitch: "Nối 2 xe giống nhau bằng đường gấp khúc tối đa 2 lần. Dọn sạch bảng nhanh nhất để lên top!",
+    maxPerSecond: 0, // (not points: see `timed`)
+    slack: 0,
+    timed: { min: 150 }, // 24 pairs in under 15 s: not by hand
+  },
 };
+
+/** A score as shown: points, or (a race against the clock) a time like "1:27,3". */
+export function showScore(id: SoloGameId, n: number) {
+  if (!SOLO_GAMES[id].timed) return String(n);
+  const m = Math.floor(n / 600);
+  const s = ((n % 600) / 10).toFixed(1).replace(".", ",");
+  return m > 0 ? `${m}:${s.padStart(4, "0")}` : `${s}s`;
+}
+/** Is `a` a better score than `b` (the least time, or the most points)? */
+export const beats = (id: SoloGameId, a: number, b: number) => (SOLO_GAMES[id].timed ? a < b : a > b);
 
 export const rankingUrl = (id: SoloGameId) => `${SOLO_GAMES[id].url}/xep-hang`;
 export const isSoloGame = (id: string): id is SoloGameId => id in SOLO_GAMES;

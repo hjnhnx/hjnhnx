@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { copyText } from "@/lib/clipboard";
-import { SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
+import { showScore, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
 
 /**
  * Copies an invitation to a solo game (its link opens without a login) to paste to friends.
@@ -27,7 +27,9 @@ export default function InviteButton({
   const copy = async () => {
     const url = `${location.origin}${g.url}`;
     const text = score
-      ? `${g.icon} Mình vừa được ${score} điểm ${g.name}${ride ? ` với ${ride}` : ""}, vượt mặt được không? Chơi luôn, không cần đăng nhập: ${url}`
+      ? g.timed
+        ? `${g.icon} Mình vừa giải ${g.name} trong ${showScore(game, score)}, nhanh hơn được không? Chơi luôn, không cần đăng nhập: ${url}`
+        : `${g.icon} Mình vừa được ${score} điểm ${g.name}${ride ? ` với ${ride}` : ""}, vượt mặt được không? Chơi luôn, không cần đăng nhập: ${url}`
       : `${g.icon} Chơi ${g.name} với mình nhé! Không cần đăng nhập, bấm là chơi: ${url}`;
     if (await copyText(text)) {
       setCopied(true);

@@ -451,6 +451,11 @@ export const MEMBER: Section[] = [
             đá. Qua mỗi cột được 1 điểm; đâm cột hoặc rơi xuống đường là thua. Điểm cao nhất tuần của bạn được lưu lên bảng xếp hạng.
           </>,
           <>
+            <B>🧩 Ghép Xế</B> (chơi một mình): bảng 6 × 8 ô toàn các xe của Bốc Đầu. Chạm 2 xe giống nhau mà nối được bằng một đường gấp
+            khúc tối đa 2 lần, đi qua ô trống (cả vòng ngoài bảng), thì cả hai biến mất. Dọn sạch 24 cặp càng nhanh càng tốt: bảng xếp hạng
+            xếp ai giải nhanh nhất. Hết nước đi thì tự xáo lại; mỗi lần bấm gợi ý cộng 10 giây.
+          </>,
+          <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản thành bá khí, Harley có khiên đỡ 2 cú đâm, Z1000 gầm vỡ
@@ -503,7 +508,9 @@ export const MEMBER: Section[] = [
           </>,
         ],
         notes: [
-          <>Bảng xếp hạng nằm trong từng game: Chuyền lốp hiện trong phòng chơi, Vượt Đèo và Bốc Đầu có nút 🏆 Xếp hạng ở góc trên.</>,
+          <>
+            Bảng xếp hạng nằm trong từng game: Chuyền lốp hiện trong phòng chơi, Vượt Đèo, Bốc Đầu và Ghép Xế có nút 🏆 Xếp hạng ở góc trên.
+          </>,
           <>Lâu không ai chơi thì máy chủ ngủ say; lần vào đầu chờ đánh thức trong giây lát.</>,
         ],
       },

@@ -1,11 +1,13 @@
 import Avatar from "@/components/Avatar";
 import type { SoloScore } from "@/lib/db/games";
 import { convoyReach, PROVINCES, XUYEN_VIET } from "@/lib/provinces";
+import { showScore, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
 
 type Users = Map<string, { name: string; avatarUrl: string; status: string }>;
 
 /** A solo game's standings: best score per person (and what they played with), my row highlighted. */
 export default function SoloBoard({
+  game,
   rows,
   byId,
   me,
@@ -13,6 +15,7 @@ export default function SoloBoard({
   empty,
   variants,
 }: {
+  game: SoloGameId;
   rows: SoloScore[];
   byId: Users;
   me: string;
@@ -44,7 +47,7 @@ export default function SoloBoard({
               {variants?.[r.variant] && <span className="block truncate text-xs text-dim">🏍️ {variants[r.variant]}</span>}
               {r.variant === "doan" && <ConvoyReach score={r.best} />}
             </span>
-            <b className={`tabular-nums ${i === 0 ? "text-2xl text-gold" : "text-lg text-gold/90"}`}>{r.best}</b>
+            <b className={`tabular-nums ${i === 0 ? "text-2xl text-gold" : "text-lg text-gold/90"}`}>{showScore(game, r.best)}</b>
           </li>
         );
       })}
@@ -52,9 +55,10 @@ export default function SoloBoard({
   );
 }
 
-/** "Bạn đang hạng 7 · 23 điểm" (or a nudge to play). */
-export function MyRank({ rows, me }: { rows: SoloScore[]; me: string }) {
+/** "Bạn đang hạng 7 · 23 điểm" (or a time, "· 1:27,3"), or a nudge to play. */
+export function MyRank({ game, rows, me }: { game: SoloGameId; rows: SoloScore[]; me: string }) {
   const i = rows.findIndex((r) => r.userId === me);
+  const timed = !!SOLO_GAMES[game].timed;
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-ember/10 px-4 py-3 ring-1 ring-ember/40">
       <span className="text-2xl">🏍️</span>
@@ -62,11 +66,16 @@ export function MyRank({ rows, me }: { rows: SoloScore[]; me: string }) {
         <p className="text-sm">Bạn chưa có điểm ở bảng này. Chơi một ván để có tên!</p>
       ) : (
         <p className="text-sm">
-          Bạn đang <b className="text-ember">hạng {i + 1}</b>/{rows.length} với <b className="text-gold">{rows[i].best}</b> điểm
+          Bạn đang <b className="text-ember">hạng {i + 1}</b>/{rows.length} với <b className="text-gold">{showScore(game, rows[i].best)}</b>
+          {!timed && " điểm"}
           {i > 0 && (
             <span className="text-dim">
               {" "}
-              · cần {rows[i - 1].best - rows[i].best + 1} điểm để vượt {i === 1 ? "người dẫn đầu" : "người trên"}
+              ·{" "}
+              {timed
+                ? `cần nhanh hơn ${showScore(game, rows[i].best - rows[i - 1].best + 1)}`
+                : `cần ${rows[i - 1].best - rows[i].best + 1} điểm`}{" "}
+              để vượt {i === 1 ? "người dẫn đầu" : "người trên"}
             </span>
           )}
         </p>

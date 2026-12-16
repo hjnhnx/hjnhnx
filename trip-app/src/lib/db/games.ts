@@ -70,12 +70,16 @@ export async function soloBests(game: string, since?: string, variant?: string):
   const by = new Map<string, SoloScore>();
   // the overall board (no variant asked) leaves out the variants that keep a board of their own
   const apart: readonly string[] = (isSoloGame(game) && SOLO_GAMES[game].apart) || [];
+  const timed = isSoloGame(game) && !!SOLO_GAMES[game].timed;
   for (const g of await readTable("GameResults")) {
     if (g.game !== game || (since && g.playedAt < since)) continue;
     if (variant !== undefined ? g.roomCode !== variant : apart.includes(g.roomCode)) continue;
     const score = Number(g.score) || 0;
+    if (timed && score <= 0) continue;
     const prev = by.get(g.winnerId);
-    if (!prev || score > prev.best) by.set(g.winnerId, { userId: g.winnerId, best: score, at: g.playedAt, variant: g.roomCode });
+    if (!prev || (timed ? score < prev.best : score > prev.best))
+      by.set(g.winnerId, { userId: g.winnerId, best: score, at: g.playedAt, variant: g.roomCode });
   }
-  return [...by.values()].sort((a, b) => b.best - a.best || a.at.localeCompare(b.at));
+  // best first: the most points, or (a race against the clock) the least time
+  return [...by.values()].sort((a, b) => (timed ? a.best - b.best : b.best - a.best) || a.at.localeCompare(b.at));
 }

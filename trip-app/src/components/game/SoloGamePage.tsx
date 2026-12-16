@@ -73,7 +73,15 @@ export default async function SoloGamePage({
               Xem đủ ›
             </Link>
           </div>
-          <SoloBoard rows={week} byId={byId} me={user.id} limit={3} variants={g.variants} empty="Tuần này chưa ai chơi. Mở hàng đi!" />
+          <SoloBoard
+            game={game}
+            rows={week}
+            byId={byId}
+            me={user.id}
+            limit={3}
+            variants={g.variants}
+            empty="Tuần này chưa ai chơi. Mở hàng đi!"
+          />
         </section>
       </div>
     </>
