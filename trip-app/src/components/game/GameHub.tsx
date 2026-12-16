@@ -137,7 +137,8 @@ export default function GameHub({
     }
     return (
       <div className="space-y-4">
-        <div className="space-y-2 rounded-2xl bg-surface p-4 ring-1 ring-line">
+        {/* kept in view while scrolling down the games (just under the page's header) */}
+        <div className="sticky top-[4.25rem] z-[9] space-y-2 rounded-2xl bg-surface p-4 shadow-lg shadow-black/40 ring-1 ring-line">
           <p className="text-sm font-semibold">Vào phòng của bạn bè</p>
           <div className="flex gap-2">
             <input
