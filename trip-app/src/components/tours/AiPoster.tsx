@@ -2,7 +2,7 @@
 
 import { Alfa_Slab_One, Anton } from "next/font/google";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { drawTourPoster, setTourCover } from "@/app/actions/tours";
 import Sheet from "@/components/Sheet";
 import { Alert, Button } from "@/components/ui";
@@ -244,6 +244,7 @@ export default function AiPoster({ tourId, tour, bikes }: { tourId: string; tour
   const [busy, setBusy] = useState<"" | "draw" | "cover">("");
   const [poster, setPoster] = useState<HTMLCanvasElement | null>(null);
   const [url, setUrl] = useState("");
+  const fileRef = useRef<File | null>(null); // the poster as a file, made ahead (iOS shares only straight from the tap)
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
 
   const draw = async () => {
@@ -260,6 +261,12 @@ export default function AiPoster({ tourId, tour, bikes }: { tourId: string; tour
       const c = await compose(r.image, tour, bikes);
       setPoster(c);
       setUrl(c.toDataURL("image/jpeg", 0.9));
+      fileRef.current = null;
+      c.toBlob(
+        (b) => b && (fileRef.current = new File([b], `poster-${tour.tag || "tour"}.jpg`, { type: "image/jpeg" })),
+        "image/jpeg",
+        0.9,
+      );
     } catch {
       setMsg({ kind: "error", text: "Không ghép được chữ lên ảnh" });
     }
@@ -267,6 +274,31 @@ export default function AiPoster({ tourId, tour, bikes }: { tourId: string; tour
   };
 
   const toBlob = () => new Promise<Blob>((ok, no) => poster?.toBlob((b) => (b ? ok(b) : no(new Error())), "image/jpeg", 0.9));
+
+  /**
+   * The poster onto the phone: the system's share sheet with the picture (on iPhone, "Lưu hình ảnh" puts it in
+   * Photos: Safari and the home-screen app don't download links); elsewhere a plain download.
+   */
+  const save = async () => {
+    if (!poster) return;
+    const name = `poster-${tour.tag || "tour"}.jpg`;
+    try {
+      const file = fileRef.current ?? new File([await toBlob()], name, { type: "image/jpeg" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: tour.name });
+        return;
+      }
+      const href = URL.createObjectURL(file);
+      const a = Object.assign(document.createElement("a"), { href, download: name });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 10_000);
+    } catch (e) {
+      // (the share sheet closed without saving: nothing to say)
+      if ((e as Error)?.name !== "AbortError") setMsg({ kind: "error", text: "Không lưu được, thử giữ tay lên ảnh rồi chọn Lưu ảnh" });
+    }
+  };
 
   const makeCover = async () => {
     if (!poster) return;
@@ -307,19 +339,16 @@ export default function AiPoster({ tourId, tour, bikes }: { tourId: string; tour
             <Button variant="secondary" onClick={draw} disabled={!!busy}>
               🔁 Vẽ lại
             </Button>
-            <a
-              href={url || undefined}
-              download={`poster-${tour.tag || "tour"}.jpg`}
-              className={`flex items-center justify-center rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 ring-line ${url && !busy ? "" : "pointer-events-none opacity-50"}`}
-            >
-              ⬇️ Tải về
-            </a>
+            <Button variant="secondary" onClick={save} disabled={!poster || !!busy}>
+              ⬇️ Lưu ảnh
+            </Button>
           </div>
           <Button className="w-full" onClick={makeCover} disabled={!poster || !!busy}>
             {busy === "cover" ? "Đang tải lên…" : "🏷️ Đặt làm ảnh bìa tour"}
           </Button>
           <p className="text-xs text-dim">
-            AI vẽ phần hình (không có tên ai được gửi đi); chữ do app tự viết nên luôn đúng chính tả. Không ưng thì bấm Vẽ lại.
+            AI vẽ phần hình (không có tên ai được gửi đi); chữ do app tự viết nên luôn đúng chính tả. Không ưng thì bấm Vẽ lại. Trên iPhone:
+            Lưu ảnh → chọn &quot;Lưu hình ảnh&quot; (hoặc giữ tay lên ảnh).
           </p>
         </div>
       </Sheet>
