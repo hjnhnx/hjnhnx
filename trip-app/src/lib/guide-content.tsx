@@ -480,6 +480,14 @@ export const MEMBER: Section[] = [
             <B>🌀 Chế độ hỗn loạn</B> (dưới nút Bắt đầu): ghép xong mỗi cặp là bảng tự xáo lại, không có nút xáo; có bảng xếp hạng riêng.
           </>,
           <>
+            <B>⏫ Lên Đời</B> (chơi một mình): trò 2048 nhưng thay số bằng xe, bảng 5 × 5. Vuốt (hoặc phím mũi tên) để dồn cả bảng về một
+            phía; 2 xe giống nhau đâm vào nhau thì lên đời thành xe bậc trên, được cộng điểm bằng số của xe mới. Thang 13 bậc: Xe lăn (2),
+            Xe đạp (4), TFX (8), MT-15 (16), R15 (32), XR190L (64), Rebel 300 (128), CL500 (256), Z1000 (512), Harley 48 (1024), R 1250 GS
+            (2048), Exciter thần thánh (4096), và cuối cùng 2 cẳng (8192: giác ngộ, đi hết các xe rồi quay về đi bộ). Mỗi lượt xuất hiện
+            thêm một xe mới: 90% xe lăn, 9% xe đạp, 1% TFX. Lên tới R 1250 GS được chọn chơi tiếp hay dừng; bảng kín không còn nước đi là
+            hết ván. Không có nút đi lại. Bảng xếp hạng tính theo điểm; ván đang chơi dở được giữ lại trên máy.
+          </>,
+          <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản thành bá khí, Harley có khiên đỡ 2 cú đâm, Z1000 gầm vỡ
@@ -534,8 +542,8 @@ export const MEMBER: Section[] = [
         ],
         notes: [
           <>
-            Bảng xếp hạng nằm trong từng game: Chuyền lốp và Song đấu (số trận thắng) hiện trong phòng chơi, Vượt Đèo, Bốc Đầu và Ghép Xế có
-            nút 🏆 Xếp hạng ở góc trên.
+            Bảng xếp hạng nằm trong từng game: Chuyền lốp và Song đấu (số trận thắng) hiện trong phòng chơi, Vượt Đèo, Bốc Đầu, Ghép Xế và
+            Lên Đời có nút 🏆 Xếp hạng ở góc trên.
           </>,
           <>Lâu không ai chơi thì máy chủ ngủ say; lần vào đầu chờ đánh thức trong giây lát.</>,
         ],

@@ -1,7 +1,7 @@
 // Games played alone on the phone (no game server): their names, pages and score rules.
 // Shared by the games (client), the score check (server) and the leaderboards.
 
-export type SoloGameId = "pass" | "moto" | "ghep";
+export type SoloGameId = "pass" | "moto" | "ghep" | "lendoi";
 
 type SoloGame = {
   name: string;
@@ -77,6 +77,16 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     // the plain game, and the chaos one (the board dealt again after every pair), on a board of its own
     variants: { thuong: "Thường", honloan: "🌀 Hỗn loạn" },
     apart: ["honloan"],
+  },
+  // 2048 with the rides: a merge scores the new tile's number. To 8192 takes ~3,700 swipes and ~100,000 points
+  // (≈ 27 a swipe): even at 10 swipes a second, under 400/s
+  lendoi: {
+    name: "Lên Đời",
+    icon: "⏫",
+    url: "/game/len-doi",
+    pitch: "2048 phiên bản xe: vuốt cho 2 xe giống nhau đâm vào nhau để lên đời, từ xe lăn tới R 1250 GS… và hơn thế nữa.",
+    maxPerSecond: 400,
+    slack: 500,
   },
 };
 

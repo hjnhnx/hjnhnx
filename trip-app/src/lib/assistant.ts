@@ -59,7 +59,7 @@ const COMMON = new Set(
 const APP_MAP = [
   "Thanh dưới cùng: Trang chủ (các tour), Khoảnh khắc (ảnh), Đã ghé qua (địa điểm), Thành viên, Chờ duyệt (khoản chi của bạn), Hồ sơ; admin có thêm Duyệt.",
   "Trang một tour có các tab, trong đó tab Chi phí (các khoản chi, nút + Thêm) và tab Tổng kết (ai trả ai bao nhiêu, phần Bạn cần trả / Bạn được nhận).",
-  "Game ở trang Game (nút 🎮 góc trên Trang chủ): Vượt Đèo, Bốc Đầu, Ghép Xế (chơi một mình, không cần đăng nhập); Chuyền lốp, Ma sói, Song đấu Bốc Đầu (chơi qua phòng mã 4 số, cần đăng nhập; Song đấu có nút + Bot để đấu với máy).",
+  "Game ở trang Game (nút 🎮 góc trên Trang chủ): Vượt Đèo, Bốc Đầu, Ghép Xế, Lên Đời (chơi một mình, không cần đăng nhập); Chuyền lốp, Ma sói, Song đấu Bốc Đầu (chơi qua phòng mã 4 số, cần đăng nhập; Song đấu có nút + Bot để đấu với máy).",
   "Hướng dẫn đầy đủ: nút ? ở trang chủ, hoặc trong Hồ sơ. Nhóm Zalo Ride or Die để hỏi anh em.",
 ].join("\n");
 
