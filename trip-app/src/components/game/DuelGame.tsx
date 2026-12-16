@@ -11,6 +11,8 @@ import { run, useNow, type GameProps } from "./useGameRoom";
 type Config = { bike: string; bikes: MotoBike[] };
 type Rider = { d: number; pts: number; alive: boolean; downAt: number };
 type View = {
+  /** against the machine (not saved) */
+  vsBot: boolean;
   phase: "countdown" | "racing" | "over";
   bike: MotoBike;
   seed: number;
@@ -71,14 +73,30 @@ export default function DuelGame(p: GameProps) {
               <div key={i} className="flex flex-col items-center gap-1 rounded-2xl bg-surface p-3 ring-1 ring-line">
                 {pl ? (
                   <>
-                    <Avatar url={pl.avatarUrl} size={48} />
+                    {pl.bot ? <span className="text-5xl leading-[48px]">🤖</span> : <Avatar url={pl.avatarUrl} size={48} />}
                     <span className="truncate text-sm font-semibold">
                       {pl.name}
                       {pl.id === room.hostId && " 👑"}
                     </span>
+                    {pl.bot && host && (
+                      <button type="button" onClick={() => run(p, "config", { bot: "remove" })} className="text-xs text-dim underline">
+                        Bỏ bot
+                      </button>
+                    )}
                   </>
                 ) : (
-                  <span className="py-4 text-sm text-dim">Chờ đối thủ… gửi mã phòng nhé</span>
+                  <div className="flex flex-col items-center gap-2 py-2">
+                    <span className="text-center text-sm text-dim">Chờ đối thủ… gửi mã phòng nhé</span>
+                    {host && (
+                      <button
+                        type="button"
+                        onClick={() => run(p, "config", { bot: "add" })}
+                        className="rounded-full px-3 py-1.5 text-sm font-semibold text-ember ring-1 ring-ember/40 active:bg-ember/10"
+                      >
+                        🤖 + Bot
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             );
@@ -108,6 +126,7 @@ export default function DuelGame(p: GameProps) {
             })}
           </div>
         </div>
+        {room.players.some((x) => x.bot) && <p className="text-center text-xs text-dim">🤖 Đấu với máy để luyện tay: không lưu kết quả.</p>}
         {host ? (
           <Button className="w-full !py-3.5 text-lg" disabled={room.players.length !== 2} onClick={() => run(p, "start")}>
             {room.players.length === 2 ? "⚔️ Bắt đầu song đấu" : "Chờ đủ 2 người…"}
@@ -132,6 +151,7 @@ export default function DuelGame(p: GameProps) {
           <p className="text-5xl">{draw ? "🤝" : won ? "🏆" : "💥"}</p>
           <p className="text-2xl font-black">{draw ? "Hoà!" : won ? "Bạn thắng!" : `${v.oppName} thắng!`}</p>
           {v.reason && <p className="text-sm text-dim">{v.reason}</p>}
+          {v.vsBot && <p className="text-xs text-dim">🤖 Đấu với máy: không lưu kết quả.</p>}
           <div className="grid grid-cols-2 gap-2 text-sm">
             {[
               { name: "Bạn", r: mine, win: won },
@@ -146,11 +166,17 @@ export default function DuelGame(p: GameProps) {
           </div>
         </div>
         {host ? (
-          <Button className="w-full !py-3.5 text-lg" onClick={() => run(p, "start")}>
-            ⚔️ Đấu lại
-          </Button>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <Button className="!py-3.5 text-lg" onClick={() => run(p, "start")}>
+              ⚔️ Đấu lại
+            </Button>
+            {/* back to the lobby, the same room and rider: another ride, or the bot in or out */}
+            <Button variant="secondary" onClick={() => game.emit("again")}>
+              🏍️ Đổi xe
+            </Button>
+          </div>
         ) : (
-          <p className="text-center text-sm text-dim">Chờ chủ phòng bấm đấu lại…</p>
+          <p className="text-center text-sm text-dim">Chờ chủ phòng đấu lại hoặc đổi xe…</p>
         )}
       </div>
     );
@@ -183,8 +209,8 @@ export function DuelRules() {
       <li>2 người cùng một xe (chủ phòng chọn, mọi xe đều mở) trên cùng một con đường: vật cản, vật phẩm giống hệt nhau.</li>
       <li>Thấy đối thủ là một bóng mờ trên đường. Ai ngã trước thì thua (không hồi sinh); sau 5 phút ai nhiều điểm hơn thắng.</li>
       <li>
-        Nút 🎁 <b>Gửi quả</b> (thay nút tạm dừng, 15 giây một lần): gửi đối thủ một thứ xấu ngẫu nhiên (say xỉn, hỏng IC, lốp non, sương mù,
-        vật cản). Khiên chặn được; vừa trúng quả thì 3 giây miễn nhiễm.
+        Nút 🎁 <b>Gửi hiệu ứng</b> (thay nút tạm dừng, 15 giây một lần): gửi đối thủ một hiệu ứng bất lợi ngẫu nhiên (say xỉn, hỏng IC, lốp
+        non, sương mù). Khiên chặn được; vừa trúng thì 3 giây miễn nhiễm.
       </li>
       <li>Không bá khí, không cửa hàng, không Kim Anh, không xăng, không tạm dừng. Rời trận quá 10 giây là thua.</li>
     </ul>

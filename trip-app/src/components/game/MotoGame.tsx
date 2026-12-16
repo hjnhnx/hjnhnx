@@ -525,6 +525,9 @@ function seeded(seed: number) {
 /** The road's random: Math.random alone, or (a duel) the stream of the obstacle being made. */
 let wr: () => number = Math.random;
 const wrand = (a: number, b: number) => a + wr() * (b - a);
+const GHOST_W = 140; // the other rider's picture (drawing units)…
+const GHOST_H = 130;
+const GHOST_ALPHA = 0.12; // … laid on this faint
 /** A duel's speed at a distance (px): as fast as alone at about the same distance, the same for both. */
 const duelSpeed = (d: number) => Math.min(SPEED_MAX, SPEED_MIN + Math.max(0, d / PX_PER_POINT - FAST_FROM) * 0.09);
 const GIFT_NAMES: Record<string, string> = {
@@ -532,7 +535,6 @@ const GIFT_NAMES: Record<string, string> = {
   ic: "🔧 HỎNG IC",
   soft: "🎈 LỐP NON",
   fog: "🌫️ SƯƠNG MÙ",
-  block: "🚧 VẬT CẢN",
 };
 const buzz = (p: number | number[]) => {
   try {
@@ -1457,7 +1459,7 @@ export default function MotoGame({
     }
   }, []);
 
-  /** A duel: "gửi quả" (a bad effect at random for the other; the room picks it, and keeps the time). */
+  /** A duel: "gửi hiệu ứng" (a bad effect at random for the other; the room picks it, and keeps the time). */
   const sendGift = async () => {
     const d = duelRef.current;
     const st = s.current;
@@ -1468,10 +1470,10 @@ export default function MotoGame({
     const text = r.error
       ? r.error
       : r.effect === "immune"
-        ? `🛡️ ${d.oppName} vừa trúng quả, đang miễn nhiễm`
+        ? `🛡️ ${d.oppName} vừa trúng hiệu ứng, đang miễn nhiễm`
         : r.effect
           ? `🎁 Gửi ${d.oppName}: ${GIFT_NAMES[r.effect] ?? r.effect}!`
-          : "🎁 Đã gửi quả!";
+          : "🎁 Đã gửi hiệu ứng!";
     st.popups.push({ text, x: W / 2, y: GROUND * 0.28, life: 1.8, color: r.error ? "#fca5a5" : "#fde68a" });
   };
   useEffect(() => {
@@ -1720,6 +1722,7 @@ export default function MotoGame({
     let raf = 0;
     let last = performance.now();
     let lastPos = 0; // (a duel: when my place was last sent)
+    let ghostCanvas: HTMLCanvasElement | null = null; // (the other rider, drawn here first)
     let shownScore = -1;
     const hud = { cd: -1, on: false, buffs: "" };
     // Kim Anh's photo (public/game/kim-anh.jpg); she has a drawn face until it's there
@@ -3789,14 +3792,23 @@ export default function MotoGame({
         ctx.textAlign = "center";
         ctx.font = "bold 13px system-ui, sans-serif";
         if (gx > -40 && gx < W + 40) {
+          // drawn whole on its own canvas first, then laid on faint all over (drawn straight onto the road, each of the
+          // ride's overlapping shapes would add up and the ghost would stand out where they overlap)
+          const gc = (ghostCanvas ??= document.createElement("canvas"));
+          gc.width = GHOST_W * 2;
+          gc.height = GHOST_H * 2;
+          const g2 = gc.getContext("2d")!;
+          g2.setTransform(2, 0, 0, 2, 0, 0);
+          g2.translate(GHOST_W / 2, GHOST_H - 10 - 28 * SCALE);
+          g2.rotate(-gh.rot);
+          g2.translate(0, 28 * SCALE);
+          g2.scale(SCALE, SCALE);
+          drawBike(g2, st.bike, st.spin);
           ctx.save();
-          ctx.globalAlpha = 0.45;
-          ctx.translate(gx, GROUND - gh.y - 28 * SCALE);
-          ctx.rotate(-gh.rot);
-          ctx.translate(0, 28 * SCALE);
-          ctx.scale(SCALE, SCALE);
-          drawBike(ctx, st.bike, st.spin);
+          ctx.globalAlpha = GHOST_ALPHA;
+          ctx.drawImage(gc, gx - GHOST_W / 2, GROUND - gh.y - GHOST_H + 10, GHOST_W, GHOST_H);
           ctx.restore();
+          ctx.globalAlpha = 0.5;
           ctx.fillStyle = "#fca5a5";
           ctx.fillText(`⚔️ ${oppName}`, gx, GROUND - gh.y - 80);
         } else {
@@ -3943,7 +3955,13 @@ export default function MotoGame({
       const st = s.current;
       if (st.phase !== "playing") return;
       if (st.guard > 0) {
-        st.popups.push({ text: `🛡️ KHIÊN CHẶN QUẢ CỦA ${from.toUpperCase()}!`, x: W / 2, y: GROUND * 0.35, life: 1.8, color: "#86efac" });
+        st.popups.push({
+          text: `🛡️ KHIÊN CHẶN HIỆU ỨNG CỦA ${from.toUpperCase()}!`,
+          x: W / 2,
+          y: GROUND * 0.35,
+          life: 1.8,
+          color: "#86efac",
+        });
         return;
       }
       st.popups.push({ text: `🎁 ${from}: ${GIFT_NAMES[effect] ?? effect}!`, x: W / 2, y: GROUND * 0.35, life: 2.2, color: "#fca5a5" });
@@ -3951,7 +3969,6 @@ export default function MotoGame({
         st[effect] = Math.max(st[effect], BAD_TIME);
         if (effect === "soft") st.flipping = false;
       } else if (effect === "fog") st.fog = Math.max(st.fog, 5);
-      else if (effect === "block") st.obstacles.push({ kind: "barrier", x: BX + st.speed * 1.6 + 80, w: 34, h: 34 });
       st.shake = Math.max(st.shake, 0.2);
       sfx.hiss();
       buzz(80);
@@ -4399,11 +4416,11 @@ export default function MotoGame({
         </div>
       )}
 
-      {/* a duel: "gửi quả" in the pause button's place (no pause in a duel) */}
+      {/* a duel: "gửi hiệu ứng" in the pause button's place (no pause in a duel) */}
       {phase === "playing" && duel && (
         <button
           type="button"
-          aria-label={`Gửi quả cho ${duel.oppName}${giftLeft > 0 ? `, còn ${giftLeft} giây` : ""}`}
+          aria-label={`Gửi hiệu ứng cho ${duel.oppName}${giftLeft > 0 ? `, còn ${giftLeft} giây` : ""}`}
           onPointerDown={(e) => {
             e.stopPropagation();
             e.preventDefault();
@@ -4417,7 +4434,7 @@ export default function MotoGame({
         >
           <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-black/80 text-white">
             <span className={`text-2xl leading-none ${giftLeft > 0 ? "opacity-50" : ""}`}>🎁</span>
-            <span className="mt-0.5 text-[10px] font-bold leading-tight">{giftLeft > 0 ? `${giftLeft}s` : "Gửi quả"}</span>
+            <span className="mt-0.5 text-[10px] font-bold leading-tight">{giftLeft > 0 ? `${giftLeft}s` : "Gửi hiệu ứng"}</span>
           </span>
         </button>
       )}

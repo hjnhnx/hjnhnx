@@ -22,7 +22,7 @@ export const GAMES: Record<GameId, { icon: string; name: string; players: string
     icon: "⚔️",
     name: "Song đấu Bốc Đầu",
     players: "2 người",
-    pitch: "Hai người cùng một xe, cùng một con đường. Ai ngã trước thì thua, và nhớ gửi quả cho đối thủ!",
+    pitch: "Hai người cùng một xe, cùng một con đường. Ai ngã trước thì thua, và nhớ gửi hiệu ứng cho đối thủ!",
     rules: <DuelRules />,
   },
   werewolf: {
