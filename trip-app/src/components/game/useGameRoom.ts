@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 
-export type GameId = "tyre" | "werewolf";
+export type GameId = "tyre" | "werewolf" | "duel";
 export type RoomPlayer = { id: string; name: string; avatarUrl: string; connected: boolean; bot?: boolean };
 /** A room as the game server sends it to ME (`config` and `view` are already filtered for me). */
 export type Room<C = unknown, V = unknown> = {

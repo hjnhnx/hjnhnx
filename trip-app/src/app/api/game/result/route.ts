@@ -22,12 +22,13 @@ const idList = (v: unknown) =>
 export async function POST(req: Request) {
   if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
   const body = await req.json().catch(() => null);
-  if (!body || body.game !== "bomb") return new Response("Bad request", { status: 400 });
+  // "bomb": Chuyền lốp; "duel": Song đấu Bốc Đầu (boomIds: the loser)
+  if (!body || (body.game !== "bomb" && body.game !== "duel")) return new Response("Bad request", { status: 400 });
   const playerIds = idList(body.playerIds);
   const winnerId = String(body.winnerId ?? "");
   if (playerIds.length < 2 || !playerIds.includes(winnerId)) return new Response("Bad request", { status: 400 });
   await addGameResult({
-    game: "bomb",
+    game: body.game,
     roomCode: String(body.roomCode ?? "").slice(0, 8),
     playerIds,
     winnerId,

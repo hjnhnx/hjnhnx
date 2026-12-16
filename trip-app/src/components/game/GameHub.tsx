@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
+import DuelGame, { DuelRules } from "./DuelGame";
 import TyreGame, { TyreRules } from "./TyreGame";
 import { useGameRoom, type GameId, type GameProps } from "./useGameRoom";
 import WerewolfGame, { WerewolfRules } from "./WerewolfGame";
@@ -16,6 +17,13 @@ export const GAMES: Record<GameId, { icon: string; name: string; players: string
     players: "2–12 người",
     pitch: "Lốp sắp nổ! Trả lời nhanh rồi chuyền đi trước khi nó nổ trong tay bạn.",
     rules: <TyreRules />,
+  },
+  duel: {
+    icon: "⚔️",
+    name: "Song đấu Bốc Đầu",
+    players: "2 người",
+    pitch: "Hai người cùng một xe, cùng một con đường. Ai ngã trước thì thua, và nhớ gửi quả cho đối thủ!",
+    rules: <DuelRules />,
   },
   werewolf: {
     icon: "🐺",
@@ -36,6 +44,7 @@ export default function GameHub({
   me,
   names,
   tyreBoards,
+  duelBoards,
 }: {
   serverUrl: string;
   token: string;
@@ -43,6 +52,8 @@ export default function GameHub({
   names: string[];
   /** Chuyền lốp's leaderboards: shown inside a Chuyền lốp room only (not on the game list). */
   tyreBoards?: ReactNode;
+  /** Song đấu's (wins), inside a duel room. */
+  duelBoards?: ReactNode;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -190,9 +201,10 @@ export default function GameHub({
           Rời
         </button>
       </div>
-      {room.game === "tyre" ? <TyreGame {...props} /> : <WerewolfGame {...props} />}
+      {room.game === "tyre" ? <TyreGame {...props} /> : room.game === "duel" ? <DuelGame {...props} /> : <WerewolfGame {...props} />}
       {error && <Alert>{error}</Alert>}
       {room.game === "tyre" && tyreBoards && <div className="space-y-6 pt-2">{tyreBoards}</div>}
+      {room.game === "duel" && room.state !== "playing" && duelBoards && <div className="space-y-6 pt-2">{duelBoards}</div>}
     </div>
   );
 }

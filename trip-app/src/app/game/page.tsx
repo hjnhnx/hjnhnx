@@ -44,7 +44,14 @@ export default async function GamePage() {
       </>
     );
   }
-  const [token, week, ever, users] = await Promise.all([signGameToken(user), bombStandings(weekStart()), bombStandings(), listUsers()]);
+  const [token, week, ever, duelWeek, duelEver, users] = await Promise.all([
+    signGameToken(user),
+    bombStandings(weekStart()),
+    bombStandings(),
+    bombStandings(weekStart(), "duel"),
+    bombStandings(undefined, "duel"),
+    listUsers(),
+  ]);
   const byId = new Map(users.map((u) => [u.id, u]));
 
   return (
@@ -63,6 +70,12 @@ export default async function GamePage() {
                 <Board title="🛞 Chuyền lốp · 👑 Mọi thời đại" rows={ever} byId={byId} />
               </>
             }
+            duelBoards={
+              <>
+                <Board title="⚔️ Song đấu · 🏆 Tuần này" rows={duelWeek} byId={byId} lost="thua" />
+                <Board title="⚔️ Song đấu · 👑 Mọi thời đại" rows={duelEver} byId={byId} lost="thua" />
+              </>
+            }
           />
         </Suspense>
       </div>
@@ -74,10 +87,13 @@ function Board({
   title,
   rows,
   byId,
+  lost,
 }: {
   title: string;
   rows: BombStanding[];
   byId: Map<string, { name: string; avatarUrl: string; status: string }>;
+  /** Song đấu: the losses' word (Chuyền lốp: 💥 bursts, and the "magnet") */
+  lost?: string;
 }) {
   const top = [...rows].sort((a, b) => b.wins - a.wins || a.booms - b.booms || b.games - a.games).slice(0, 10);
   const magnet = [...rows].sort((a, b) => b.booms - a.booms)[0];
@@ -99,12 +115,12 @@ function Board({
                   <span className="text-sm">
                     <b className="text-gold">{r.wins}</b> <span className="text-dim">thắng</span>
                   </span>
-                  <span className="w-14 text-right text-sm text-dim">💥 {r.booms}</span>
+                  <span className="w-14 text-right text-sm text-dim">{lost ? `${r.booms} ${lost}` : `💥 ${r.booms}`}</span>
                 </li>
               );
             })}
           </ol>
-          {magnet && magnet.booms > 0 && (
+          {!lost && magnet && magnet.booms > 0 && (
             <p className="text-sm text-dim">
               🧲 Nam châm hút lốp nổ: <b className="text-ink">{byId.get(magnet.userId)?.name ?? "?"}</b> ({magnet.booms} lần nổ)
             </p>

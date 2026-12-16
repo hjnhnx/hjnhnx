@@ -35,12 +35,15 @@ export async function addGameResult(r: {
 
 export type BombStanding = { userId: string; games: number; wins: number; booms: number };
 
-/** Wins, times blown up and games played per person in "Chuyền bom", since a moment (ISO) or ever. */
-export async function bombStandings(since?: string): Promise<BombStanding[]> {
+/**
+ * Wins, times blown up (Song đấu: lost) and games played per person in "Chuyền bom" (or another room game, e.g.
+ * "duel"), since a moment (ISO) or ever.
+ */
+export async function bombStandings(since?: string, game = "bomb"): Promise<BombStanding[]> {
   const by = new Map<string, BombStanding>();
   const row = (id: string) => by.get(id) ?? by.set(id, { userId: id, games: 0, wins: 0, booms: 0 }).get(id)!;
   for (const g of await readTable("GameResults")) {
-    if (g.game !== "bomb" || (since && g.playedAt < since)) continue;
+    if (g.game !== game || (since && g.playedAt < since)) continue;
     for (const id of ids(g.playerIds)) row(id).games++;
     if (g.winnerId) row(g.winnerId).wins++;
     for (const id of ids(g.boomIds)) row(id).booms++;

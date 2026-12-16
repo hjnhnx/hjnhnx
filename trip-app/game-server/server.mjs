@@ -16,8 +16,9 @@ import { Server } from "socket.io";
 import { jwtVerify } from "jose";
 import tyre from "./games/tyre.mjs";
 import werewolf from "./games/werewolf.mjs";
+import duel from "./games/duel.mjs";
 
-const GAMES = Object.fromEntries([tyre, werewolf].map((g) => [g.id, g]));
+const GAMES = Object.fromEntries([tyre, werewolf, duel].map((g) => [g.id, g]));
 
 const PORT = Number(process.env.PORT || 4000);
 const SECRET = process.env.GAME_SECRET;

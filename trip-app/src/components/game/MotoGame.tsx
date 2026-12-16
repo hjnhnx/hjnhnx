@@ -493,6 +493,47 @@ const LOCAL_GEAR = "moto-gear"; // the items chosen for the next runs
 
 const TAU = Math.PI * 2;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+/* ------------------------------ Song đấu (a duel) ------------------------------ */
+// Two phones ride the same road: every obstacle (and the sky's birds) is drawn from its own random stream, made from
+// the duel's seed and its number, and placed by distance (not time), with the speed a function of distance: whatever
+// one rider does (a jump, mud, a flip) the other's road stays the same.
+
+/** What the duel room gives the game (Song đấu Bốc Đầu). */
+export type Duel = {
+  seed: number;
+  bike: MotoBike;
+  /** Date.now() of the go (the countdown before it is the room's). */
+  startAt: number;
+  oppName: string;
+  giftEvery: number;
+  send: (type: "pos" | "down" | "gift", data?: unknown) => Promise<{ ok?: boolean; error?: string; effect?: string }>;
+  on: <T>(ev: string, fn: (data: T) => void) => () => void;
+};
+type Ghost = { d: number; y: number; rot: number; pts: number; at: number };
+type DuelRun = { seed: number; nextWorld: number; lastEnd: number; n: number; skyAt: number; skyN: number };
+/** A small seeded random (mulberry32): the same numbers on both phones. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** The road's random: Math.random alone, or (a duel) the stream of the obstacle being made. */
+let wr: () => number = Math.random;
+const wrand = (a: number, b: number) => a + wr() * (b - a);
+/** A duel's speed at a distance (px): as fast as alone at about the same distance, the same for both. */
+const duelSpeed = (d: number) => Math.min(SPEED_MAX, SPEED_MIN + Math.max(0, d / PX_PER_POINT - FAST_FROM) * 0.09);
+const GIFT_NAMES: Record<string, string> = {
+  drunk: "🍺 SAY XỈN",
+  ic: "🔧 HỎNG IC",
+  soft: "🎈 LỐP NON",
+  fog: "🌫️ SƯƠNG MÙ",
+  block: "🚧 VẬT CẢN",
+};
 const buzz = (p: number | number[]) => {
   try {
     navigator.vibrate?.(p);
@@ -951,11 +992,21 @@ export default function MotoGame({
   initialBests,
   guest = false,
   initialWallet = null,
+  duel,
 }: {
   initialBests: Record<string, number>;
   guest?: boolean;
   initialWallet?: MotoWallet | null;
+  /** Song đấu: the road, the ride and the other rider come from the room (no bá khí, revives, shop or pause). */
+  duel?: Duel;
 }) {
+  const duelRef = useRef(duel);
+  useEffect(() => {
+    duelRef.current = duel;
+  });
+  const ghostRef = useRef<Ghost | null>(null);
+  const giftReady = useRef(0); // Date.now() the gift button is back
+  const [giftLeft, setGiftLeft] = useState(0);
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const skillRef = useRef<HTMLButtonElement | null>(null);
@@ -1008,6 +1059,7 @@ export default function MotoGame({
     nextPlace: PLACE_EVERY,
     signs: [] as Sign[],
     firstRider: true, // a convoy's first obstacle always has a rider over it
+    duel: null as DuelRun | null, // Song đấu: where the road's next obstacle and birds go
     paused: false, // the world stands still…
     resume: 0, // … or s left of the countdown back into the run
     trail: [] as Track[], // where the leader was (its road, height, tilt): the convoy behind rides the same line
@@ -1128,6 +1180,7 @@ export default function MotoGame({
   /** Bá khí picked up since the last bank, into the wallet. */
   const bank = useCallback(() => {
     const st = s.current;
+    if (st.duel) return; // (no bá khí in a duel)
     const earned = Math.floor(st.earn - st.banked); // (bá khí x1.5 leaves halves: they wait for the next bank)
     if (earned <= 0) return;
     st.banked += earned;
@@ -1207,6 +1260,7 @@ export default function MotoGame({
       resume: 0,
       trail: [],
       firstRider: true,
+      duel: null,
     });
     const st = s.current;
     if (st.convoy) st.convoy.bikes = [st.pick]; // each run sets out alone
@@ -1276,6 +1330,13 @@ export default function MotoGame({
       st.popups.push({ text: why, x: BX + 40, y: GROUND - st.y - 70, life: 1.4 });
       setDry(OUT_OF.has(why));
       const final = pointsOf(st);
+      if (st.duel) {
+        // a duel: down is the end (no revive); the room judges, nothing saved here
+        duelRef.current?.send("down", { d: st.dist, pts: final });
+        setScore(final);
+        setPhase("dead");
+        return;
+      }
       const ms = Date.now() - st.startedAt;
       setScore(final);
       setPhase("dead");
@@ -1357,10 +1418,11 @@ export default function MotoGame({
     [sfx],
   );
 
-  /** Finger (or key) down: start, jump, or flip in the air. */
-  const press = useCallback(() => {
+  /** The run starts (a tap, or a duel's go). */
+  const go = useCallback(() => {
     const st = s.current;
-    if (st.phase === "ready") {
+    if (st.phase !== "ready") return;
+    {
       st.phase = "playing";
       st.startedAt = st.bankedAt = Date.now();
       // one of each item chosen (and owned) goes into this run
@@ -1369,6 +1431,7 @@ export default function MotoGame({
       // (nor the cheap lamp on the R 1250 GS, which has its own)
       const use = gearRef.current.filter(
         (it) =>
+          !st.duel && // (no shop in a duel)
           p.ref.current.items[it] > 0 &&
           !(st.convoy && it === "insure") &&
           !(st.bike === "gs1250" && it === "lamp") &&
@@ -1379,7 +1442,7 @@ export default function MotoGame({
         (st.gear.motul ? 1.1 : 1) *
         (st.convoy ? CONVOY_POINTS * (st.bike === "gs1250" ? CONVOY_GS : 1) : 1) *
         (st.gear.pact ? PACT_POINTS : 1);
-      p.start(use, revivedRef.current);
+      if (!st.duel) p.start(use, revivedRef.current);
       revivedRef.current = false;
       setRevives(0);
       setRunGear(use);
@@ -1390,8 +1453,40 @@ export default function MotoGame({
         st.slingLeft = rand(SLING_MIN, SLING_MAX) * PX_PER_POINT;
         st.slingX = Math.max(BX + 60, (W * 2) / 3); // (two thirds across the screen: the pull well in view)
         st.popups.push({ text: `${SHOP.sling.icon} KÉO CĂNG…`, x: BX + 40, y: GROUND - 120, life: SLING_PULL, color: "#fde68a" });
-        return;
       }
+    }
+  }, []);
+
+  /** A duel: "gửi quả" (a bad effect at random for the other; the room picks it, and keeps the time). */
+  const sendGift = async () => {
+    const d = duelRef.current;
+    const st = s.current;
+    if (!d || st.phase !== "playing" || Date.now() < giftReady.current) return;
+    giftReady.current = Date.now() + d.giftEvery;
+    setGiftLeft(Math.ceil(d.giftEvery / 1000));
+    const r = await d.send("gift");
+    const text = r.error
+      ? r.error
+      : r.effect === "immune"
+        ? `🛡️ ${d.oppName} vừa trúng quả, đang miễn nhiễm`
+        : r.effect
+          ? `🎁 Gửi ${d.oppName}: ${GIFT_NAMES[r.effect] ?? r.effect}!`
+          : "🎁 Đã gửi quả!";
+    st.popups.push({ text, x: W / 2, y: GROUND * 0.28, life: 1.8, color: r.error ? "#fca5a5" : "#fde68a" });
+  };
+  useEffect(() => {
+    if (!duel) return;
+    const t = setInterval(() => setGiftLeft(Math.max(0, Math.ceil((giftReady.current - Date.now()) / 1000))), 250);
+    return () => clearInterval(t);
+  }, [duel]);
+
+  /** Finger (or key) down: start, jump, or flip in the air. */
+  const press = useCallback(() => {
+    const st = s.current;
+    if (st.phase === "ready") {
+      if (st.duel) return; // (a duel goes by itself, at the room's go)
+      go();
+      if (st.sling > 0) return; // (into the slingshot: the start's tap doesn't jump)
     }
     if (st.phase !== "playing" || st.kim || st.paused || st.resume > 0) return;
     if (st.sling > 0 || st.slingLeft > 0) return; // (flung: no jumping)
@@ -1409,7 +1504,7 @@ export default function MotoGame({
       if (st.flips === 0) st.vy = Math.min(JUMP, Math.max(st.vy, 0) + FLIP_LIFT);
       sfx.flip();
     }
-  }, [sfx, jump]);
+  }, [sfx, jump, go]);
   const release = useCallback(() => {
     s.current.holding = false;
   }, []);
@@ -1417,7 +1512,7 @@ export default function MotoGame({
   /** Pause at once; going on again after a 3 s countdown. */
   const pause = useCallback(() => {
     const st = s.current;
-    if (st.phase !== "playing" || st.paused) return;
+    if (st.phase !== "playing" || st.paused || st.duel) return; // (no pause in a duel)
     st.paused = true;
     st.resume = 0;
     st.holding = false;
@@ -1593,6 +1688,30 @@ export default function MotoGame({
     };
   }, [press, release, toReady, fire, answer, takeGift, pause, unpause]);
 
+  // a duel: straight to the start line on the room's ride, then off at the go
+  const duelSeed = duel?.seed;
+  useEffect(() => {
+    const d = duelRef.current;
+    if (!d || duelSeed === undefined) return;
+    const ready = setTimeout(() => {
+      const st = s.current;
+      st.pick = d.bike;
+      st.board = d.bike;
+      st.convoy = null;
+      setBike(d.bike);
+      toReady();
+      st.duel = { seed: d.seed, nextWorld: 1200, lastEnd: -Infinity, n: 0, skyAt: 0, skyN: 0 };
+      st.nextQuiz = Infinity; // (no Kim Anh: she'd stop one road and not the other)
+      ghostRef.current = null;
+      giftReady.current = 0;
+    }, 0);
+    const start = setTimeout(go, Math.max(50, d.startAt - Date.now()));
+    return () => {
+      clearTimeout(ready);
+      clearTimeout(start);
+    };
+  }, [duelSeed, toReady, go]);
+
   // the loop
   useEffect(() => {
     if (phase === "pick") return;
@@ -1600,6 +1719,7 @@ export default function MotoGame({
     const ctx = canvas.getContext("2d")!;
     let raf = 0;
     let last = performance.now();
+    let lastPos = 0; // (a duel: when my place was last sent)
     let shownScore = -1;
     const hud = { cd: -1, on: false, buffs: "" };
     // Kim Anh's photo (public/game/kim-anh.jpg); she has a drawn face until it's there
@@ -2229,21 +2349,26 @@ export default function MotoGame({
 
     /** Birds (2 or 3) or a plane, coming on high up. */
     const spawnSky = (st: typeof s.current) => {
+      const speed = st.speed;
       // (a little further out: room for the warning at the edge first)
-      const x0 = spawnEdge(st) + Math.min(550, (st.speed + BIRD_VX) * SKY_WARN);
-      if (Math.random() < PLANE_SHARE) {
-        st.obstacles.push({ kind: "plane", x: x0, w: 90, h: 26, alt: rand(...PLANE_ALT), vx: PLANE_VX, t: 0 });
+      const x0 = spawnEdge(st) + Math.min(550, (speed + BIRD_VX) * SKY_WARN);
+      if (wr() < PLANE_SHARE) {
+        st.obstacles.push({ kind: "plane", x: x0, w: 90, h: 26, alt: wrand(...PLANE_ALT), vx: PLANE_VX, t: 0 });
         return;
       }
-      const n = Math.random() < 0.5 ? 2 : 3;
-      for (let i = 0, x = x0; i < n; i++, x += rand(50, 90))
-        st.obstacles.push({ kind: "bird", x, w: 26, h: 16, alt: rand(...BIRD_ALT), vx: BIRD_VX, t: rand(0, 1) });
+      const n = wr() < 0.5 ? 2 : 3;
+      for (let i = 0, x = x0; i < n; i++, x += wrand(50, 90))
+        st.obstacles.push({ kind: "bird", x, w: 26, h: 16, alt: wrand(...BIRD_ALT), vx: BIRD_VX, t: wrand(0, 1) });
     };
 
     const spawn = (st: typeof s.current) => {
-      const p = pointsOf(st);
+      const du = st.duel;
+      // a duel: this obstacle's own stream, placed by distance at the duel's speed there (the same on both phones)
+      wr = du ? seeded(du.seed ^ Math.imul(++du.n, 2654435761)) : Math.random;
+      const speed = du ? duelSpeed(du.nextWorld) : st.speed;
+      const p = du ? Math.floor(du.nextWorld / PX_PER_POINT) : pointsOf(st);
       // fog now and then, late in the ride
-      if (p >= 1000 && st.fog <= 0 && st.fogCd <= 0 && Math.random() < 0.12) {
+      if (p >= 1000 && st.fog <= 0 && st.fogCd <= 0 && wr() < 0.12) {
         st.fog = 6;
         st.fogCd = 22;
         st.popups.push({ text: "SƯƠNG MÙ! 🌫️", x: W / 2, y: GROUND * 0.4, life: 1.6, color: "#e5e7eb" });
@@ -2253,24 +2378,24 @@ export default function MotoGame({
         }
       }
       const pool: Exclude<ObstacleKind, "bird" | "plane">[] =
-        st.dist < 3000 ? ["cone", "cone", "tyres", "pothole"] : ["cone", "cones", "barrier", "tyres", "pothole"];
+        (du ? du.nextWorld : st.dist) < 3000 ? ["cone", "cone", "tyres", "pothole"] : ["cone", "cones", "barrier", "tyres", "pothole"];
       if (p >= 200 && !st.gear.redbull) pool.push("nails"); // wide awake on Red Bull: no nails
       if (p >= 300) pool.push("water");
       if (p >= 400) pool.push("gate");
-      if (p >= 500) pool.push(Math.random() < 0.6 ? "dog" : "buffalo");
+      if (p >= 500) pool.push(wr() < 0.6 ? "dog" : "buffalo");
       if (p >= 600) pool.push("truck");
       if (p >= 800) pool.push("rock");
-      if (p >= CHASM_FROM && st.bike !== "dibo" && st.slingLeft <= 0 && Math.random() < 0.5) pool.push("chasm"); // rarer than the rest
-      const kind = pool[Math.floor(Math.random() * pool.length)];
-      const base = spawnEdge(st);
+      if (p >= CHASM_FROM && st.bike !== "dibo" && st.slingLeft <= 0 && wr() < 0.5) pool.push("chasm"); // rarer than the rest
+      const kind = pool[Math.floor(wr() * pool.length)];
+      const base = du ? du.nextWorld - st.dist + BX : spawnEdge(st);
       // a gate or a truck needs a clear run up: no jump still in the air, no quick pair
-      const lastEnd = Math.max(-Infinity, ...st.obstacles.map((o) => o.x + o.w));
+      const lastEnd = du ? du.lastEnd - st.dist + BX : Math.max(-Infinity, ...st.obstacles.map((o) => o.x + o.w));
       // (a crack more still: time to land and get up on the bridge)
       const x =
         kind === "chasm"
-          ? Math.max(base, lastEnd + st.speed * 1.2 + 160)
+          ? Math.max(base, lastEnd + speed * 1.2 + 160)
           : kind === "gate" || kind === "truck"
-            ? Math.max(base, lastEnd + st.speed * 0.8 + 60)
+            ? Math.max(base, lastEnd + speed * 0.8 + 60)
             : base;
       let extra = x - base;
       const make = (): Obstacle => {
@@ -2282,13 +2407,13 @@ export default function MotoGame({
           case "barrier":
             return { kind, x, w: 34, h: 34 };
           case "tyres":
-            return { kind, x, w: 26, h: Math.random() < 0.5 ? 24 : 36 };
+            return { kind, x, w: 26, h: wr() < 0.5 ? 24 : 36 };
           case "pothole":
             return { kind, x, w: 44, h: 0 };
           case "nails":
             return { kind, x, w: 40, h: 5, t: 0 };
           case "water":
-            return { kind, x, w: Math.round(rand(150, 240)), h: 0, mud: Math.random() < 0.4, t: 0 };
+            return { kind, x, w: Math.round(wrand(150, 240)), h: 0, mud: wr() < 0.4, t: 0 };
           case "gate":
             return { kind, x, w: 60, h: 0, top: 84 };
           case "truck":
@@ -2299,31 +2424,31 @@ export default function MotoGame({
             return { kind, x, w: 56, h: 40, vx: 35, t: 0 };
           case "chasm": {
             // a crack too wide to jump, and a rope bridge over it to jump up onto
-            const gap = Math.round(Math.max(700, st.speed * CHASM_W));
+            const gap = Math.round(Math.max(700, speed * CHASM_W));
             return { kind, x, w: BRIDGE_IN + gap + BRIDGE_OUT, h: 0, top: BRIDGE_H, gap: [BRIDGE_IN, BRIDGE_IN + gap], t: 0 };
           }
           case "rock":
             // lands about 40% of the way across the screen
-            return { kind, x, w: 34, h: 28, fall: Math.max(0.5, (x - (BX + 0.45 * W)) / st.speed) };
+            return { kind, x, w: 34, h: 28, fall: Math.max(0.5, (x - (BX + 0.45 * W)) / speed) };
         }
       };
       const o = make();
       // sometimes a cone just before the gate: jump the cone, land before the bar
-      if (kind === "gate" && Math.random() < 0.35) {
+      if (kind === "gate" && wr() < 0.35) {
         st.obstacles.push({ kind: "cone", x, w: 16, h: 24 });
-        o.x = x + st.speed * 0.75 + 110;
+        o.x = x + speed * 0.75 + 110;
         extra += o.x - x;
       }
       st.obstacles.push(o);
       // over the crack, a few bá khí along the bridge
-      if (o.kind === "chasm" && o.gap)
+      if (o.kind === "chasm" && o.gap && !du)
         for (let i = 0; i < 3; i++)
           st.pickups.push({ kind: "orb", x: o.x + (o.gap[0] + o.gap[1]) / 2 + (i - 1) * 40, y: BRIDGE_H + 30, t: i * 0.3 });
       // now and then something to pick up above it, just in reach of a jump: bá khí, rarer a magnet or a magnifier
       // (none on foot: bá khí only shows up once Vinh has handed over a ride)
       if (o.kind !== "gate" && o.kind !== "rock" && o.kind !== "chasm" && st.bike !== "dibo") {
-        const r = Math.random();
-        const orb = ORB_CHANCE * (st.convoy ? CONVOY_BK : 1); // a convoy finds less…
+        const r = wr();
+        const orb = du ? 0 : ORB_CHANCE * (st.convoy ? CONVOY_BK : 1); // a convoy finds less… (a duel: no bá khí)
         const rider = st.convoy && st.convoy.bikes.length < CONVOY_MAX ? RIDER_CHANCE : 0; // … and riders to pick up
         const first = rider > 0 && st.firstRider;
         st.firstRider = false;
@@ -2334,10 +2459,11 @@ export default function MotoGame({
           if (r < at) item = ITEM_KINDS[k];
         }
         // the bad ones only from BAD_FROM points on; under the pact only the bad ones (no good ones)
-        if (item && isBad(item) ? pointsOf(st) < BAD_FROM : st.gear.pact) item = null;
+        if (item && isBad(item) ? p < BAD_FROM : st.gear.pact) item = null;
+        if (du && item === "fine") item = null; // (no bá khí to be fined in a duel)
         const kind = first ? "rider" : r < orb ? "orb" : r < orb + rider ? "rider" : item;
         const x0 = o.x + o.w / 2;
-        const y0 = o.h + rand(70, 100);
+        const y0 = o.h + wrand(70, 100);
         // bá khí in a pair over the obstacle (a little arc if there were more), the rest alone
         if (kind === "orb")
           for (let i = 0; i < ORBS; i++) {
@@ -2346,7 +2472,7 @@ export default function MotoGame({
           }
         else if (kind === "rider" && !first) {
           // after the first one riders come in twos (20%) or threes (5%) too, in a little arc like bá khí
-          const q = Math.random();
+          const q = wr();
           const n = q < RIDERS_3 ? 3 : q < RIDERS_3 + RIDERS_2 ? 2 : 1;
           for (let i = 0; i < n; i++) {
             const off = i - (n - 1) / 2;
@@ -2358,11 +2484,15 @@ export default function MotoGame({
       // (nothing at all on or round the bridge)
       const after =
         kind === "chasm"
-          ? st.speed * rand(1.3, 1.7)
+          ? speed * wrand(1.3, 1.7)
           : kind === "truck" || kind === "gate"
-            ? st.speed * rand(1.1, 1.6)
-            : st.speed * rand(0.75, 1.5) + (Math.random() < 0.15 ? -st.speed * 0.25 : 120);
+            ? speed * wrand(1.1, 1.6)
+            : speed * wrand(0.75, 1.5) + (wr() < 0.15 ? -speed * 0.25 : 120);
       st.nextAt = after + extra + Math.max(0, o.w - 30);
+      if (du) {
+        du.nextWorld += st.nextAt;
+        du.lastEnd = o.x + o.w - BX + st.dist;
+      }
     };
 
     /** A bad one caught: knocked away by a shield, undone by the shop's item against it, or on for its time. */
@@ -2573,7 +2703,9 @@ export default function MotoGame({
           st.popups.push({ text: "🔦 BẬT ĐÈN!", x: BX + 40, y: GROUND - 120, life: 1.2, color: "#fde047" });
         }
         st.isNight = isNight;
-        if (!isNight && pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
+        if (st.duel)
+          st.speed = duelSpeed(st.dist); // (a duel: by distance, the same for both)
+        else if (!isNight && pointsOf(st) >= FAST_FROM) st.speed = Math.min(SPEED_MAX, st.speed + SPEED_GAIN * gdt);
         let dx = st.speed * pace * gdt;
         if (st.sling > 0) {
           // pulling back: the world waits
@@ -2718,15 +2850,29 @@ export default function MotoGame({
         st.nextAt -= dx;
         // (none while the view zooms; none as a slingshot's fling slows down, so the road is clear where it lands)
         const landing = st.slingLeft > 0 && st.slingLeft < SLING_EASE + spawnEdge(st);
-        if (landing) st.nextAt = Math.max(st.nextAt, st.speed);
-        else if (st.nextAt <= 0 && Math.abs(st.zoom - st.zoomTo) < 0.01) spawn(st);
-        if (pointsOf(st) >= SKY_FROM && (st.nextSky -= gdt) <= 0) {
-          st.nextSky = rand(...SKY_EVERY);
-          spawnSky(st);
+        const du = st.duel;
+        if (du) {
+          // a duel: each obstacle at its place on the road, as it comes into view
+          while (st.dist + spawnEdge(st) - BX >= du.nextWorld) spawn(st);
+          // … and the birds by distance too, each flock its own stream
+          if (!du.skyAt) du.skyAt = SKY_FROM * PX_PER_POINT;
+          if (st.dist >= du.skyAt) {
+            wr = seeded(du.seed ^ 0x5bd1e995 ^ Math.imul(++du.skyN, 2246822519));
+            if (du.skyN > 1) spawnSky(st);
+            du.skyAt += wrand(...SKY_EVERY) * duelSpeed(du.skyAt);
+          }
+        } else {
+          if (landing) st.nextAt = Math.max(st.nextAt, st.speed);
+          else if (st.nextAt <= 0 && Math.abs(st.zoom - st.zoomTo) < 0.01) spawn(st);
+          if (pointsOf(st) >= SKY_FROM && (st.nextSky -= gdt) <= 0) {
+            wr = Math.random;
+            st.nextSky = rand(...SKY_EVERY);
+            spawnSky(st);
+          }
         }
         // fuel: the road drinks it; a can now and then (not over a truck or the crack, where the ride rides high)
         const road = st.dist / PX_PER_POINT;
-        if (NO_FUEL.has(st.bike) || st.sling > 0 || st.slingLeft > 0) {
+        if (NO_FUEL.has(st.bike) || st.sling > 0 || st.slingLeft > 0 || st.duel) {
           // (none drunk while flung, and no can on the way: the first comes a tank's gap after landing)
           if (NO_FUEL.has(st.bike)) st.fuel = 1;
           st.nextFuel = road + FUEL_TANK * FUEL_GAP;
@@ -3030,7 +3176,7 @@ export default function MotoGame({
         st.signs = st.signs.filter((sg) => sg.x > -120);
 
         // the Exciter's roadside dogs: caught on the way past
-        if (st.bike === "exciter") {
+        if (st.bike === "exciter" && !st.duel) {
           st.nextDog -= dx;
           if (st.nextDog <= 0) {
             st.dogs.push({ x: view + 40, big: Math.random() < 0.3, t: 0 });
@@ -3128,6 +3274,11 @@ export default function MotoGame({
         if (p !== shownScore) {
           shownScore = p;
           setScore(p);
+        }
+        // a duel: where I am, for the other's ghost (and the room's clock)
+        if (st.duel && now - lastPos > 100) {
+          lastPos = now;
+          duelRef.current?.send("pos", { d: Math.round(st.dist), y: Math.round(st.y), rot: Math.round(st.rot * 100) / 100, pts: p });
         }
       } else if (st.phase === "ready") {
         st.scroll += 40 * dt;
@@ -3627,6 +3778,40 @@ export default function MotoGame({
         ctx.restore();
       }
 
+      // a duel: the other rider, a ghost on the same road (or, out of view, how far ahead or behind)
+      const gh = ghostRef.current;
+      if (st.duel && gh) {
+        const ahead = Math.min(0.4, (now - gh.at) / 1000);
+        const gd = gh.d + (st.phase === "playing" ? duelSpeed(gh.d) * ahead : 0);
+        const gx = BX + (gd - st.dist);
+        const oppName = duelRef.current?.oppName ?? "";
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "bold 13px system-ui, sans-serif";
+        if (gx > -40 && gx < W + 40) {
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.translate(gx, GROUND - gh.y - 28 * SCALE);
+          ctx.rotate(-gh.rot);
+          ctx.translate(0, 28 * SCALE);
+          ctx.scale(SCALE, SCALE);
+          drawBike(ctx, st.bike, st.spin);
+          ctx.restore();
+          ctx.fillStyle = "#fca5a5";
+          ctx.fillText(`⚔️ ${oppName}`, gx, GROUND - gh.y - 80);
+        } else {
+          const m = Math.round((gd - st.dist) / PX_PER_POINT);
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          const label = gx < 0 ? `◀ ${oppName} ${m}m` : `${oppName} +${m}m ▶`;
+          const w = ctx.measureText(label).width + 16;
+          const lx = gx < 0 ? 10 + w / 2 : W - 10 - w / 2;
+          ctx.fillRect(lx - w / 2, GROUND - 132, w, 22);
+          ctx.fillStyle = "#fca5a5";
+          ctx.fillText(label, lx, GROUND - 116);
+        }
+        ctx.restore();
+      }
+
       // the ride: rotate round its middle in the air, round the back wheel on the road
       ctx.save();
       if (pull) ctx.translate(-pull, 0);
@@ -3750,9 +3935,32 @@ export default function MotoGame({
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
+    // a duel: the other's place (their ghost), and the bad things they send me
+    const offGhost = duelRef.current?.on<Omit<Ghost, "at">>("ghost", (g) => {
+      ghostRef.current = { ...g, at: performance.now() };
+    });
+    const offGift = duelRef.current?.on<{ from: string; effect: string }>("gift", ({ from, effect }) => {
+      const st = s.current;
+      if (st.phase !== "playing") return;
+      if (st.guard > 0) {
+        st.popups.push({ text: `🛡️ KHIÊN CHẶN QUẢ CỦA ${from.toUpperCase()}!`, x: W / 2, y: GROUND * 0.35, life: 1.8, color: "#86efac" });
+        return;
+      }
+      st.popups.push({ text: `🎁 ${from}: ${GIFT_NAMES[effect] ?? effect}!`, x: W / 2, y: GROUND * 0.35, life: 2.2, color: "#fca5a5" });
+      if (effect === "drunk" || effect === "ic" || effect === "soft") {
+        st[effect] = Math.max(st[effect], BAD_TIME);
+        if (effect === "soft") st.flipping = false;
+      } else if (effect === "fog") st.fog = Math.max(st.fog, 5);
+      else if (effect === "block") st.obstacles.push({ kind: "barrier", x: BX + st.speed * 1.6 + 80, w: 34, h: 34 });
+      st.shake = Math.max(st.shake, 0.2);
+      sfx.hiss();
+      buzz(80);
+    });
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      offGhost?.();
+      offGift?.();
     };
     // the loop runs for the whole visit to the game screen (not the bike picker)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3991,21 +4199,25 @@ export default function MotoGame({
 
       {/* top bar, clear of the notch */}
       <div className="absolute inset-x-0 top-0 flex items-start gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <button
-          type="button"
-          aria-label="Thoát, về chọn xe"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={backToPick}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-lg text-white ring-1 ring-white/20"
-        >
-          ✕
-        </button>
+        {/* (a duel: leaving is the room's "Rời") */}
+        {!duel && (
+          <button
+            type="button"
+            aria-label="Thoát, về chọn xe"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={backToPick}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-lg text-white ring-1 ring-white/20"
+          >
+            ✕
+          </button>
+        )}
         <div className="mt-2 space-y-1">
           <span className="text-sm font-semibold text-white/70">
             {team ? "🚩" : "🏍️"} {MOTO_BIKES[riding]}
           </span>
           {/* the tank (or the rider's strength) */}
-          {!NO_FUEL.has(riding) && (
+          {duel && <p className="text-sm font-bold text-rose-300 drop-shadow">⚔️ vs {duel.oppName}</p>}
+          {!NO_FUEL.has(riding) && !duel && (
             <div className="flex items-center gap-1" aria-label={tankOf(riding).label}>
               <span className="text-xs">{tankOf(riding).icon}</span>
               <div className="h-2 w-20 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/25">
@@ -4017,7 +4229,7 @@ export default function MotoGame({
         <span className="flex-1" />
         <div className="text-right">
           <p className="font-mono text-3xl font-black tabular-nums text-white drop-shadow">{String(score).padStart(5, "0")}</p>
-          {best > 0 && (
+          {best > 0 && !duel && (
             <p className="text-xs text-white/60">
               Kỷ lục {team ? "dẫn đoàn" : "xe này"}: {best}
             </p>
@@ -4029,10 +4241,12 @@ export default function MotoGame({
             </p>
           )}
           {tricks > 0 && <p className="text-sm font-semibold text-amber-200">🤸 {tricks} cú nhào lộn</p>}
-          <p className="text-sm font-bold text-violet-200 drop-shadow">
-            {BK} {wallet.coins.toLocaleString("vi-VN")}
-            {buffs.earn > 0 && <span className="text-violet-300/80"> (+{buffs.earn})</span>}
-          </p>
+          {!duel && (
+            <p className="text-sm font-bold text-violet-200 drop-shadow">
+              {BK} {wallet.coins.toLocaleString("vi-VN")}
+              {buffs.earn > 0 && <span className="text-violet-300/80"> (+{buffs.earn})</span>}
+            </p>
+          )}
         </div>
       </div>
 
@@ -4185,8 +4399,31 @@ export default function MotoGame({
         </div>
       )}
 
+      {/* a duel: "gửi quả" in the pause button's place (no pause in a duel) */}
+      {phase === "playing" && duel && (
+        <button
+          type="button"
+          aria-label={`Gửi quả cho ${duel.oppName}${giftLeft > 0 ? `, còn ${giftLeft} giây` : ""}`}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            sendGift();
+          }}
+          className={`absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-28 h-20 w-20 rounded-full p-[5px] ${giftLeft === 0 ? "animate-pulse" : ""}`}
+          style={{
+            background: `conic-gradient(#f43f5e calc(${1 - giftLeft / (duel.giftEvery / 1000)} * 1turn), rgba(255,255,255,0.15) 0)`,
+            boxShadow: giftLeft === 0 ? "0 0 22px #f43f5e" : undefined,
+          }}
+        >
+          <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-black/80 text-white">
+            <span className={`text-2xl leading-none ${giftLeft > 0 ? "opacity-50" : ""}`}>🎁</span>
+            <span className="mt-0.5 text-[10px] font-bold leading-tight">{giftLeft > 0 ? `${giftLeft}s` : "Gửi quả"}</span>
+          </span>
+        </button>
+      )}
+
       {/* pause, by the skill's button */}
-      {phase === "playing" && !quiz && !picking && pauseUi === "off" && (
+      {phase === "playing" && !duel && !quiz && !picking && pauseUi === "off" && (
         <button
           type="button"
           aria-label="Tạm dừng"
@@ -4253,14 +4490,25 @@ export default function MotoGame({
         <div className="pointer-events-none absolute inset-x-0 top-[28%] space-y-1 text-center">
           <p className="text-3xl font-black text-white drop-shadow">{team ? "🚩 Dẫn đoàn" : `🏍️ ${MOTO_BIKES[bike]}`}</p>
           {team && <p className="text-sm font-semibold text-white/85">Nhảy lên đón 🙋 để thêm xe vào đoàn · từ Hà Giang tới Cà Mau</p>}
-          <p className="animate-pulse text-lg font-semibold text-white/90">Chạm để chạy</p>
+          <p className="animate-pulse text-lg font-semibold text-white/90">{duel ? `⚔️ Song đấu với ${duel.oppName}` : "Chạm để chạy"}</p>
           <p className="text-sm text-white/75">
             Kỹ năng: {sk.icon} {sk.name} · {sk.auto ? "tự bật khi lội nước, bùn" : "nút tròn góc phải"}
           </p>
         </div>
       )}
 
-      {phase === "dead" && (
+      {phase === "dead" && duel && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-6" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-xs space-y-2 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
+            <p className="text-4xl">💥</p>
+            <p className="text-lg font-black">Ngã rồi!</p>
+            <p className="text-sm text-dim">
+              {score} điểm · đang chờ kết quả với {duel.oppName}…
+            </p>
+          </div>
+        </div>
+      )}
+      {phase === "dead" && !duel && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-6" onPointerDown={(e) => e.stopPropagation()}>
           <div className="w-full max-w-xs space-y-3 rounded-2xl bg-surface/95 p-5 text-center ring-1 ring-line">
             <p className="text-sm font-semibold uppercase tracking-wider text-dim">{boardName}</p>
