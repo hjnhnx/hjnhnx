@@ -451,8 +451,8 @@ export const MEMBER: Section[] = [
             đá. Qua mỗi cột được 1 điểm; đâm cột hoặc rơi xuống đường là thua. Điểm cao nhất tuần của bạn được lưu lên bảng xếp hạng.
           </>,
           <>
-            <B>🧩 Ghép Xế</B> (chơi một mình): bảng 6 × 8 ô toàn các xe của Bốc Đầu. Chạm 2 xe giống nhau mà nối được bằng một đường gấp
-            khúc tối đa 2 lần, đi qua ô trống (cả vòng ngoài bảng), thì cả hai biến mất. Dọn sạch 24 cặp càng nhanh càng tốt: bảng xếp hạng
+            <B>🧩 Ghép Xế</B> (chơi một mình): bảng 7 × 8 ô toàn các xe của Bốc Đầu. Chạm 2 xe giống nhau mà nối được bằng một đường gấp
+            khúc tối đa 2 lần, đi qua ô trống (cả vòng ngoài bảng), thì cả hai biến mất. Dọn sạch 28 cặp càng nhanh càng tốt: bảng xếp hạng
             xếp ai giải nhanh nhất. Hết nước đi thì tự xáo lại; mỗi lần bấm gợi ý cộng 10 giây.
           </>,
           <>

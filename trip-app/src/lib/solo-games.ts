@@ -73,7 +73,7 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     pitch: "Nối 2 xe giống nhau bằng đường gấp khúc tối đa 2 lần. Dọn sạch bảng nhanh nhất để lên top!",
     maxPerSecond: 0, // (not points: see `timed`)
     slack: 0,
-    timed: { min: 150 }, // 24 pairs in under 15 s: not by hand
+    timed: { min: 175 }, // 28 pairs in under 17.5 s: not by hand
   },
 };
 

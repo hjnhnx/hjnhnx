@@ -12,7 +12,7 @@ import InviteButton from "./InviteButton";
 // "Ghép Xế": a board of Bốc Đầu's rides, two by two. Tap two alike that a line can join with at most
 // two bends (through empty squares, round the outside too): they go. The whole board cleared, against the clock.
 
-const COLS = 6; // the board's squares (a phone's width)…
+const COLS = 7; // the board's squares (a phone's width): 28 pairs…
 const ROWS = 8;
 const W = COLS + 2; // … with a ring of empty squares round it, for the lines going round the outside
 const H = ROWS + 2;
@@ -103,7 +103,7 @@ function reshuffle(board: Cell[]): Cell[] {
   return board;
 }
 
-/** A new board: every ride once, the rest twice (24 pairs), with a move to start with. */
+/** A new board: every ride once, then again at random (28 pairs: each twice), with a move to start with. */
 function newBoard(): Cell[] {
   const pairs = [...RIDES, ...shuffled(RIDES).slice(0, (COLS * ROWS) / 2 - RIDES.length)];
   const tiles = shuffled(pairs.flatMap((t) => [t, t]));
