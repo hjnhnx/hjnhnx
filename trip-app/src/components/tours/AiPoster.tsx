@@ -83,7 +83,9 @@ function plate(ctx: CanvasRenderingContext2D, text: string, y: number, family: s
   ctx.shadowBlur = 14;
   ctx.fillStyle = "rgba(17,12,10,0.85)";
   ctx.beginPath();
-  ctx.roundRect(x, y - 37, w, 53, 8);
+  // (roundRect: not on an older Android browser, e.g. the one inside Zalo: square corners there)
+  if (ctx.roundRect) ctx.roundRect(x, y - 37, w, 53, 8);
+  else ctx.rect(x, y - 37, w, 53);
   ctx.fill();
   ctx.restore();
   ctx.lineWidth = 3;
@@ -131,15 +133,37 @@ function wrapItems(ctx: CanvasRenderingContext2D, items: string[], sep: string, 
   return lines;
 }
 
+/**
+ * A picture loaded (by its load event: `decode()` turns some down on Android Chrome, a big data: URL among them),
+ * or null if it can't be.
+ */
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((done) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = src;
+  });
+}
+
+/** A data: URL as a blob: URL (light for the phone to decode), or the URL as it was. */
+async function asBlobUrl(src: string) {
+  if (!src.startsWith("data:")) return src;
+  try {
+    return URL.createObjectURL(await (await fetch(src)).blob());
+  } catch {
+    return src;
+  }
+}
+
 /** The AI's picture, filling the poster, with the tour's words and the riders' names lettered biker-style over it. */
 async function compose(src: string, t: PromptTour, bikes: PromptBike[]): Promise<HTMLCanvasElement> {
-  const img = new Image();
-  img.src = src;
-  const logo = new Image();
-  logo.src = "/logo.jpg";
-  await Promise.all([img.decode(), logo.decode()]);
-  // the fonts must be in before the canvas uses them (with the Vietnamese marks)
-  await Promise.all(FONTS.map((f) => document.fonts.load(`40px ${f.style.fontFamily}`, "RIDE ỆẠỖ")));
+  const pic = await asBlobUrl(src);
+  const [img, logo] = await Promise.all([loadImage(pic), loadImage("/logo.jpg")]);
+  if (pic !== src) URL.revokeObjectURL(pic);
+  if (!img) throw new Error("không đọc được ảnh AI trả về");
+  // the fonts must be in before the canvas uses them (with the Vietnamese marks); if one won't come, a plain one does
+  await Promise.all(FONTS.map((f) => document.fonts.load(`40px ${f.style.fontFamily}`, "RIDE ỆẠỖ").catch(() => [])));
   const [S, N] = [stencil, narrow].map((f) => f.style.fontFamily);
   const c = document.createElement("canvas");
   c.width = PW;
@@ -177,12 +201,14 @@ async function compose(src: string, t: PromptTour, bikes: PromptBike[]): Promise
   ctx.arc(LX, LY, LR + 8, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(LX, LY, LR, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.drawImage(logo, LX - LR, LY - LR, LR * 2, LR * 2);
-  ctx.restore();
+  if (logo) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(LX, LY, LR, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(logo, LX - LR, LY - LR, LR * 2, LR * 2);
+    ctx.restore();
+  }
   ctx.lineWidth = 6;
   ctx.strokeStyle = "#f97316";
   ctx.beginPath();
@@ -251,7 +277,9 @@ export default function AiPoster({ tourId, tour, bikes }: { tourId: string; tour
     setOpen(true);
     setBusy("draw");
     setMsg(null);
-    const r = await drawTourPoster(tourId).catch(() => ({ error: "Mất kết nối, thử lại nhé" }));
+    const r = await drawTourPoster(tourId).catch((e: unknown) => ({
+      error: `Mất kết nối, thử lại nhé (${e instanceof Error ? e.message.slice(0, 80) : "?"})`,
+    }));
     if ("error" in r) {
       setMsg({ kind: "error", text: r.error });
       setBusy("");
@@ -267,8 +295,10 @@ export default function AiPoster({ tourId, tour, bikes }: { tourId: string; tour
         "image/jpeg",
         0.9,
       );
-    } catch {
-      setMsg({ kind: "error", text: "Không ghép được chữ lên ảnh" });
+    } catch (e) {
+      // (what went wrong, said: to tell a phone's trouble from the AI's)
+      console.error("AiPoster compose", e);
+      setMsg({ kind: "error", text: `Không ghép được chữ lên ảnh (${e instanceof Error ? e.message || e.name : String(e)})` });
     }
     setBusy("");
   };
