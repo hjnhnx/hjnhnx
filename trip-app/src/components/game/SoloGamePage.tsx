@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { soloBests, weekStart } from "@/lib/db/games";
 import { listUsers } from "@/lib/db/users";
 import { rankingUrl, SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
+import GuestBanner from "./GuestBanner";
 import InviteButton from "./InviteButton";
 import SoloBoard from "./SoloBoard";
 
@@ -30,13 +31,7 @@ export default async function SoloGamePage({
         <PageHeader title={`${g.icon} ${g.name}`} back={<BackLink href="/game" />} action={<InviteButton game={game} />} />
         <div className="space-y-6 p-4">
           {play(0, {}, true)}
-          <p className="rounded-2xl bg-surface p-3 text-sm text-dim ring-1 ring-line">
-            🔑 Bạn đang chơi không đăng nhập: kỷ lục chỉ lưu trên máy này.{" "}
-            <Link href={`/login?next=${encodeURIComponent(g.url)}`} className="font-semibold text-gold">
-              Đăng nhập
-            </Link>{" "}
-            để lưu điểm và đua bảng xếp hạng cùng nhóm.
-          </p>
+          <GuestBanner url={g.url} />
         </div>
       </>
     );

@@ -3,11 +3,17 @@ import { listUsers, isTrue, type PublicUser, type UserRow } from "./db/users";
 import { fitFormation, parseFormation } from "./formation";
 import { formatDateRange, todayVN } from "./format";
 import { guestPhone } from "./phone";
+import { SOLO_GAMES, type SoloGameId } from "./solo-games";
 import { tourStatus } from "./tour-status";
 import { toursWithPeople, type TourWithPeople } from "./tour-view";
 
 /** Save the page this many days before a tour starts (the night before, in practice). */
 const DAYS_AHEAD = 2;
+
+/** The games kept on the phone by sw.js, playable with no signal. */
+const SOLO_LINKS = (Object.keys(SOLO_GAMES) as SoloGameId[])
+  .map((id) => `<a class="btn ghost" href="${SOLO_GAMES[id].url}">${SOLO_GAMES[id].icon} ${SOLO_GAMES[id].name}</a>`)
+  .join("");
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -114,6 +120,8 @@ ${formation ? `<h2>🏍 Đội hình</h2><div class="card">${formation}</div>` :
 <h2>👥 Người đi (${t.people.length})</h2><div class="card">${people}</div>
 ${t.tour.description ? `<h2>📝 Thông tin tour</h2><div class="card desc">${esc(t.tour.description)}</div>` : ""}
 <p style="margin-top:20px"><button class="btn ghost" onclick="location.reload()">↻ Có mạng lại thì bấm để mở app</button></p>
+<h2>🎮 Game chơi offline</h2><p class="dim">Không cần mạng; kỷ lục và bá khí chỉ lưu trên máy này.</p>
+<div class="grid" style="grid-template-columns:repeat(2,1fr)">${SOLO_LINKS}</div>
 </div>
 <script>
 (function(){var a=document.getElementById("sms"),l=document.getElementById("loc");if(!a)return;

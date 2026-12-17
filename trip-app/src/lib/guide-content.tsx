@@ -546,6 +546,11 @@ export const MEMBER: Section[] = [
             Lên Đời có nút 🏆 Xếp hạng ở góc trên.
           </>,
           <>Lâu không ai chơi thì máy chủ ngủ say; lần vào đầu chờ đánh thức trong giây lát.</>,
+          <>
+            <B>Mất mạng vẫn chơi được</B> Vượt Đèo, Bốc Đầu, Ghép Xế và Lên Đời (app tự lưu sẵn khi có mạng, sau khi đăng nhập và mở app ít
+            nhất một lần). Lúc offline, kỷ lục và bá khí chỉ lưu trên máy, không cộng vào tài khoản hay bảng xếp hạng. Màn “Đang không có
+            mạng” có sẵn nút vào từng game.
+          </>,
         ],
       },
       {

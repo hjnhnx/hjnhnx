@@ -7,7 +7,8 @@ const EVERY_MS = 20 * 60_000; // refresh the saved copy at most this often
 
 /**
  * While online, keeps a copy of the current tour page (people, phones, formation) on the
- * phone; sw.js shows it when a page can't load. Nothing shows on screen.
+ * phone, and has sw.js refresh its copy of the games played alone; sw.js shows them when a
+ * page can't load. Nothing shows on screen.
  */
 export default function OfflineSaver() {
   useEffect(() => {
@@ -16,6 +17,8 @@ export default function OfflineSaver() {
     if (Date.now() - last < EVERY_MS) return;
     (async () => {
       await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      // the games played alone: a fresh copy to play with no signal
+      (await navigator.serviceWorker.ready).active?.postMessage({ type: "cache-games" });
       const res = await fetch("/offline-tour", { cache: "no-store", credentials: "same-origin" });
       if (res.status === 204) return clearOfflineTour();
       if (!res.ok) return;
