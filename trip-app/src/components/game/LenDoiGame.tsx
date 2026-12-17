@@ -11,7 +11,10 @@ import InviteButton from "./InviteButton";
 
 // "Lên Đời": 2048 with Bốc Đầu's rides. Swipe: everything slides one way, two alike that meet become the ride a step up.
 
-const N = 5;
+const N = 5; // the board at its biggest (a square's key: r * N + c, at any size)
+const SMALL = 4; // the board to start with…
+const GROW_AT = 10; // … until the first Harley 48: then 5 × 5, growing right and down
+const BONUS_FROM = 9; // from the Z1000 up, a ride made brings one a step below with it (half of what it took)
 const LOCAL_BEST = "lendoi-best";
 const LOCAL_TOP = "lendoi-top";
 const LOCAL_SAVE = "lendoi-save";
@@ -39,7 +42,7 @@ const value = (lvl: number) => 2 ** lvl;
 
 type Tile = { id: number; lvl: number; r: number; c: number; gone?: boolean; isNew?: boolean; pop?: number };
 type Phase = "ready" | "playing" | "milestone" | "done";
-type Saved = { cells: number[]; score: number; top: number; ms: number; passed: number[] };
+type Saved = { cells: number[]; score: number; top: number; ms: number; passed: number[]; size?: number };
 
 let seq = 0;
 const nextId = () => ++seq;
@@ -50,35 +53,37 @@ const pick = () => {
   return x < 0.9 ? 1 : x < 0.99 ? 2 : 3;
 };
 
-function spawn(tiles: Tile[]): Tile[] {
+/** A new tile on an empty square of an n × n board (a ride at random, or the one given). */
+function spawn(tiles: Tile[], n: number, lvl = pick()): Tile[] {
   const used = new Set(tiles.filter((t) => !t.gone).map((t) => t.r * N + t.c));
-  const free = Array.from({ length: N * N }, (_, i) => i).filter((i) => !used.has(i));
+  const free = Array.from({ length: N * N }, (_, i) => i).filter((i) => Math.floor(i / N) < n && i % N < n && !used.has(i));
   if (!free.length) return tiles;
   const i = free[Math.floor(Math.random() * free.length)];
-  return [...tiles, { id: nextId(), lvl: pick(), r: Math.floor(i / N), c: i % N, isNew: true }];
+  return [...tiles, { id: nextId(), lvl, r: Math.floor(i / N), c: i % N, isNew: true }];
 }
 
 /** The square at step j along line i, moving toward step 0. dir: 0 up, 1 right, 2 down, 3 left. */
-function cellOf(dir: number, i: number, j: number): [number, number] {
+function cellOf(dir: number, i: number, j: number, n: number): [number, number] {
   if (dir === 3) return [i, j];
-  if (dir === 1) return [i, N - 1 - j];
+  if (dir === 1) return [i, n - 1 - j];
   if (dir === 0) return [j, i];
-  return [N - 1 - j, i];
+  return [n - 1 - j, i];
 }
 
 /** One swipe: the tiles slid and merged (the merged-away ones marked gone, at their target), the points, whether anything moved. */
-function slide(tiles: Tile[], dir: number) {
+function slide(tiles: Tile[], dir: number, n: number) {
   const live = tiles.filter((t) => !t.gone).map((t) => ({ ...t, isNew: false }));
   const at = new Map(live.map((t) => [t.r * N + t.c, t]));
   let gained = 0;
   let moved = false;
   let hi = 0; // the highest level made
-  for (let i = 0; i < N; i++) {
+  const made: number[] = [];
+  for (let i = 0; i < n; i++) {
     let k = 0;
     let last: Tile | null = null;
     let lastMerged = false;
-    for (let j = 0; j < N; j++) {
-      const [r, c] = cellOf(dir, i, j);
+    for (let j = 0; j < n; j++) {
+      const [r, c] = cellOf(dir, i, j, n);
       const t = at.get(r * N + c);
       if (!t) continue;
       if (last && !lastMerged && last.lvl === t.lvl && t.lvl < TOP) {
@@ -89,11 +94,12 @@ function slide(tiles: Tile[], dir: number) {
         last.pop = nextId();
         gained += value(last.lvl);
         hi = Math.max(hi, last.lvl);
+        made.push(last.lvl);
         lastMerged = true;
         moved = true;
         continue;
       }
-      const [tr, tc] = cellOf(dir, i, k++);
+      const [tr, tc] = cellOf(dir, i, k++, n);
       if (tr !== t.r || tc !== t.c) moved = true;
       t.r = tr;
       t.c = tc;
@@ -101,18 +107,18 @@ function slide(tiles: Tile[], dir: number) {
       lastMerged = false;
     }
   }
-  return { tiles: live, gained, moved, hi };
+  return { tiles: live, gained, moved, hi, made };
 }
 
-function canMove(tiles: Tile[]) {
+function canMove(tiles: Tile[], n: number) {
   const live = tiles.filter((t) => !t.gone);
-  if (live.length < N * N) return true;
+  if (live.length < n * n) return true;
   const lv = new Map(live.map((t) => [t.r * N + t.c, t.lvl]));
-  for (let r = 0; r < N; r++)
-    for (let c = 0; c < N; c++) {
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++) {
       const l = lv.get(r * N + c)!;
       if (l >= TOP) continue;
-      if ((c < N - 1 && lv.get(r * N + c + 1) === l) || (r < N - 1 && lv.get((r + 1) * N + c) === l)) return true;
+      if ((c < n - 1 && lv.get(r * N + c + 1) === l) || (r < n - 1 && lv.get((r + 1) * N + c) === l)) return true;
     }
   return false;
 }
@@ -155,7 +161,7 @@ function useSounds() {
   };
 }
 
-const fresh = () => spawn(spawn([]));
+const fresh = () => spawn(spawn([], SMALL), SMALL);
 
 export default function LenDoiGame({ initialBest, guest }: { initialBest: number; guest: boolean }) {
   const thumbs = useThumbs();
@@ -163,6 +169,7 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [score, setScore] = useState(0);
   const [top, setTop] = useState(0); // the highest level this game
+  const [size, setSize] = useState(SMALL); // the board: 4 × 4, then 5 × 5
   const [phase, setPhase] = useState<Phase>("ready");
   const [milestone, setMilestone] = useState(0); // the level of the prompt showing (GS or 2 cẳng)
   const [toast, setToast] = useState("");
@@ -197,15 +204,16 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
     }, 0);
   }, []);
 
-  const save = useCallback((ts: Tile[], sc: number, tp: number) => {
+  const save = useCallback((ts: Tile[], sc: number, tp: number, n: number) => {
     const cells = Array<number>(N * N).fill(0);
     ts.filter((t) => !t.gone).forEach((t) => (cells[t.r * N + t.c] = t.lvl));
-    const s: Saved = { cells, score: sc, top: tp, ms: Math.round(elapsed()), passed: passed.current };
+    const s: Saved = { cells, score: sc, top: tp, ms: Math.round(elapsed()), passed: passed.current, size: n };
     localStorage.setItem(LOCAL_SAVE, JSON.stringify(s));
   }, []);
 
-  const begin = (ts: Tile[], sc: number, tp: number, ms: number, ps: number[]) => {
+  const begin = (ts: Tile[], sc: number, tp: number, ms: number, ps: number[], n: number) => {
     setTiles(ts);
+    setSize(n);
     setScore(sc);
     setTop(tp);
     setResult(null);
@@ -218,12 +226,12 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
   };
   const newGame = () => {
     const ts = fresh();
-    begin(ts, 0, Math.max(...ts.map((t) => t.lvl)), 0, []);
+    begin(ts, 0, Math.max(...ts.map((t) => t.lvl)), 0, [], SMALL);
     localStorage.removeItem(LOCAL_SAVE);
   };
   const resume = (s: Saved) => {
     const ts: Tile[] = s.cells.flatMap((lvl, i) => (lvl ? [{ id: nextId(), lvl, r: Math.floor(i / N), c: i % N }] : []));
-    begin(ts, s.score, s.top, s.ms, s.passed ?? []);
+    begin(ts, s.score, s.top, s.ms, s.passed ?? [], s.size ?? N); // (a game saved before the board grew: 5 × 5)
   };
 
   const finish = useCallback(
@@ -259,10 +267,17 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
 
   const move = (dir: number) => {
     if (phase !== "playing" || busy.current) return;
-    const { tiles: slid, gained, moved, hi } = slide(tiles, dir);
+    const { tiles: slid, gained, moved, hi, made } = slide(tiles, dir, size);
     if (!moved) return;
     busy.current = true;
-    const after = spawn(slid);
+    // the first Harley 48: the board grows right and down (the tiles stay put), before the new tile comes
+    const grow = size < N && hi >= GROW_AT;
+    const n = grow ? N : size;
+    if (grow) setSize(n);
+    // from the Z1000 up: the ride a step below, as a bonus (then the usual new tile)
+    let after: Tile[] = slid;
+    for (const l of made) if (l >= BONUS_FROM) after = spawn(after, n, l - 1);
+    after = spawn(after, n);
     const sc = score + gained;
     const newTop = Math.max(top, ...after.filter((t) => !t.gone).map((t) => t.lvl));
     setTiles(after);
@@ -279,6 +294,9 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
         navigator.vibrate?.([20, 40, 20]);
       } else sfx.merge(hi);
     }
+    // the bonus rides, said (with a new ride, under it)
+    const bonus = made.filter((l) => l >= BONUS_FROM);
+    const gift = bonus.length ? `🎁 Tặng thêm ${bonus.map((l) => LADDER[l - 2].name).join(", ")}` : "";
     // a new ride: said; the GS and 2 cẳng: asked whether to go on
     if (newTop > top && newTop >= 3) {
       const ms = newTop === GS || newTop === TOP;
@@ -286,14 +304,21 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
         passed.current = [...passed.current, newTop];
         setMilestone(newTop);
         setTimeout(() => setPhase("milestone"), SLIDE_MS + 150);
-      } else flash(newTop === 12 ? "🔥 Exciter thần thánh!" : `🏍️ Lên đời ${LADDER[newTop - 1].name}!`);
-    }
+      } else
+        flash(
+          (newTop === 12
+            ? "🔥 Exciter thần thánh!"
+            : grow
+              ? `🏍️ Lên đời ${LADDER[newTop - 1].name}! Bảng mở rộng ${N}×${N}`
+              : `🏍️ Lên đời ${LADDER[newTop - 1].name}!`) + (gift ? `\n${gift}` : ""),
+        );
+    } else if (gift) flash(gift);
     const settled = after.filter((t) => !t.gone);
-    if (!canMove(settled)) {
+    if (!canMove(settled, n)) {
       setTimeout(() => finish(sc, newTop), SLIDE_MS + 400);
       return;
     }
-    save(settled, sc, newTop);
+    save(settled, sc, newTop, n);
   };
   const moveRef = useRef(move);
   useEffect(() => {
@@ -324,7 +349,7 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
   };
 
   const ready = thumbs.length > 0;
-  const pct = 100 / N;
+  const pct = 100 / size;
   // while a game is on, it takes the whole screen and the page doesn't scroll (until it's ended)
   const full = phase === "playing" || phase === "milestone";
   useEffect(() => {
@@ -381,11 +406,11 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
           onPointerCancel={() => (swipe.current = null)}
         >
           <div className="relative h-full w-full">
-            {Array.from({ length: N * N }, (_, i) => (
+            {Array.from({ length: size * size }, (_, i) => (
               <div
                 key={i}
                 className="absolute p-[3px]"
-                style={{ left: `${(i % N) * pct}%`, top: `${Math.floor(i / N) * pct}%`, width: `${pct}%`, height: `${pct}%` }}
+                style={{ left: `${(i % size) * pct}%`, top: `${Math.floor(i / size) * pct}%`, width: `${pct}%`, height: `${pct}%` }}
               >
                 <div className="h-full w-full rounded-lg bg-white/10" />
               </div>
@@ -401,7 +426,7 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
                     top: `${t.r * pct}%`,
                     width: `${pct}%`,
                     height: `${pct}%`,
-                    transition: `left ${SLIDE_MS}ms ease-out, top ${SLIDE_MS}ms ease-out`,
+                    transition: `left ${SLIDE_MS}ms ease-out, top ${SLIDE_MS}ms ease-out, width 300ms ease-out, height 300ms ease-out`,
                     zIndex: t.gone ? 1 : 2,
                   }}
                 >
@@ -437,7 +462,7 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
           </div>
 
           {toast && (
-            <p className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 text-center text-xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+            <p className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 whitespace-pre-line text-center text-xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
               {toast}
             </p>
           )}
@@ -449,7 +474,10 @@ export default function LenDoiGame({ initialBest, guest }: { initialBest: number
                 Vuốt để dồn cả bảng về một phía. <b>2 xe giống nhau đâm vào nhau thì lên đời</b> thành xe bậc trên, được cộng điểm bằng số
                 của xe mới. Từ xe lăn lên tới R 1250 GS (2048)… và còn 2 bậc nữa!
               </p>
-              <p className="text-xs text-dim">Máy tính dùng phím mũi tên. Không có nút đi lại; bảng kín hết nước đi là hết ván.</p>
+              <p className="text-xs text-dim">
+                Bảng 4×4, ra Harley 48 thì mở rộng thành 5×5. Từ Z1000 trở lên, mỗi lần lên đời được tặng thêm 1 xe bậc ngay dưới. Máy tính
+                dùng phím mũi tên. Không có nút đi lại; bảng kín hết nước đi là hết ván.
+              </p>
               {saved ? (
                 <>
                   <Button className="w-full" onClick={() => resume(saved)} disabled={!ready}>

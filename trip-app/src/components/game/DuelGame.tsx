@@ -36,6 +36,9 @@ const clock = (ms: number) => {
  * Song đấu Bốc Đầu: the lobby (the host picks the ride), the race (Bốc Đầu itself, on the room's road, with the
  * other rider as a ghost), and the result.
  */
+/** (one object for good: a new one each render would reload the game's saved records, and its saved ride, every time) */
+const NO_BESTS = {};
+
 export default function DuelGame(p: GameProps) {
   const { room, me, game } = p;
   const cfg = room.config as Config | null;
@@ -187,7 +190,7 @@ export default function DuelGame(p: GameProps) {
   const left = v.endsIn - (now - room.at);
   return (
     <>
-      {duel && <MotoGame initialBests={{}} duel={duel} />}
+      {duel && <MotoGame initialBests={NO_BESTS} duel={duel} />}
       <div className="pointer-events-none fixed inset-x-0 top-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] z-[60] text-center">
         {toGo > 0 ? (
           <p key={Math.ceil(toGo / 1000)} className="animate-boom text-8xl font-black text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">

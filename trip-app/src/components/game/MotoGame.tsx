@@ -1147,7 +1147,7 @@ export default function MotoGame({
     wipeOldLocal();
     const local = Object.fromEntries(BOARDS.map((b) => [b, Number(localStorage.getItem(localBestKey(b))) || 0]));
     setTimeout(() => {
-      if (saved && saved in MOTO_BIKES) setBike(saved as MotoBike);
+      if (saved && saved in MOTO_BIKES && !duelRef.current) setBike(saved as MotoBike); // (a duel rides the room's ride)
       setGearOn(gear);
       setBests((cur) => Object.fromEntries(BOARDS.map((b) => [b, Math.max(cur[b] ?? 0, local[b] ?? 0)])));
     }, 0);
