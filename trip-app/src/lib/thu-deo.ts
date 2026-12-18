@@ -18,8 +18,8 @@ const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b 
 /** The bench under the controls: rides put by (they don't fight there), and new ones when the field is full. */
 export const BENCH = 6;
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
-/** "Ghép hết": costs fuel, and waits between goes (13.44 s of the clock: 21 s at ×1, the game running at 0.64). */
-export const MERGE_ALL = { cost: 30, every: 13.44 };
+/** "Ghép hết": costs fuel, and waits between goes (12.1 s of the clock: about 19 s at ×1, the game running at 0.64). */
+export const MERGE_ALL = { cost: 30, every: 12.1 };
 /** The difficulty knobs (tuned with a bot that plays every level). */
 export const TUNE = { grow: 1.72, boss: 1.3, gap: 0.65 };
 // s (game time) of rest between a cleared wave and the next: 5 real seconds at ×1 (the page runs the game at 0.64)
@@ -161,7 +161,7 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô (mỗi quái bị đẩy tối đa 1 lần mỗi 8 giây, dính thêm trong lúc đó thì choáng 0,7 giây); đạn hạ gục quái: 65% nhặt được 15⛽, luôn được 10 bá khí (đã đăng nhập)",
+    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô (mỗi quái bị đẩy tối đa 1 lần mỗi 7 giây, dính thêm trong lúc đó thì choáng 0,8 giây); đạn hạ gục quái: 65% nhặt được 15⛽, luôn được 10 bá khí (đã đăng nhập)",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
@@ -230,16 +230,19 @@ export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
 const DOOM_EVERY = 7;
 export const DOOM = 5;
 /**
- * 2 cẳng at the top: from SNIPE_STAR stars, one shot every TOP_EVERY s that takes any foe down (a boss: half its health);
+ * 2 cẳng at the top: from SNIPE_STAR stars, one shot every SNIPE_EVERY s that takes any foe down (a boss: 1/SNIPE_BOSS of its health);
  * at STAR_MAX (no more stars), no shots and no sweep: a bomb every TOP_EVERY s, every foe losing half its health (killed, under half).
  */
 export const SNIPE_STAR = 9;
 export const STAR_MAX = 10;
 export const TOP_EVERY = 3;
+export const SNIPE_EVERY = 1.5;
+/** The sure shots a boss takes (each a part of its health). */
+export const SNIPE_BOSS = 18;
 /** A foe is pushed back by the 2 cẳng's sweep once in this many s at most (however many sweep). */
-const PUSH_EVERY = 8;
+const PUSH_EVERY = 7;
 /** …and swept again before that: dazed this long instead. */
-const SWEEP_STUN = 0.7;
+const SWEEP_STUN = 0.8;
 /** A 2 cẳng's finishing shot: this likely to find this much fuel, and always this much bá khí (an account's). */
 export const TOP_LOOT = { chance: 0.65, fuel: 15, bk: 10 };
 /** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
@@ -255,7 +258,7 @@ export const KA = {
   punchR: 130,
   daze: 2,
   teaAfter: 1.2,
-  tea: 0.03,
+  tea: 0.036, // (of her health a second, drinking: 0.03 then 20% more)
   rideSpeed: 2,
 };
 const ENDLESS_GROW = 1.4; // the endless road: health × this every wave
@@ -378,7 +381,7 @@ export const LEVELS: LevelDef[] = [
     intro: [
       ["vinh", "Cuối cùng cũng xuất phát! Mỗi tội cả đoàn toàn xe lăn với xe đạp…"],
       ["hjnhnx", "Kệ, đi rồi lên đời dần. Tối nay cắm trại ở đây, giữ lều cho chắc!"],
-      ["vinh", "Bấm Gọi xe để có xe. Kéo 2 xe giống nhau chồng lên nhau là ghép được xe xịn hơn, còn được tặng thêm xe nữa."],
+      ["vinh", "Bấm Triệu hồi để có xe. Kéo 2 xe giống nhau chồng lên nhau là ghép được xe xịn hơn, còn được tặng thêm xe nữa."],
     ],
     outro: [["hjnhnx", "Qua đêm đầu tiên! Đàn gà tan tác hết rồi."]],
   },
@@ -402,7 +405,7 @@ export const LEVELS: LevelDef[] = [
     hp: 1.8,
     intro: [
       ["hjnhnx", "Dốc Cun đây rồi. Quái chết hay rơi can xăng 🛢️, chạm vào nhặt nhanh nhé!"],
-      ["vinh", "Gọi xe càng về sau càng đắt, ghép xe thì miễn phí. Tiết kiệm xăng!"],
+      ["vinh", "Triệu hồi càng về sau càng đắt, ghép xe thì miễn phí. Tiết kiệm xăng!"],
     ],
     outro: [
       ["bi-an", "…Vui nhỉ. Đi chơi vui nhỉ."],
@@ -982,7 +985,7 @@ export class Game {
     this.fuel -= c;
     this.calls++;
     this.put(i, this.newBike(lvl, c));
-    if (lvl >= 3) this.say(`✨ Gọi được ${RIDES[lvl - 1].name}!`);
+    if (lvl >= 3) this.say(`✨ Triệu hồi được ${RIDES[lvl - 1].name}!`);
     this.sound("coin");
     return i;
   }
@@ -1537,7 +1540,7 @@ export class Game {
         }
         this.fx.push({ k: "ring", x: s.x, y: s.y, r: 520, c: "#fafafa", until: t + 0.6, from: t });
       }
-      // the top 2 cẳng: a bomb (or a sure shot) every TOP_EVERY s, nothing else
+      // the top 2 cẳng: a bomb every TOP_EVERY s (or a sure shot every SNIPE_EVERY s), nothing else
       if (star >= SNIPE_STAR) {
         b.cd -= dt;
         if (b.cd > 0) return;
@@ -1558,7 +1561,7 @@ export class Game {
         if (!near.length) return void (b.cd = 0);
         const target = pick(near);
         if (Math.abs(turnTo(b.face ?? UP, Math.atan2(target.y - s.y, target.x - s.x))) > FACING) return void (b.cd = 0);
-        b.cd = TOP_EVERY;
+        b.cd = SNIPE_EVERY;
         const x1 = s.x + Math.cos(b.face ?? UP) * 13;
         const y1 = s.y - 3 + Math.sin(b.face ?? UP) * 13;
         const land = Math.min(BOLT_MAX, Math.hypot(target.x - x1, target.y - y1) / BOLT_SPEED);
@@ -1567,8 +1570,9 @@ export class Game {
           at: t + land,
           run: () => {
             if (target.dead) return;
-            // any foe at once; a boss, half its health a shot
-            this.hurt(target, FOES[target.kind].boss && !target.mini ? Math.min(target.hp, target.max / 2) : target.hp, false, true);
+            // any foe at once; a boss, 1/SNIPE_BOSS of its health a shot
+            const boss = FOES[target.kind].boss && !target.mini;
+            this.hurt(target, boss ? Math.min(target.hp, target.max / SNIPE_BOSS + 1e-6) : target.hp, false, true);
             if (target.dead) this.loot(target);
           },
         });

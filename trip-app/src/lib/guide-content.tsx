@@ -492,18 +492,18 @@ export const MEMBER: Section[] = [
           </>,
           <>
             <B>🏕️ Thủ Đèo</B> (chơi một mình): thủ thành theo màn có cốt truyện, cả đoàn giữ lều trại qua đêm trên đèo. Quái đi theo đường
-            đèo tới lều; lọt 1 con mất 1 máu lều (trâu, xe ben mất 2, trùm mất nhiều hơn), lều có 20 máu. Bấm <B>Gọi xe</B> để gọi kín các ô
-            trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau đắt thêm 1, tối đa 30) và ra ngẫu nhiên: 75%
-            xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào hàng chờ 6 ô dưới nút (kéo xe từ bãi xuống hàng chờ để cất
-            cũng được). Ở hàng chờ xe không đánh, kéo lên bãi để chiến đấu hoặc ghép. Kéo 2 xe giống nhau chồng lên nhau để lên đời, được
-            tặng thêm 1 xe thấp hơn 2 bậc (ra TFX tặng xe lăn, ra Z1000 tặng Rebel 300…). Hai 2 cẳng cùng số sao ghép thành 2 cẳng thêm 1
-            sao ⭐ (mỗi sao gấp đôi sát thương, bắn nhanh hơn 15% và ra chiêu sớm hơn nửa giây, tặng thêm 1 GS; đạn 2 cẳng hạ gục quái thì
+            đèo tới lều; lọt 1 con mất 1 máu lều (trâu, xe ben mất 2, trùm mất nhiều hơn), lều có 20 máu. Bấm <B>Triệu hồi</B> để gọi kín
+            các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau đắt thêm 1, tối đa 30) và ra ngẫu nhiên:
+            75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào hàng chờ 6 ô dưới nút (kéo xe từ bãi xuống hàng chờ để
+            cất cũng được). Ở hàng chờ xe không đánh, kéo lên bãi để chiến đấu hoặc ghép. Kéo 2 xe giống nhau chồng lên nhau để lên đời,
+            được tặng thêm 1 xe thấp hơn 2 bậc (ra TFX tặng xe lăn, ra Z1000 tặng Rebel 300…). Hai 2 cẳng cùng số sao ghép thành 2 cẳng thêm
+            1 sao ⭐ (mỗi sao gấp đôi sát thương, bắn nhanh hơn 15% và ra chiêu sớm hơn nửa giây, tặng thêm 1 GS; đạn 2 cẳng hạ gục quái thì
             65% nhặt được 15 xăng và luôn được 10 bá khí khi đã đăng nhập); kéo xe khác thả lên 2 cẳng thì được chọn đổi chỗ hay thôn phệ:
             thôn phệ thì 2 cẳng ăn xe đó (ô được trống), ăn đủ sức mạnh bằng một 2 cẳng cùng sao thì lên thêm 1 sao, để bãi không bị chật
-            (bãi có 15 ô, Đèo vô tận 18 ô). Chiêu quét của 2 cẳng đẩy mỗi quái lùi tối đa 1 lần mỗi 8 giây, dù có nhiều 2 cẳng; dính thêm
-            chiêu trong 8 giây đó thì không bị đẩy mà choáng 0,7 giây. 2 cẳng 9 sao không bắn thường nữa mà cứ 3 giây 1 phát hạ gục ngay
-            (trùm 2 phát); 10 sao hoá Máy cày: cứ 3 giây thả 1 bom nguyên tử, mọi quái mất 50% máu (còn dưới 50% thì chết ngay), không đẩy
-            lùi, không lên thêm sao. Riêng Đèo vô tận có nút <B>⏫ Ghép hết</B> ghép dồn mọi cặp xe một lượt (cả xe quà; tốn 30 xăng, 21
+            (bãi có 15 ô, Đèo vô tận 18 ô). Chiêu quét của 2 cẳng đẩy mỗi quái lùi tối đa 1 lần mỗi 7 giây, dù có nhiều 2 cẳng; dính thêm
+            chiêu trong 7 giây đó thì không bị đẩy mà choáng 0,8 giây. 2 cẳng 9 sao không bắn thường nữa mà cứ 1,5 giây 1 phát hạ gục ngay
+            (trùm 18 phát); 10 sao hoá Máy cày: cứ 3 giây thả 1 bom nguyên tử, mọi quái mất 50% máu (còn dưới 50% thì chết ngay), không đẩy
+            lùi, không lên thêm sao. Riêng Đèo vô tận có nút <B>⏫ Ghép hết</B> ghép dồn mọi cặp xe một lượt (cả xe quà; tốn 30 xăng, 19
             giây mới dùng lại được), xe mới đứng ở ô gần đường hơn. Kéo xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới
             bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng. Chạm vào xe để xem tầm bắn và skill; mỗi xe trong 13 bậc có một
             skill riêng (xe lăn hồi máu lều, Rebel và Harley làm choáng, XR190L và CL500 hất bùn, GS soi sương mù…). Xăng có được khi hạ

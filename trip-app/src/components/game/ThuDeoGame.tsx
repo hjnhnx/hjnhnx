@@ -25,7 +25,7 @@ import {
   starNeed,
   SNIPE_STAR,
   STAR_MAX,
-  TOP_EVERY,
+  SNIPE_EVERY,
   worthOf,
   FOES,
   Game,
@@ -1723,7 +1723,7 @@ export default function ThuDeoGame({
     let n = 0;
     while (g.summon() >= 0) n++;
     if (!n) flash(g.freeSlots().length || g.freeBench().length ? "Không đủ xăng ⛽" : "Bãi và hàng chờ đã kín: ghép hoặc bán bớt xe");
-    else if (n > 1) flash(`🏍️ Gọi ${n} xe`);
+    else if (n > 1) flash(`🏍️ Triệu hồi ${n} xe`);
   };
 
   const mergeAll = () => {
@@ -1884,17 +1884,17 @@ export default function ThuDeoGame({
               Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
             </li>
             <li>
-              <b>Gọi xe</b>: mỗi lần bấm gọi kín các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau đắt
-              thêm 1, tối đa 30), ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào <b>hàng chờ</b>{" "}
+              <b>Triệu hồi</b>: mỗi lần bấm gọi kín các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau
+              đắt thêm 1, tối đa 30), ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào <b>hàng chờ</b>{" "}
               {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Ở Đèo vô tận có nút{" "}
-              <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 21 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
+              <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 19 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
               hơn); đạn 2 cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 10 bá khí (đã đăng nhập); hai 2 cẳng cùng số sao ghép thêm 1
               sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn
-              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn thường nữa mà cứ 3 giây 1 phát hạ
-              gục ngay (trùm 2 phát); ★10 hoá <b>🚜 Máy cày</b>: cứ 3 giây thả 1 bom nguyên tử, mọi quái mất 50% máu (dưới 50% thì chết
+              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn thường nữa mà cứ 1,5 giây 1 phát hạ
+              gục ngay (trùm 18 phát); ★10 hoá <b>🚜 Máy cày</b>: cứ 3 giây thả 1 bom nguyên tử, mọi quái mất 50% máu (dưới 50% thì chết
               ngay), không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
@@ -2053,7 +2053,9 @@ export default function ThuDeoGame({
               {/* (the top 2 cẳng: its power said in place of the shots; the tractor's is its skill below) */}
               {infoBike.lvl === TOP && (infoBike.star ?? 0) >= SNIPE_STAR ? (
                 (infoBike.star ?? 0) < STAR_MAX && (
-                  <p className="font-semibold text-gold">🎯 Mỗi {TOP_EVERY} giây 1 phát hạ gục ngay (trùm 2 phát) · tầm cả bản đồ</p>
+                  <p className="font-semibold text-gold">
+                    🎯 Mỗi {SNIPE_EVERY.toLocaleString("vi-VN")} giây 1 phát hạ gục ngay (trùm 18 phát) · tầm cả bản đồ
+                  </p>
                 )
               ) : (
                 <p className="text-dim">
@@ -2257,7 +2259,7 @@ export default function ThuDeoGame({
             </button>
           ) : (
             <Button className="h-12 flex-1" onClick={summon} disabled={!hud.can || paused}>
-              🏍️ Gọi xe · {hud.cost}⛽
+              🏍️ Triệu hồi · {hud.cost}⛽
             </Button>
           )}
           {!dragging && level.endless && (
