@@ -1743,6 +1743,15 @@ export default function ThuDeoGame({
     setInfo(null);
   };
 
+  /** The endless road ended here, by choice: its kills kept (the record, the board), as if the tent fell now. */
+  const stopRun = () => {
+    const g = game.current;
+    if (!g || g.status !== "play") return;
+    g.stop();
+    setPaused(false);
+    finish(false);
+  };
+
   const quit = () => {
     keepBk();
     setPaused(false);
@@ -2122,6 +2131,11 @@ export default function ThuDeoGame({
               <Button variant="secondary" className="w-full" onClick={quit}>
                 🗺️ Về bản đồ {hud.wave > 1 ? `(lưu ở đầu đợt ${hud.wave})` : ""}
               </Button>
+              {level.endless && (
+                <Button variant="secondary" className="w-full" onClick={stopRun}>
+                  🏁 Dừng và lưu kết quả ({hud.score.toLocaleString("vi-VN")} kill)
+                </Button>
+              )}
             </div>
           </div>
         )}

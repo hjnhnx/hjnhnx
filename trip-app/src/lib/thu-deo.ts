@@ -258,7 +258,7 @@ export const KA = {
   tea: 0.03,
   rideSpeed: 2,
 };
-const ENDLESS_GROW = 1.5; // the endless road: health × this every wave
+const ENDLESS_GROW = 1.4; // the endless road: health × this every wave
 /** Who comes as the boss on a wave (the endless road: one every 10 waves, in turn). */
 export function bossOn(level: LevelDef, w: number): FoeKind | undefined {
   if (level.endless) return w % 10 === 0 ? (["cat", "den", "chet", "kimanh"] as FoeKind[])[(w / 10 - 1) % 4] : undefined;
@@ -1161,6 +1161,11 @@ export class Game {
     this.fuel += 15;
     this.fx.push({ k: "text", x: c.x, y: c.y - 10, text: "+15 ⛽", c: "#facc15", until: this.t + 0.9, from: this.t });
     this.sound("coin");
+  }
+
+  /** The run ended by the player (the endless road: to keep what it has made). */
+  stop() {
+    if (this.status === "play") this.status = "lose";
   }
 
   /** Cut the rest short: the next wave now. */
