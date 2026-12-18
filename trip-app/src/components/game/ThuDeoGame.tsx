@@ -1719,8 +1719,11 @@ export default function ThuDeoGame({
   const summon = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (g.summon() < 0)
-      flash(g.freeSlots().length || g.freeBench().length ? "Không đủ xăng ⛽" : "Bãi và hàng chờ đã kín: ghép hoặc bán bớt xe");
+    // as many as the fuel pays for: every free spot, the field's then the bench's
+    let n = 0;
+    while (g.summon() >= 0) n++;
+    if (!n) flash(g.freeSlots().length || g.freeBench().length ? "Không đủ xăng ⛽" : "Bãi và hàng chờ đã kín: ghép hoặc bán bớt xe");
+    else if (n > 1) flash(`🏍️ Gọi ${n} xe`);
   };
 
   const mergeAll = () => {
@@ -1872,9 +1875,9 @@ export default function ThuDeoGame({
               Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
             </li>
             <li>
-              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới
-              ra bãi; bãi đầy thì vào <b>hàng chờ</b> {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo
-              lên bãi để chiến đấu hoặc ghép.
+              <b>Gọi xe</b>: mỗi lần bấm gọi kín các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau đắt
+              thêm 1, tối đa 30), ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào <b>hàng chờ</b>{" "}
+              {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Ở Đèo vô tận có nút{" "}

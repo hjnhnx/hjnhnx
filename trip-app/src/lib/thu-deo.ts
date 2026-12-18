@@ -1531,7 +1531,6 @@ export class Game {
           this.hurt(f, bikeDamage(b) * 2); // (on a timer, not by the shot: as strong as before)
         }
         this.fx.push({ k: "ring", x: s.x, y: s.y, r: 520, c: "#fafafa", until: t + 0.6, from: t });
-        this.say("🚶 Dắt bộ qua đèo!");
       }
       // the top 2 cẳng: a bomb (or a sure shot) every TOP_EVERY s, nothing else
       if (star >= SNIPE_STAR) {
