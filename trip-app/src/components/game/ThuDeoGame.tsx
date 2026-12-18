@@ -34,6 +34,8 @@ import {
   UP,
   W,
   WAVES,
+  waveOf,
+  type LevelDef,
 } from "@/lib/thu-deo";
 import GuestNote from "./GuestNote";
 import InviteButton from "./InviteButton";
@@ -60,7 +62,7 @@ type Progress = {
 };
 const STORY = "man"; // the boards: the story's levels, and the endless road
 const ENDLESS_BOARD = "votan";
-type Screen = "menu" | "story" | "play" | "end";
+type Screen = "menu" | "story" | "army" | "play" | "end";
 type Hud = { fuel: number; hp: number; wave: number; cost: number; can: boolean; next: number; light: string | null; run: boolean };
 
 const SPEAKERS: Record<Speaker, { name: string; img?: string }> = {
@@ -76,7 +78,7 @@ const FOE_INFO: [FoeKind, string][] = [
   ["muoi", "bay cả đàn 6 con, máu yếu: xe hất bùn (XR190L, CL500) và Exciter dọn nhanh."],
   ["trau", "máu rất trâu, lọt vào mất 2 máu lều."],
   ["suong", `tàng hình: chỉ bắn được khi tới gần xe, hoặc khi nằm trong tầm đèn pha của R 1250 GS.`],
-  ["xeben", `có giáp 🛡️: mỗi phát trừ ${ARMOUR} sát thương. Harley 48 nẹt pô phá giáp 4 giây.`],
+  ["xeben", `có giáp 🛡️: mỗi phát trừ ${ARMOUR.toLocaleString("vi-VN")} sát thương. Harley 48 nẹt pô phá giáp 4 giây.`],
   ["gio", "quái ở gần nó chạy nhanh thêm 40%."],
   ["cat", "trùm màn 5: nhảy cóc, thỉnh thoảng nằm ngủ giữa đường (miễn sát thương, chặn quái phía sau). Bị choáng thì không nhảy được."],
   [
@@ -518,6 +520,114 @@ function drawBossKA(
   }
 }
 
+/** The fog: a little cloud of puffs, drifting, swelling and shrinking (its emoji draws as a grey square on some phones). */
+function drawFog(ctx: CanvasRenderingContext2D, t: number, id: number) {
+  ctx.fillStyle = "#e5e7eb";
+  for (const [px, py, pr] of [
+    [-8, 2, 7],
+    [0, -3, 9],
+    [8, 2, 7],
+    [0, 4, 8],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(
+      px + Math.sin(t * 2 + px + id) * 1.6,
+      py + Math.cos(t * 1.7 + px) * 0.8,
+      pr * (1 + Math.sin(t * 2.4 + id + px) * 0.08),
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+}
+
+/** A level's foes, all its waves together: how many of each, and its boss. */
+function armyOf(level: LevelDef) {
+  const count = new Map<FoeKind, number>();
+  for (let w = 1; w <= WAVES; w++)
+    for (const sp of waveOf(level, w)) if (!FOES[sp.kind].boss) count.set(sp.kind, (count.get(sp.kind) ?? 0) + 1);
+  const order: FoeKind[] = ["ga", "cho", "muoi", "trau", "suong", "xeben", "gio"];
+  return { rows: order.filter((k) => count.has(k)).map((k) => [k, count.get(k)!] as const), boss: level.endless ? undefined : level.boss };
+}
+
+/**
+ * Before a level: its foes lined up on the darkened map, row by kind (a few of each, standing about, and how many),
+ * the boss big in front (the last one a shadow till she's beaten).
+ */
+function drawArmy(
+  ctx: CanvasRenderingContext2D,
+  bg: HTMLCanvasElement,
+  level: LevelDef,
+  t: number,
+  secret: boolean,
+  face: HTMLImageElement | null,
+) {
+  ctx.drawImage(bg, 0, 0, W, H);
+  ctx.fillStyle = "rgba(2,6,23,0.62)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#fde68a";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText(level.endless ? "♾️ Đèo vô tận: quái tới mãi" : `Màn ${level.n}: ${level.name}`, W / 2, 24);
+  ctx.fillStyle = "#e5e7eb";
+  ctx.font = "11px sans-serif";
+  ctx.fillText(level.endless ? "Cứ 10 đợt một trùm" : `Đội quân ${WAVES} đợt sắp kéo tới lều`, W / 2, 42);
+  const { rows, boss } = armyOf(level);
+  const top = 72;
+  const step = Math.min(46, (boss ? 268 : 370) / Math.max(1, rows.length)); // (the bottom: the boss, then the button)
+  rows.forEach(([kind, n], r) => {
+    const y = top + r * step + step / 2;
+    const shown = Math.min(n, kind === "muoi" ? 10 : 8);
+    const spec = FOES[kind];
+    // the rank, a little out of line (an army of chickens isn't a tidy one)
+    for (let i = 0; i < shown; i++) {
+      const x = 34 + i * (kind === "muoi" ? 20 : 27) + Math.sin(i * 2.3 + r) * 3;
+      const jy = Math.cos(i * 1.7 + r * 2) * 4;
+      ctx.save();
+      ctx.translate(x, y + jy);
+      if (kind === "suong") drawFog(ctx, t, i + r * 10);
+      // (marching on the spot: the "road covered" runs with the clock)
+      else drawWalker(ctx, kind, spec.size * 0.95, t * 30 + i * 7, t, i + r * 10, [-1, 0], 9);
+      ctx.restore();
+    }
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(`${spec.name} ×${n}`, W - 10, y - 9);
+    ctx.textAlign = "center";
+  });
+  if (boss) {
+    const by = H - 118;
+    const glow = ctx.createRadialGradient(W / 2, by, 6, W / 2, by, 70);
+    glow.addColorStop(0, "rgba(239,68,68,0.35)");
+    glow.addColorStop(1, "rgba(239,68,68,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(W / 2 - 80, by - 80, 160, 160);
+    ctx.save();
+    ctx.translate(W / 2, by);
+    ctx.scale(1.7, 1.7);
+    if (boss === "kimanh" && secret) {
+      // a shadow, and a question
+      ctx.fillStyle = "#0b0b0f";
+      ctx.beginPath();
+      ctx.ellipse(0, -6, 11, 17, 0, 0, Math.PI * 2);
+      ctx.arc(0, -30, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f472b6";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("?", 0, -29);
+    } else if (boss === "den") drawLight(ctx, 0, 0, t, ["green", "yellow", "red"][Math.floor(t / 1.2) % 3], false);
+    else if (boss === "chet") drawDeath(ctx, 0, 0, t, false, false);
+    else if (boss === "kimanh") drawBossKA(ctx, t, 1, true, false, false, face);
+    else drawCat(ctx, 0, 0, t, false, false, false);
+    ctx.restore();
+    ctx.fillStyle = "#fecaca";
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText(`⚠️ Trùm: ${boss === "kimanh" && secret ? "???" : FOES[boss].name}`, W / 2, H - 80);
+  }
+}
+
 /**
  * A small foe on the move: its emoji, animated by the road it has covered (`d`), so it stops when it stops
  * (stunned, held up) and steps slower when slowed. `dir`: where it heads; `hitAgo`: s since it was last hit.
@@ -823,25 +933,7 @@ function drawGame(
         }
       }
       if (f.kind === "suong") {
-        // a little cloud of puffs (the fog emoji draws as a grey square on some phones)
-        ctx.fillStyle = "#e5e7eb";
-        for (const [px, py, pr] of [
-          [-8, 2, 7],
-          [0, -3, 9],
-          [8, 2, 7],
-          [0, 4, 8],
-        ]) {
-          ctx.beginPath();
-          // (drifting, swelling and shrinking)
-          ctx.arc(
-            px + Math.sin(t * 2 + px + f.id) * 1.6,
-            py + Math.cos(t * 1.7 + px) * 0.8,
-            pr * (1 + Math.sin(t * 2.4 + f.id + px) * 0.08),
-            0,
-            Math.PI * 2,
-          );
-          ctx.fill();
-        }
+        drawFog(ctx, t, f.id);
         ctx.restore();
       } else {
         drawWalker(ctx, f.kind, spec.size, f.d, t, f.id, dir, t - f.hit);
@@ -884,6 +976,12 @@ function drawGame(
   // shots, rings, words
   for (const e of g.fx) {
     if (e.k === "bolt") {
+      if (t < e.from) continue; // (a bounce not yet away)
+      // homing: it flies to where its foe is now (or was, if it's gone)
+      if (e.to && !e.to.dead) {
+        e.x2 = e.to.x;
+        e.y2 = e.to.y;
+      }
       const p = Math.min(1, (t - e.from) / Math.max(0.001, e.until - e.from));
       const q = Math.max(0, p - 0.3);
       const x = e.x1 + (e.x2 - e.x1) * p;
@@ -1126,7 +1224,7 @@ export default function ThuDeoGame({
     } else {
       // a new try wipes the one left half-played
       if (progressRef.current.snap) store({ ...progressRef.current, snap: undefined });
-      setLines({ list: lvl.intro, i: 0, then: "play" });
+      setLines({ list: lvl.intro, i: 0, then: "army" });
       setScreen("story");
     }
   };
@@ -1206,6 +1304,7 @@ export default function ThuDeoGame({
   useEffect(() => {
     if (screen === "menu") return;
     const playing = screen === "play";
+    const army = screen === "army";
     const cv = canvas.current;
     const g = game.current;
     if (!cv || !g) return;
@@ -1253,6 +1352,11 @@ export default function ThuDeoGame({
       }
       const k = cv.width / W;
       ctx.setTransform(k, 0, 0, k, 0, 0);
+      if (army) {
+        drawArmy(ctx, bg, g.level, now / 1000, !progressRef.current.stars[19], face.current);
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       drawGame(ctx, g, bg, thumbs.current, drag.current, infoRef.current, face.current);
       if (now - lastHud > 120) {
         lastHud = now;
@@ -1529,7 +1633,8 @@ export default function ThuDeoGame({
                 )}
                 <div className="min-w-0 text-xs leading-snug">
                   <p className="font-bold">
-                    {i + 1}. {r.name} · {damageOf(i + 1)} sát thương · tầm {rangeLabel(r.range)}
+                    {i + 1}. {r.name} · {damageOf(i + 1).toLocaleString("vi-VN")} sát thương/phát · {r.rate.toLocaleString("vi-VN")}{" "}
+                    phát/giây · tầm {rangeLabel(r.range)}
                   </p>
                   <p>
                     <b>{r.skill}:</b> {r.info}
@@ -1609,8 +1714,8 @@ export default function ThuDeoGame({
                 {RIDES[infoBike.lvl - 1].name} · bậc {infoBike.lvl}
               </p>
               <p className="text-dim">
-                {damageOf(infoBike.lvl)} sát thương · {RIDES[infoBike.lvl - 1].rate} phát/giây · tầm{" "}
-                {rangeLabel(RIDES[infoBike.lvl - 1].range)}
+                {damageOf(infoBike.lvl).toLocaleString("vi-VN")} sát thương/phát · {RIDES[infoBike.lvl - 1].rate.toLocaleString("vi-VN")}{" "}
+                phát/giây · tầm {rangeLabel(RIDES[infoBike.lvl - 1].range)}
               </p>
               <p className="text-ink/85">
                 <b>{RIDES[infoBike.lvl - 1].skill}:</b> {RIDES[infoBike.lvl - 1].info}
@@ -1620,6 +1725,15 @@ export default function ThuDeoGame({
               Bán
               <br />+{g?.sellPrice(info!) ?? 0}⛽
             </button>
+          </div>
+        )}
+
+        {/* the foes to come */}
+        {screen === "army" && (
+          <div className="absolute inset-x-0 bottom-0 z-20 flex justify-center p-3">
+            <Button className="w-2/3 shadow-lg" onClick={() => setScreen("play")}>
+              ⚔️ Vào trận!
+            </Button>
           </div>
         )}
 

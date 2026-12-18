@@ -8,7 +8,8 @@ export const H = 520;
 export const TENT_HP = 20;
 export const WAVES = 10;
 export const START_FUEL = 100;
-const BOLT_SPEED = 520; // px/s, the shots as drawn
+const BOLT_SPEED = 360; // px/s, the shots: they hurt as they land
+const BOLT_MAX = 0.45; // s, the longest flight
 const TURN = 14; // rad/s a ride turns to its target
 const FACING = 0.5; // rad: it shoots once it faces its target this nearly
 export const UP = -Math.PI / 2; // a new ride faces up the screen
@@ -33,7 +34,7 @@ export const RIDES: Ride[] = [
   {
     bike: "wheelchair",
     name: "Xe lăn",
-    rate: 1,
+    rate: 2,
     range: SHORT,
     skill: "Chăm trại",
     info: "Hết mỗi đợt hồi 1 máu lều (tối đa 3 mỗi đợt)",
@@ -43,7 +44,7 @@ export const RIDES: Ride[] = [
   {
     bike: "bicycle",
     name: "Xe đạp",
-    rate: 1.2,
+    rate: 2.4,
     range: SHORT,
     skill: "Kính coong",
     info: "15% bắn liền 2 phát",
@@ -53,7 +54,7 @@ export const RIDES: Ride[] = [
   {
     bike: "tfx",
     name: "TFX",
-    rate: 1,
+    rate: 2,
     range: MID,
     skill: "Lên ga",
     info: "Cứ 8 giây bắn nhanh gấp đôi trong 2 giây",
@@ -63,7 +64,7 @@ export const RIDES: Ride[] = [
   {
     bike: "mt15",
     name: "MT-15",
-    rate: 1.2,
+    rate: 2.4,
     range: MID,
     skill: "Mắt cú",
     info: "Quái trúng đạn bị đánh dấu: nhận thêm 20% sát thương trong 3 giây",
@@ -73,7 +74,7 @@ export const RIDES: Ride[] = [
   {
     bike: "r15",
     name: "R15",
-    rate: 3,
+    rate: 6,
     range: MID,
     skill: "Bắn tỉa",
     info: "Luôn bắn con nhiều máu nhất trong tầm",
@@ -83,7 +84,7 @@ export const RIDES: Ride[] = [
   {
     bike: "xr190l",
     name: "XR190L",
-    rate: 0.8,
+    rate: 1.6,
     range: SHORT,
     skill: "Hất bùn",
     info: "Sát thương lan 1 ô, làm chậm 30% trong 2 giây",
@@ -93,7 +94,7 @@ export const RIDES: Ride[] = [
   {
     bike: "rebel300",
     name: "Rebel 300",
-    rate: 0.7,
+    rate: 1.4,
     range: SHORT,
     skill: "Nẹt pô",
     info: "Cứ 6 giây làm choáng mọi quái trong tầm 1 giây",
@@ -103,7 +104,7 @@ export const RIDES: Ride[] = [
   {
     bike: "cl500",
     name: "CL500",
-    rate: 0.9,
+    rate: 1.8,
     range: MID,
     skill: "Bùn đặc",
     info: "Lan 1 ô, làm chậm 40%; quái chết vì bùn dễ rơi can xăng gấp đôi",
@@ -113,7 +114,7 @@ export const RIDES: Ride[] = [
   {
     bike: "z1000",
     name: "Z1000",
-    rate: 1.5,
+    rate: 3,
     range: MID,
     skill: "Hú ga",
     info: "Xe ở ô liền kề bắn nhanh thêm 25%",
@@ -123,7 +124,7 @@ export const RIDES: Ride[] = [
   {
     bike: "h48",
     name: "Harley 48",
-    rate: 0.6,
+    rate: 1.2,
     range: MID,
     skill: "Pô bô",
     info: "Cứ 5 giây choáng cả vùng 1,5 giây và phá giáp",
@@ -133,7 +134,7 @@ export const RIDES: Ride[] = [
   {
     bike: "gs1250",
     name: "R 1250 GS",
-    rate: 0.8,
+    rate: 1.6,
     range: FAR,
     skill: "Đèn pha",
     info: "Đạn xuyên 3 quái, bắn rất xa",
@@ -143,7 +144,7 @@ export const RIDES: Ride[] = [
   {
     bike: "exciter",
     name: "Exciter",
-    rate: 4,
+    rate: 8,
     range: MID,
     skill: "Lạng lách",
     info: "Mỗi phát nảy tiếp sang 3 quái",
@@ -153,7 +154,7 @@ export const RIDES: Ride[] = [
   {
     bike: "dibo",
     name: "2 cẳng",
-    rate: 1,
+    rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
     info: "Bắn cả bản đồ; cứ 10 giây quét cả đường, đẩy quái lùi 1 ô",
@@ -162,7 +163,8 @@ export const RIDES: Ride[] = [
   },
 ];
 export const TOP = RIDES.length;
-export const damageOf = (lvl: number) => 2 ** (lvl - 1);
+// (many small shots, not a few big ones: half the damage a shot, twice the shots; the same harm a second)
+export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
 export const rangeLabel = (r: number) => (r >= ALL ? "cả bản đồ" : r >= FAR ? "xa" : r >= MID ? "vừa" : "ngắn");
 
 // ---------- the foes ----------
@@ -187,7 +189,7 @@ export const FOES: Record<FoeKind, FoeSpec> = {
   chet: { name: "Thần Chết", icon: "💀", hp: 520, speed: 21, reward: 50, leak: 10, size: 36, boss: true },
   kimanh: { name: "Kim Anh", icon: "👑", hp: 4200, speed: 20, reward: 100, leak: 20, size: 40, boss: true },
 };
-export const ARMOUR = 5;
+export const ARMOUR = 2.5; // (by the shot: halved with the shots' damage)
 /** Bá khí for a boss's first fall (a logged-in player's, once each). */
 export const BOSS_REWARD: Partial<Record<FoeKind, number>> = { cat: 1000, den: 2000, chet: 3000, kimanh: 5000 };
 // fog is seen this close to a ride (every road passes its spots closer than this: 72.5 px on the A maps, 50 on B),
@@ -509,7 +511,7 @@ export const LEVELS: LevelDef[] = [
     chapter: 3,
     name: "Yên Minh",
     map: "A",
-    hp: 4.8,
+    hp: 4.3,
     fuel: 1.35,
     kinds: ["trau", "xeben", "gio"],
     intro: [
@@ -764,7 +766,7 @@ export type Foe = {
 };
 export type Can = { id: number; x: number; y: number; until: number };
 export type Fx =
-  | { k: "bolt"; x1: number; y1: number; x2: number; y2: number; c: string; from: number; until: number; r: number }
+  | { k: "bolt"; x1: number; y1: number; x2: number; y2: number; to?: Foe; c: string; from: number; until: number; r: number }
   | { k: "ring"; x: number; y: number; r: number; c: string; until: number; from: number }
   | { k: "text"; x: number; y: number; text: string; c: string; until: number; from: number };
 export type GameEvent =
@@ -806,6 +808,8 @@ export class Game {
   /** The fog that can be seen (and shot) now. */
   seenFog = new Set<Foe>();
   private doomT = 0;
+  /** Shots in flight: their harm, when they land. */
+  private pending: { at: number; run: () => void }[] = [];
   private seq = 0;
 
   constructor(level: LevelDef, rng: () => number = Math.random, snap?: Snapshot) {
@@ -1067,6 +1071,15 @@ export class Game {
   step(dt: number) {
     if (this.status !== "play") return;
     this.t += dt;
+    // the shots that land now
+    if (this.pending.length) {
+      const due = this.pending.filter((p) => p.at <= this.t);
+      if (due.length) {
+        this.pending = this.pending.filter((p) => p.at > this.t);
+        for (const p of due) p.run();
+        this.foes = this.foes.filter((f) => !f.dead);
+      }
+    }
     const t = this.t;
 
     // the waves
@@ -1261,7 +1274,7 @@ export class Game {
         b.sk = 0;
         for (const f of this.foes) {
           f.d = Math.max(0, f.d - 55);
-          this.hurt(f, damageOf(13));
+          this.hurt(f, damageOf(13) * 2); // (on a timer, not by the shot: as strong as before)
         }
         this.fx.push({ k: "ring", x: s.x, y: s.y, r: 520, c: "#fafafa", until: t + 0.6, from: t });
         this.say("🚶 Dắt bộ qua đèo!");
@@ -1288,70 +1301,67 @@ export class Game {
       b.cd += 1;
       const dmg = damageOf(b.lvl);
       const face = b.face ?? UP;
-      const shot = (f: Foe, x1 = s.x + Math.cos(face) * 13, y1 = s.y - 3 + Math.sin(face) * 13) =>
-        this.fx.push({
-          k: "bolt",
-          x1,
-          y1,
-          x2: f.x,
-          y2: f.y,
-          c: ride.bg,
-          from: t,
-          until: t + Math.min(0.3, Math.hypot(f.x - x1, f.y - y1) / BOLT_SPEED),
-          r: 1.8 + b.lvl * 0.22,
-        });
+      const ox = s.x + Math.cos(face) * 13;
+      const oy = s.y - 3 + Math.sin(face) * 13;
+      /**
+       * A shot: it flies (homing) from (x1, y1) to the foe, leaving `after` s from now, and does its harm as it lands.
+       * Answers when it lands (s from now).
+       */
+      const shot = (f: Foe, onHit: () => void, x1 = ox, y1 = oy, after = 0) => {
+        const land = after + Math.min(BOLT_MAX, Math.hypot(f.x - x1, f.y - y1) / BOLT_SPEED);
+        this.fx.push({ k: "bolt", x1, y1, x2: f.x, y2: f.y, to: f, c: ride.bg, from: t + after, until: t + land, r: 1.8 + b.lvl * 0.22 });
+        this.pending.push({ at: t + land, run: onHit });
+        return land;
+      };
       switch (b.lvl) {
         case 2:
-          shot(target);
-          this.hurt(target, dmg);
-          if (this.rng() < 0.15) this.hurt(target, dmg);
+          shot(target, () => {
+            this.hurt(target, dmg);
+            if (this.rng() < 0.15) this.hurt(target, dmg);
+          });
           break;
         case 4:
-          shot(target);
-          target.mark = t + 3;
-          this.hurt(target, dmg);
+          shot(target, () => {
+            target.mark = this.t + 3;
+            this.hurt(target, dmg);
+          });
           break;
         case 6:
-        case 8: {
-          shot(target);
-          const slowF = b.lvl === 8 ? 0.4 : 0.3;
-          for (const f of this.foes)
-            if (!f.dead && Math.hypot(f.x - target.x, f.y - target.y) <= 55) {
-              f.slow = t + 2;
-              f.slowF = Math.max(f.slow > t ? f.slowF : 0, slowF);
-              this.hurt(f, dmg, b.lvl === 8);
-            }
-          this.fx.push({ k: "ring", x: target.x, y: target.y, r: 55, c: "#92400e", until: t + 0.25, from: t });
+        case 8:
+          shot(target, () => {
+            // the mud lands where the foe is now: all round it slowed and hurt
+            const now = this.t;
+            const slowF = b.lvl === 8 ? 0.4 : 0.3;
+            for (const f of this.foes)
+              if (!f.dead && Math.hypot(f.x - target.x, f.y - target.y) <= 55) {
+                f.slowF = Math.max(f.slow > now ? f.slowF : 0, slowF);
+                f.slow = now + 2;
+                this.hurt(f, dmg, b.lvl === 8);
+              }
+            this.fx.push({ k: "ring", x: target.x, y: target.y, r: 55, c: "#92400e", until: now + 0.25, from: now });
+          });
           break;
-        }
-        case 11: {
-          const line = near.sort((a, c) => c.d - a.d).slice(0, 3);
-          for (const f of line) {
-            shot(f);
-            this.hurt(f, dmg);
-          }
+        case 11:
+          for (const f of near.sort((a, c) => c.d - a.d).slice(0, 3)) shot(f, () => this.hurt(f, dmg));
           break;
-        }
         case 12: {
+          // it bounces on: each hop leaves as the last one lands
           let from = target;
           const hit = new Set<Foe>([target]);
-          shot(target);
-          this.hurt(target, dmg);
+          let after = shot(target, () => this.hurt(target, dmg));
           for (let k = 0; k < 3; k++) {
             const next = this.foes
               .filter((f) => !hit.has(f) && !f.dead && Math.hypot(f.x - from.x, f.y - from.y) < 90)
               .sort((a, c) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(c.x - from.x, c.y - from.y))[0];
             if (!next) break;
-            shot(next, from.x, from.y);
-            this.hurt(next, dmg);
+            after = shot(next, () => this.hurt(next, dmg), from.x, from.y, after);
             hit.add(next);
             from = next;
           }
           break;
         }
         default:
-          shot(target);
-          this.hurt(target, dmg);
+          shot(target, () => this.hurt(target, dmg));
       }
     });
     this.foes = this.foes.filter((f) => !f.dead);
