@@ -331,16 +331,262 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** Each chapter's land: its colours, and what grows on it. */
-const LANDS: Record<number, { top: string; bottom: string; road: string; deco: "pine" | "terrace" | "rock" }> = {
+const LANDS: Record<number, { top: string; bottom: string; road: string; deco: "pine" | "terrace" | "rock" | "forest" }> = {
   1: { top: "#1e3b2c", bottom: "#2f5a3b", road: "#6b5844", deco: "pine" },
   2: { top: "#244238", bottom: "#46714a", road: "#74624b", deco: "terrace" },
   3: { top: "#34393f", bottom: "#4f5a52", road: "#6f6658", deco: "rock" },
   4: { top: "#3b2f2a", bottom: "#5b4a3a", road: "#6b5844", deco: "pine" },
 };
+/** The endless road's own land: a forest, thick with trees (it is looked at for a long time). */
+const FOREST = { top: "#1f3527", bottom: "#355a35", road: "#6b5844", deco: "forest" as const };
+
+/** A plane or a bird crossing the map, seen from above (Bốc Đầu's: the white plane with its red stripe, the dark bird). */
+type Flyer = { k: "plane" | "bird"; x: number; y: number; vx: number; vy: number; ph: number };
+
+/**
+ * The sky over the endless road: now and then (every 10–22 s) a little plane, or a flock of birds, across it; moved
+ * by `dt` (real s: 0 while paused) and drawn over everything, each with its shadow on the ground below.
+ */
+function flyBy(ctx: CanvasRenderingContext2D, sky: { list: Flyer[]; next: number }, now: number, dt: number) {
+  if (!sky.next) sky.next = now + 6;
+  if (dt > 0 && now >= sky.next) {
+    sky.next = now + 10 + Math.random() * 12;
+    const ltr = Math.random() < 0.5;
+    const y0 = 40 + Math.random() * (H - 80);
+    const y1 = Math.min(H - 20, Math.max(20, y0 + (Math.random() - 0.5) * 240));
+    const plane = Math.random() < 0.35;
+    const speed = plane ? 75 : 48;
+    const [x0, x1] = ltr ? [-40, W + 40] : [W + 40, -40];
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const [vx, vy] = [((x1 - x0) / len) * speed, ((y1 - y0) / len) * speed];
+    if (plane) sky.list.push({ k: "plane", x: x0, y: y0, vx, vy, ph: 0 });
+    else
+      for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) {
+        // a loose V behind the first
+        const back = i * 12;
+        const side = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 9;
+        const [ux, uy] = [vx / speed, vy / speed];
+        sky.list.push({ k: "bird", x: x0 - ux * back - uy * side, y: y0 - uy * back + ux * side, vx, vy, ph: Math.random() * 6 });
+      }
+  }
+  for (const f of sky.list) {
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+  }
+  sky.list = sky.list.filter((f) => f.x > -80 && f.x < W + 80 && f.y > -80 && f.y < H + 80);
+  for (const f of sky.list) {
+    const a = Math.atan2(f.vy, f.vx);
+    for (const shadow of [true, false]) {
+      ctx.save();
+      ctx.translate(f.x + (shadow ? (f.k === "plane" ? 18 : 10) : 0), f.y + (shadow ? (f.k === "plane" ? 26 : 14) : 0));
+      ctx.rotate(a);
+      if (shadow) ctx.globalAlpha = 0.18;
+      if (f.k === "plane") drawPlaneTop(ctx, now, shadow);
+      else drawBirdTop(ctx, now + f.ph, shadow);
+      ctx.restore();
+    }
+  }
+}
+/** The little plane from above, nose to +x: its white body and red stripe, the wings, the tail, the spinning propeller. */
+function drawPlaneTop(ctx: CanvasRenderingContext2D, t: number, shadow: boolean) {
+  const c = (col: string) => (shadow ? "#000" : col);
+  ctx.fillStyle = c("#cbd5e1"); // the wings, and the tail's
+  ctx.beginPath();
+  ctx.moveTo(4, -2);
+  ctx.lineTo(-2, -20);
+  ctx.lineTo(-7, -20);
+  ctx.lineTo(-5, -2);
+  ctx.lineTo(-5, 2);
+  ctx.lineTo(-7, 20);
+  ctx.lineTo(-2, 20);
+  ctx.lineTo(4, 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-15, -1);
+  ctx.lineTo(-19, -8);
+  ctx.lineTo(-21, -8);
+  ctx.lineTo(-20, 0);
+  ctx.lineTo(-21, 8);
+  ctx.lineTo(-19, 8);
+  ctx.lineTo(-15, 1);
+  ctx.fill();
+  ctx.fillStyle = c("#f8fafc"); // the body
+  ctx.beginPath();
+  ctx.ellipse(-3, 0, 17, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (shadow) return;
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.fillStyle = "#ef4444"; // the red stripe along it, and on the wing tips
+  ctx.fillRect(-16, -0.8, 24, 1.6);
+  ctx.fillRect(-6.5, -20, 4, 2.5);
+  ctx.fillRect(-6.5, 17.5, 4, 2.5);
+  ctx.fillStyle = "#38bdf8"; // the cockpit
+  ctx.beginPath();
+  ctx.ellipse(6, 0, 3.2, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(31,41,55,0.8)"; // the propeller, a blur turning
+  ctx.lineWidth = 1.6;
+  const blade = Math.abs(Math.sin(t * 40)) * 6 + 1.5;
+  ctx.beginPath();
+  ctx.moveTo(14.5, -blade);
+  ctx.lineTo(14.5, blade);
+  ctx.stroke();
+}
+/** A bird from above, head to +x: dark, outlined in white, its wings beating. */
+function drawBirdTop(ctx: CanvasRenderingContext2D, t: number, shadow: boolean) {
+  const flap = 0.45 + Math.abs(Math.sin(t * 9)) * 0.55; // how far the wings reach out
+  const wings = () => {
+    ctx.beginPath();
+    ctx.moveTo(-6, -11 * flap);
+    ctx.quadraticCurveTo(-1, -5 * flap, 1, 0);
+    ctx.quadraticCurveTo(-1, 5 * flap, -6, 11 * flap);
+    ctx.stroke();
+  };
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (!shadow) {
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 3.4;
+    wings();
+  }
+  ctx.strokeStyle = shadow ? "#000" : "#1f2937";
+  ctx.lineWidth = 1.8;
+  wings();
+  ctx.fillStyle = shadow ? "#000" : "#1f2937";
+  ctx.beginPath();
+  ctx.ellipse(-1, 0, 4.5, 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (shadow) return;
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath();
+  ctx.moveTo(3, -1);
+  ctx.lineTo(6, 0);
+  ctx.lineTo(3, 1);
+  ctx.fill();
+}
+
+/**
+ * A forest round the road (the endless road's land): grass tufts and flowers, rocks, bushes, then trees, round ones
+ * and pines, each with a shadow, back to front; none on the road or the parking spots.
+ */
+function drawForest(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number) {
+  const pts: [number, number][] = [];
+  for (let d = 0; d <= m.len; d += 8) pts.push(posAt(m, d));
+  const clear = (x: number, y: number, r: number) =>
+    !pts.some(([px, py]) => Math.hypot(px - x, py - y) < 17 + r) &&
+    !m.slots.some((s) => Math.abs(s.x - x) < 25 + r && Math.abs(s.y - y) < 22 + r);
+  // the ground: patches of lighter grass, tufts, little flowers
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = "rgba(132,204,22,0.07)";
+    ctx.beginPath();
+    ctx.ellipse(rnd() * W, rnd() * H, 18 + rnd() * 26, 8 + rnd() * 12, rnd() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    if (!clear(x, y, 0)) continue;
+    if (i % 4 === 0) {
+      ctx.fillStyle = ["#fde047", "#f9a8d4", "#f8fafc", "#c4b5fd"][(i % 16) >> 2];
+      ctx.beginPath();
+      ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = "rgba(163,230,53,0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - 2, y);
+      ctx.lineTo(x - 3, y - 3);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - 4);
+      ctx.moveTo(x + 2, y);
+      ctx.lineTo(x + 3, y - 3);
+      ctx.stroke();
+    }
+  }
+  // what stands: placed, then drawn from the back (top) to the front
+  type Thing = { x: number; y: number; k: "tree" | "pine" | "bush" | "rock"; s: number };
+  const things: Thing[] = [];
+  for (let i = 0; i < 1500 && things.length < 220; i++) {
+    const x = rnd() * W;
+    const y = rnd() * (H + 10);
+    const pick = rnd();
+    const k: Thing["k"] = pick < 0.38 ? "tree" : pick < 0.7 ? "pine" : pick < 0.9 ? "bush" : "rock";
+    const s = 0.75 + rnd() * 0.6;
+    if (!clear(x, y, (k === "tree" ? 4 : 2) * s)) continue;
+    things.push({ x, y, k, s });
+  }
+  things.sort((a, b) => a.y - b.y);
+  for (const { x, y, k, s } of things) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = "rgba(0,0,0,0.25)"; // the shadow, to the lower right
+    ctx.beginPath();
+    ctx.ellipse(3, 2, k === "tree" ? 10 : k === "pine" ? 7 : 6, k === "tree" ? 4.5 : 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (k === "tree") {
+      ctx.fillStyle = "#4a3222";
+      ctx.fillRect(-1.5, -4, 3, 5);
+      for (const [cx, cy, r, c] of [
+        [0, -10, 9, "#166534"],
+        [-5, -7, 6, "#15803d"],
+        [5, -7, 6, "#15803d"],
+        [-2, -13, 4.5, "#22c55e"],
+      ] as const) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (k === "pine") {
+      ctx.fillStyle = "#3f2a1d";
+      ctx.fillRect(-1, -2, 2, 3);
+      for (const [w, top, c] of [
+        [7, -9, "#14532d"],
+        [5.5, -13, "#166534"],
+        [4, -16.5, "#1d7a3e"],
+      ] as const) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(0, top - 5);
+        ctx.lineTo(-w, top + 6);
+        ctx.lineTo(w, top + 6);
+        ctx.fill();
+      }
+    } else if (k === "bush") {
+      ctx.fillStyle = "#166534";
+      for (const [cx, r] of [
+        [-3, 3.5],
+        [3, 3.5],
+        [0, 4.5],
+      ] as const) {
+        ctx.beginPath();
+        ctx.arc(cx, -3, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#ef4444"; // berries
+      ctx.fillRect(-2, -5, 1.2, 1.2);
+      ctx.fillRect(2, -3, 1.2, 1.2);
+    } else {
+      ctx.fillStyle = "#78716c";
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 5, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#a8a29e";
+      ctx.beginPath();
+      ctx.ellipse(-1, -3, 2.5, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
 
 /** The map, drawn once: the land, the road, the parking spots, the tent. */
 function drawMap(m: MapDef, scale: number, chapter: number): HTMLCanvasElement {
-  const land = LANDS[chapter] ?? LANDS[1];
+  const land = m === MAPS.C ? FOREST : (LANDS[chapter] ?? LANDS[1]);
   const c = document.createElement("canvas");
   c.width = W * scale;
   c.height = H * scale;
@@ -366,7 +612,8 @@ function drawMap(m: MapDef, scale: number, chapter: number): HTMLCanvasElement {
       ctx.stroke();
     }
   }
-  for (let i = 0; i < 70; i++) {
+  if (land.deco === "forest") drawForest(ctx, m, rnd);
+  for (let i = 0; i < (land.deco === "forest" ? 0 : 70); i++) {
     const x = rnd() * W;
     const y = rnd() * H;
     if (land.deco === "rock") {
@@ -1385,6 +1632,8 @@ export default function ThuDeoGame({
   const face = useRef<HTMLImageElement | null>(null);
   const bgs = useRef(new Map<string, HTMLCanvasElement>());
   const drag = useRef<Drag | null>(null);
+  /** The planes and birds crossing the endless road now and then (looks only). */
+  const flyers = useRef<{ list: Flyer[]; next: number }>({ list: [], next: 0 });
   /** A ride let go on a 2 cẳng, waiting for "eat or swap?" (the game stands still meanwhile). */
   const [ask, setAsk] = useState<{ from: number; to: number } | null>(null);
   const askRef = useRef<{ from: number; to: number } | null>(null);
@@ -1692,6 +1941,7 @@ export default function ThuDeoGame({
         return;
       }
       drawGame(ctx, g, bg, thumbs.current, drag.current, infoRef.current, face.current);
+      if (g.level.endless) flyBy(ctx, flyers.current, now / 1000, playing && !pausedRef.current ? dt : 0);
       if (now - lastHud > 120) {
         lastHud = now;
         // (the rest left, in real seconds: the game runs at PACE × the speed)
@@ -2016,13 +2266,13 @@ export default function ThuDeoGame({
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Ở Đèo vô tận có nút{" "}
               <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 19 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
-              hơn); đạn 2 cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 10 bá khí (đã đăng nhập); hai 2 cẳng cùng số sao ghép thêm 1
-              sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn
-              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn thường nữa mà cứ 1,2 giây 1 phát hạ
-              gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá <b>🚜 Máy cày</b>: cứ 5 giây phóng 1 tên lửa bom nguyên
-              tử, mọi quái mất 50% máu (dưới 50% thì chết ngay, quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1
-              xe lăn ngẫu nhiên), không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy
-              nửa số xăng.
+              hơn); đạn 2 cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 10 bá khí (đã đăng nhập), 2 cẳng ★1–★8 hạ gục còn 2% rơi ra 1
+              xe Exciter; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo
+              xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9
+              không bắn thường nữa mà cứ 1,2 giây 1 phát hạ gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá{" "}
+              <b>🚜 Máy cày</b>: cứ 5 giây phóng 1 tên lửa bom nguyên tử, mọi quái mất 50% máu (dưới 50% thì chết ngay, quái bị bom hạ có 5%
+              rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1 xe lăn ngẫu nhiên), không đẩy lùi, không lên thêm sao. Kéo vào ô trống
+              để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào

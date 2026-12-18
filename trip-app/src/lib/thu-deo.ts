@@ -161,7 +161,7 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô (mỗi quái bị đẩy tối đa 1 lần mỗi 7 giây, dính thêm trong lúc đó thì choáng 0,8 giây); đạn hạ gục quái: 65% nhặt được 15⛽, luôn được 10 bá khí (đã đăng nhập)",
+    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô (mỗi quái bị đẩy tối đa 1 lần mỗi 7 giây, dính thêm trong lúc đó thì choáng 0,8 giây); đạn hạ gục quái: 65% nhặt được 15⛽, luôn được 10 bá khí (đã đăng nhập); 2 cẳng 1–8 sao hạ gục còn 2% rơi ra 1 xe Exciter",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
@@ -243,6 +243,8 @@ export const SNIPE_BOSS = 18;
 export const SNIPE_DROP = 0.05;
 /** …and one the tractor's bomb takes down. */
 export const BOMB_DROP = 0.05;
+/** A 2 cẳng of 1–8 stars: how likely a foe its shot takes down leaves an Exciter behind. */
+export const EXCITER_DROP = 0.02;
 /** s the tractor's missile flies before its bomb goes off. */
 const MISSILE_FLIGHT = 0.6;
 /** A foe is pushed back by the 2 cẳng's sweep once in this many s at most (however many sweep). */
@@ -1078,18 +1080,18 @@ export class Game {
   }
 
   /**
-   * Maybe (`chance`) a foe taken down leaves a 2 cẳng (0 stars) behind: on a free spot (the field's, else the bench's);
+   * Maybe (`chance`) a foe taken down leaves a ride behind (a 2 cẳng of 0 stars, or `lvl`): on a free spot (the field's, else the bench's);
    * all full, in place of a Xe lăn at random (none: no 2 cẳng).
    */
-  private dropTop(f: Foe, chance: number) {
+  private dropTop(f: Foe, chance: number, lvl = TOP) {
     if (this.rng() >= chance) return false;
     const free = this.freeSlots();
     const pick = (xs: number[]) => xs[Math.floor(this.rng() * xs.length)];
     const chairs = [...Array(this.size).keys()].filter((i) => this.at(i)?.lvl === 1);
     const at = free.length ? pick(free) : (this.freeBench()[0] ?? (chairs.length ? pick(chairs) : undefined));
     if (at === undefined) return false;
-    this.put(at, this.newBike(TOP, 0));
-    this.fx.push({ k: "text", x: f.x, y: f.y - 26, text: "🎁 2 cẳng!", c: "#fde047", until: this.t + 1.2, from: this.t });
+    this.put(at, this.newBike(lvl, 0));
+    this.fx.push({ k: "text", x: f.x, y: f.y - 26, text: `🎁 ${RIDES[lvl - 1].name}!`, c: "#fde047", until: this.t + 1.2, from: this.t });
     return true;
   }
 
@@ -1530,7 +1532,9 @@ export class Game {
       // it turns to aim at that foe (and keeps its heading when there's none; a ghost doesn't move)
       if (!b.ghost) {
         const seen = inRange(s, ride.range);
-        if (seen.length) {
+        // the tractor aims at no one: it faces the middle of the map, where its missiles fall
+        if (b.lvl === TOP && (b.star ?? 0) >= STAR_MAX) b.aim = Math.atan2(H / 2 - s.y, W / 2 - s.x);
+        else if (seen.length) {
           const tg = pick(seen);
           b.aim = Math.atan2(tg.y - s.y, tg.x - s.x);
           aimed.set(tg, (aimed.get(tg) ?? 0) + 1);
@@ -1713,7 +1717,14 @@ export class Game {
           shot(target, () => {
             const alive = !target.dead;
             this.hurt(target, dmg);
-            if (b.lvl === TOP && alive && target.dead) this.loot(target);
+            if (b.lvl === TOP && alive && target.dead) {
+              this.loot(target);
+              // a 2 cẳng of 1–8 stars: now and then an Exciter left behind
+              if ((b.star ?? 0) >= 1 && this.dropTop(target, EXCITER_DROP, TOP - 1)) {
+                this.say("🎁 Rơi ra 1 xe Exciter!");
+                this.sound("up");
+              }
+            }
           });
       }
     });
