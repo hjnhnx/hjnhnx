@@ -92,8 +92,8 @@ export async function motoUnlock(ride: string): Promise<WalletResult> {
 }
 
 /**
- * Thủ Đèo: a boss's first fall pays bá khí, once. Only to someone whose story score on the board (checked
- * there against the time played) could hold that level won: every level won scores at least 1,000.
+ * Thủ Đèo: a boss's first fall pays bá khí, once. Only to someone the server knows has won that level (the
+ * levels won, kept unshown, checked there against the time played).
  */
 export async function thudeoBossReward(boss: string): Promise<{ coins: number; gained: number } | { error: string }> {
   const user = await requireUser();
@@ -101,7 +101,7 @@ export async function thudeoBossReward(boss: string): Promise<{ coins: number; g
   const gain = BOSS_REWARD[boss as FoeKind];
   if (!level || !gain) return { error: "Không có trùm này" };
   const best = (await soloBests("thudeo", undefined, "man")).find((r) => r.userId === user.id)?.best ?? 0;
-  if (best < level.n * 1000) return { error: "Chưa có điểm qua màn này trên bảng xếp hạng" };
+  if (best < level.n) return { error: "Chưa có điểm qua màn này trên bảng xếp hạng" };
   const out = await changeMotoWallet(user.id, (w) =>
     w.td?.includes(boss) ? "Đã nhận thưởng trùm này rồi" : { ...w, coins: w.coins + gain, td: [...(w.td ?? []), boss] },
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
 import { thudeoBossReward } from "@/app/actions/moto";
+import Avatar from "@/components/Avatar";
 import { Button } from "@/components/ui";
 import { bikeThumb } from "@/lib/bike-thumb";
 import { drawBike, drawKimAnh } from "@/lib/moto-draw";
@@ -17,6 +18,7 @@ import {
   type FoeKind,
   LIGHT,
   damageOf,
+  bikeDamage,
   FOES,
   Game,
   H,
@@ -27,6 +29,7 @@ import {
   posAt,
   rangeLabel,
   RIDES,
+  TOP,
   type Snapshot,
   type Speaker,
   starsFor,
@@ -48,22 +51,34 @@ const PACE = 0.64; // the whole game runs slower than its clock (×1 and ×2 ali
 const TOTAL_LEVELS = 20;
 
 /**
- * `endless`: the most waves held on the endless road (`endlessMs`: that run's time); `claimed`: the bosses whose
+ * `kills`: the endless road's best points (`killsMs`: that run's time); `claimed`: the bosses whose
  * bá khí this phone already took (the server keeps the real list, and pays each once).
  */
 type Progress = {
   stars: number[];
   scores: number[];
   ms: number[];
-  endless?: number;
-  endlessMs?: number;
+  /** The endless road's best (1 a foe, 10 a boss; the waves it once kept are left behind). */
+  kills?: number;
+  killsMs?: number;
   claimed?: string[];
   snap?: Snapshot & { ms: number };
 };
 const STORY = "man"; // the boards: the story's levels, and the endless road
 const ENDLESS_BOARD = "votan";
 type Screen = "menu" | "story" | "army" | "play" | "end";
-type Hud = { fuel: number; hp: number; wave: number; cost: number; can: boolean; next: number; light: string | null; run: boolean };
+type Hud = {
+  fuel: number;
+  hp: number;
+  wave: number;
+  cost: number;
+  can: boolean;
+  merge: boolean;
+  score: number;
+  next: number;
+  light: string | null;
+  run: boolean;
+};
 
 const SPEAKERS: Record<Speaker, { name: string; img?: string }> = {
   vinh: { name: "Vinh", img: "/game/vinh.jpg" },
@@ -87,7 +102,7 @@ const FOE_INFO: [FoeKind, string][] = [
   ],
   [
     "chet",
-    `trùm màn 15: đánh dấu 💀 một xe, ${DOOM} giây sau xe đó hoá ma tới hết đợt, trừ khi đem ghép hoặc bán. Còn nửa máu thì tách ra 3 hồn ma 👻.`,
+    `trùm màn 15: đánh dấu 💀 một xe (chỉ xe từ Rebel 300 trở xuống), ${DOOM} giây sau xe đó hoá ma tới hết đợt, trừ khi đem ghép hoặc bán. Còn nửa máu thì tách ra 3 hồn ma 👻.`,
   ],
   [
     "kimanh",
@@ -103,6 +118,31 @@ const emptyProgress = (): Progress => ({
   ms: Array(TOTAL_LEVELS).fill(0),
 });
 const totalOf = (p: Progress) => p.scores.reduce((a, b) => a + b, 0);
+/** How many of the story's levels are won (they open one after another). */
+const wonOf = (p: Progress) => p.stars.slice(0, TOTAL_LEVELS).filter((s) => s > 0).length;
+
+/** Someone else, and how many levels they've won (on the map at the next one). */
+export type Climber = { id: string; name: string; avatarUrl: string; won: number };
+
+/** The faces on a level of the map: a few, overlapping, and how many more. */
+function Faces({ people }: { people: Climber[] }) {
+  if (!people.length) return null;
+  const shown = people.slice(0, 3);
+  return (
+    <span className="pointer-events-none absolute -bottom-2 left-1/2 flex -translate-x-1/2 items-center -space-x-1.5">
+      {shown.map((c) => (
+        <span key={c.id} title={c.name} className={`rounded-full ring-2 ${c.id === "me" ? "ring-ember" : "ring-bg"}`}>
+          <Avatar url={c.avatarUrl} size={18} alt={c.name} />
+        </span>
+      ))}
+      {people.length > 3 && (
+        <span className="z-10 rounded-full bg-raised px-1 text-[9px] font-bold leading-[18px] text-ink ring-2 ring-bg">
+          +{people.length - 3}
+        </span>
+      )}
+    </span>
+  );
+}
 
 function useSounds() {
   const ctx = useRef<AudioContext | null>(null);
@@ -552,16 +592,9 @@ function armyOf(level: LevelDef) {
 
 /**
  * Before a level: its foes lined up on the darkened map, row by kind (a few of each, standing about, and how many),
- * the boss big in front (the last one a shadow till she's beaten).
+ * the boss big in front (the last one shown too: level 19 already named her).
  */
-function drawArmy(
-  ctx: CanvasRenderingContext2D,
-  bg: HTMLCanvasElement,
-  level: LevelDef,
-  t: number,
-  secret: boolean,
-  face: HTMLImageElement | null,
-) {
+function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: LevelDef, t: number, face: HTMLImageElement | null) {
   ctx.drawImage(bg, 0, 0, W, H);
   ctx.fillStyle = "rgba(2,6,23,0.62)";
   ctx.fillRect(0, 0, W, H);
@@ -607,24 +640,14 @@ function drawArmy(
     ctx.save();
     ctx.translate(W / 2, by);
     ctx.scale(1.7, 1.7);
-    if (boss === "kimanh" && secret) {
-      // a shadow, and a question
-      ctx.fillStyle = "#0b0b0f";
-      ctx.beginPath();
-      ctx.ellipse(0, -6, 11, 17, 0, 0, Math.PI * 2);
-      ctx.arc(0, -30, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#f472b6";
-      ctx.font = "bold 14px sans-serif";
-      ctx.fillText("?", 0, -29);
-    } else if (boss === "den") drawLight(ctx, 0, 0, t, ["green", "yellow", "red"][Math.floor(t / 1.2) % 3], false);
+    if (boss === "den") drawLight(ctx, 0, 0, t, ["green", "yellow", "red"][Math.floor(t / 1.2) % 3], false);
     else if (boss === "chet") drawDeath(ctx, 0, 0, t, false, false);
     else if (boss === "kimanh") drawBossKA(ctx, t, 1, true, false, false, face);
     else drawCat(ctx, 0, 0, t, false, false, false);
     ctx.restore();
     ctx.fillStyle = "#fecaca";
     ctx.font = "bold 13px sans-serif";
-    ctx.fillText(`⚠️ Trùm: ${boss === "kimanh" && secret ? "???" : FOES[boss].name}`, W / 2, H - 80);
+    ctx.fillText(`⚠️ Trùm: ${FOES[boss].name}`, W / 2, H - 80);
   }
 }
 
@@ -781,7 +804,7 @@ function drawGame(
     slots.forEach((s, i) => {
       if (i === drag!.from) return;
       const b = g.bikes[i];
-      if (b && b.lvl !== dragged.lvl) return;
+      if (b && (b.lvl !== dragged.lvl || (b.lvl === TOP && (b.star ?? 0) !== (dragged.star ?? 0)))) return;
       roundRect(ctx, s.x - 25, s.y - 22, 50, 44, 9);
       ctx.fillStyle = b ? "rgba(74,222,128,0.45)" : "rgba(255,255,255,0.14)";
       ctx.fill();
@@ -819,7 +842,25 @@ function drawGame(
     ctx.globalAlpha = lifted ? 0.35 : 1;
     ctx.fillStyle = ride.fg;
     ctx.font = "bold 7.5px sans-serif";
-    ctx.fillText(ride.name, 0, 16, 44);
+    ctx.fillText(b.star ? `${ride.name} ★${b.star}` : ride.name, 0, 16, 44);
+    if (b.star) {
+      // a gold star badge on the corner, the count in it
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rr = k % 2 ? 4 : 9;
+        ctx.lineTo(18 + Math.cos(a) * rr, -15 + Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#422006";
+      ctx.font = "bold 7px sans-serif";
+      ctx.fillText(String(b.star), 18, -14);
+    }
     if (b.ghost) {
       ctx.fillStyle = "rgba(30,27,75,0.6)";
       roundRect(ctx, -24, -21, 48, 42, 8);
@@ -1084,29 +1125,49 @@ function drawGame(
 
 // ---------- the page ----------
 
-/** `bestStory`, `bestEndless`: my bests on the boards (0 as a guest), to send what was played offline. */
+/**
+ * `bestStory`: the levels I've won, as the server knows (it keeps that, unshown: for the map and the bosses' bá khí);
+ * `bestEndless`: my endless road best (0 as a guest), to send what was played offline. `climbers`: the others, and `me`
+ * my avatar, shown on the map at the level each one is on.
+ */
 export default function ThuDeoGame({
   guest,
   bestStory = 0,
   bestEndless = 0,
+  climbers = [],
+  me,
 }: {
   guest: boolean;
   bestStory?: number;
   bestEndless?: number;
+  climbers?: Climber[];
+  me?: string;
 }) {
+  const sentStory = useRef(bestStory);
   const sound = useSounds();
   const [progress, setProgress] = useState<Progress>(emptyProgress);
   const [screen, setScreen] = useState<Screen>("menu");
   const [levelN, setLevelN] = useState(1);
   const [lines, setLines] = useState<{ list: [Speaker, string][]; i: number; then: Screen }>({ list: [], i: 0, then: "play" });
-  const [hud, setHud] = useState<Hud>({ fuel: 0, hp: TENT_HP, wave: 0, cost: 10, can: false, next: 0, light: null, run: false });
+  const [hud, setHud] = useState<Hud>({
+    fuel: 0,
+    hp: TENT_HP,
+    wave: 0,
+    cost: 10,
+    can: false,
+    merge: false,
+    score: 0,
+    next: 0,
+    light: null,
+    run: false,
+  });
   const [speed, setSpeed] = useState(1);
   const [paused, setPaused] = useState(false);
   const [toast, setToast] = useState("");
   const [info, setInfo] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [overBin, setOverBin] = useState(false);
-  const [end, setEnd] = useState<{ win: boolean; hp: number; wave: number; best: boolean } | null>(null);
+  const [end, setEnd] = useState<{ win: boolean; hp: number; wave: number; best: boolean; score?: number } | null>(null);
   const [result, setResult] = useState<SoloResult | null>(null);
   /** Bá khí just paid for a boss (on the end card), or for bosses beaten earlier (on the map). */
   const [reward, setReward] = useState<{ gained: number; coins: number } | null>(null);
@@ -1130,7 +1191,7 @@ export default function ThuDeoGame({
   useEffect(() => {
     progressRef.current = progress;
     infoRef.current = info;
-    speedRef.current = speed;
+    speedRef.current = Math.min(speed, maxSpeed);
     pausedRef.current = paused;
   });
 
@@ -1159,15 +1220,17 @@ export default function ThuDeoGame({
     }, 0);
     if (guest || !navigator.onLine) return;
     void (async () => {
-      const total = totalOf(p);
-      if (total > bestStory)
-        await submitSoloScore(
+      const won = wonOf(p);
+      if (won > sentStory.current) {
+        const r = await submitSoloScore(
           "thudeo",
-          total,
+          won,
           p.ms.reduce((a, b) => a + b, 0),
           STORY,
         ).catch(() => null);
-      if ((p.endless ?? 0) > bestEndless) await submitSoloScore("thudeo", p.endless!, p.endlessMs ?? 0, ENDLESS_BOARD).catch(() => null);
+        if (r && !("error" in r)) sentStory.current = won;
+      }
+      if ((p.kills ?? 0) > bestEndless) await submitSoloScore("thudeo", p.kills!, p.killsMs ?? 0, ENDLESS_BOARD).catch(() => null);
       let gained = 0;
       for (const l of LEVELS)
         if (l.boss && !l.endless && p.stars[l.n - 1] > 0 && !p.claimed?.includes(l.boss)) gained += (await claim(l.boss))?.gained ?? 0;
@@ -1204,6 +1267,12 @@ export default function ThuDeoGame({
   };
 
   const unlocked = (n: number) => n === 1 || progress.stars[n - 2] > 0;
+  /** Who is on level n (the one after the last they won; all 20 won: on the endless road), me first. */
+  const at = (n: number) => {
+    const on = (won: number) => Math.min(won + 1, ENDLESS.n) === n;
+    const mine = !guest && on(wonOf(progress)) ? [{ id: "me", name: "Bạn", avatarUrl: me ?? "", won: 0 }] : [];
+    return [...mine, ...climbers.filter((c) => on(c.won))];
+  };
 
   /** A level, from its start (or from the wave it was left at). */
   const open = (n: number, resume?: Snapshot & { ms: number }) => {
@@ -1241,14 +1310,14 @@ export default function ThuDeoGame({
       const p = { ...progressRef.current, snap: undefined };
       let best = false;
       if (g.level.endless) {
-        const held = g.wave - 1;
-        best = held > (p.endless ?? 0);
+        const held = g.score;
+        best = held > (p.kills ?? 0);
         if (best) {
-          p.endless = held;
-          p.endlessMs = Math.round(playMs.current);
+          p.kills = held;
+          p.killsMs = Math.round(playMs.current);
         }
         store(p);
-        setEnd({ win: false, hp: g.hp, wave: g.wave, best });
+        setEnd({ win: false, hp: g.hp, wave: g.wave, best, score: g.score });
         sound("lose");
         setScreen("end");
         if (best && held > 0 && !guest) {
@@ -1276,26 +1345,25 @@ export default function ThuDeoGame({
         setLines({ list: g.level.outro, i: 0, then: "end" });
         setScreen("story");
       } else setScreen("end");
-      // the total of the best of every level, on the boards; then a boss's first fall pays bá khí
+      // how far I've got, to the server (unshown: the map, and the bosses' bá khí); then a boss's first fall pays bá khí
       const boss = win && !guest ? g.level.boss : undefined;
       const payBoss = () => {
         if (boss && !progressRef.current.claimed?.includes(boss)) void claim(boss).then((r) => r && setReward(r));
       };
-      if (win && best && !guest) {
-        setSaving(true);
+      const won = wonOf(p);
+      if (win && !guest && won > sentStory.current)
         submitSoloScore(
           "thudeo",
-          totalOf(p),
+          won,
           p.ms.reduce((a, b) => a + b, 0),
           STORY,
         )
           .then((r) => {
-            setResult(r);
+            if (!("error" in r)) sentStory.current = won;
             payBoss();
           })
-          .catch((e: unknown) => setResult({ error: `Không lưu được (${e instanceof Error ? e.message : "mất mạng?"})` }))
-          .finally(() => setSaving(false));
-      } else payBoss();
+          .catch(() => null);
+      else payBoss();
     },
     [guest, sound, claim],
   );
@@ -1353,7 +1421,7 @@ export default function ThuDeoGame({
       const k = cv.width / W;
       ctx.setTransform(k, 0, 0, k, 0, 0);
       if (army) {
-        drawArmy(ctx, bg, g.level, now / 1000, !progressRef.current.stars[19], face.current);
+        drawArmy(ctx, bg, g.level, now / 1000, face.current);
         raf = requestAnimationFrame(frame);
         return;
       }
@@ -1371,6 +1439,8 @@ export default function ThuDeoGame({
           wave: g.wave,
           cost: g.cost(),
           can: g.canSummon(),
+          merge: g.canMergeAll(),
+          score: g.score,
           next,
           light: g.light,
           run: g.runRed,
@@ -1380,6 +1450,8 @@ export default function ThuDeoGame({
           o.hp === h.hp &&
           o.wave === h.wave &&
           o.can === h.can &&
+          o.merge === h.merge &&
+          o.score === h.score &&
           o.next === h.next &&
           o.light === h.light &&
           o.run === h.run
@@ -1464,6 +1536,12 @@ export default function ThuDeoGame({
     if (g.summon() < 0) flash(g.freeSlots().length ? "Không đủ xăng ⛽" : "Bãi đã kín chỗ: ghép hoặc bán bớt xe");
   };
 
+  const mergeAll = () => {
+    const g = game.current;
+    if (!g || paused) return;
+    if (g.mergeAll()) setInfo(null);
+  };
+
   const sellInfo = () => {
     const g = game.current;
     if (!g || info === null) return;
@@ -1492,6 +1570,8 @@ export default function ThuDeoGame({
   }, [full]);
 
   const level = LEVELS[levelN - 1];
+  const maxSpeed = level.endless ? 3 : 2; // (the endless road may run ×3)
+  const shownSpeed = Math.min(speed, maxSpeed);
   const g = game.current;
   const infoBike = info !== null && g ? g.bikes[info] : null;
   const total = totalOf(progress);
@@ -1538,7 +1618,7 @@ export default function ThuDeoGame({
                 <p className="text-xs text-dim">{ch.where}</p>
               </div>
               {levels.length ? (
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-5 gap-x-1.5 gap-y-3 pb-1">
                   {levels.map((l) => {
                     const ok = unlocked(l.n);
                     const st = progress.stars[l.n - 1];
@@ -1547,13 +1627,14 @@ export default function ThuDeoGame({
                         key={l.n}
                         disabled={!ok || !thumbUrls.length}
                         onClick={() => open(l.n)}
-                        className={`flex aspect-square flex-col items-center justify-center rounded-xl text-center ring-1 ${
+                        className={`relative flex aspect-square flex-col items-center justify-center rounded-xl text-center ring-1 ${
                           ok ? "bg-bg ring-gold/40 active:scale-95" : "bg-bg/40 ring-line"
                         }`}
                       >
                         <span className="text-lg font-black leading-none text-ink">{ok ? l.n : "🔒"}</span>
                         <span className="text-[9px] leading-tight text-dim">{l.boss ? `${FOES[l.boss].icon} Trùm` : ""}</span>
                         <span className="text-[10px] leading-none">{ok ? "⭐".repeat(st) + "☆".repeat(3 - st) : ""}</span>
+                        <Faces people={at(l.n)} />
                       </button>
                     );
                   })}
@@ -1570,12 +1651,15 @@ export default function ThuDeoGame({
           onClick={() => open(ENDLESS.n)}
           className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-gold/40 disabled:opacity-55 disabled:ring-line"
         >
-          <span className="text-3xl">{unlocked(ENDLESS.n) ? "♾️" : "🔒"}</span>
+          <span className="relative text-3xl">
+            {unlocked(ENDLESS.n) ? "♾️" : "🔒"}
+            <Faces people={at(ENDLESS.n)} />
+          </span>
           <span className="flex-1">
             <span className="block text-sm font-bold text-gold">Đèo vô tận</span>
             <span className="block text-xs text-dim">
               {unlocked(ENDLESS.n)
-                ? `Quái tới mãi, cứ 10 đợt một trùm. Kỷ lục: ${progress.endless ? `${progress.endless} đợt` : "chưa có"}`
+                ? `Lều 1 máu, quái tới mãi. Quái 1 kill, trùm 10. Kỷ lục: ${progress.kills ? `${progress.kills.toLocaleString("vi-VN")} kill` : "chưa có"}`
                 : "Mở sau khi qua màn 20"}
             </span>
           </span>
@@ -1589,13 +1673,16 @@ export default function ThuDeoGame({
               , Đèn Đỏ {BOSS_REWARD.den?.toLocaleString("vi-VN")}, Thần Chết {BOSS_REWARD.chet?.toLocaleString("vi-VN")}, trùm cuối{" "}
               {BOSS_REWARD.kimanh?.toLocaleString("vi-VN")}.
             </li>
-            <li>Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu.</li>
+            <li>
+              Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
+            </li>
             <li>
               <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX.
             </li>
             <li>
-              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Kéo vào ô trống để dời chỗ, vào xe
-              khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> để ghép dồn
+              mọi cặp một lượt (xe mới đứng ô gần đường hơn); hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sức mạnh). Kéo vào ô trống
+              để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -1657,6 +1744,7 @@ export default function ThuDeoGame({
         {screen === "play" && (
           <>
             <span className="font-bold tabular-nums text-ember">❤️ {hud.hp}</span>
+            {level.endless && <span className="font-bold tabular-nums text-gold">💀 {hud.score}</span>}
             <span className="tabular-nums text-dim">
               Đợt {Math.max(1, hud.wave)}
               {level.endless ? "" : `/${WAVES}`}
@@ -1712,9 +1800,10 @@ export default function ThuDeoGame({
             <div className="min-w-0 flex-1 text-xs leading-snug">
               <p className="font-bold text-ink">
                 {RIDES[infoBike.lvl - 1].name} · bậc {infoBike.lvl}
+                {infoBike.star ? ` · ${infoBike.star} sao` : ""}
               </p>
               <p className="text-dim">
-                {damageOf(infoBike.lvl).toLocaleString("vi-VN")} sát thương/phát · {RIDES[infoBike.lvl - 1].rate.toLocaleString("vi-VN")}{" "}
+                {bikeDamage(infoBike).toLocaleString("vi-VN")} sát thương/phát · {RIDES[infoBike.lvl - 1].rate.toLocaleString("vi-VN")}{" "}
                 phát/giây · tầm {rangeLabel(RIDES[infoBike.lvl - 1].range)}
               </p>
               <p className="text-ink/85">
@@ -1797,9 +1886,10 @@ export default function ThuDeoGame({
               {level.endless ? (
                 <>
                   <p className="text-3xl">♾️⛺</p>
-                  <p className="text-xl font-black text-gold">Trụ được {Math.max(0, end.wave - 1)} đợt</p>
+                  <p className="text-xl font-black text-gold">{(end.score ?? 0).toLocaleString("vi-VN")} kill</p>
+                  <p className="text-sm text-dim">Tới đợt {end.wave}</p>
                   <p className="text-sm text-dim">
-                    {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${progress.endless ?? 0} đợt`}
+                    {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${(progress.kills ?? 0).toLocaleString("vi-VN")} kill`}
                     {guest && " (lưu trên máy này)"}
                   </p>
                 </>
@@ -1875,7 +1965,7 @@ export default function ThuDeoGame({
                   </Button>
                   {!guest && (
                     <Link
-                      href={level.endless ? `${rankingUrl("thudeo")}?xe=${ENDLESS_BOARD}` : rankingUrl("thudeo")}
+                      href={rankingUrl("thudeo")}
                       className="flex-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-gold ring-1 ring-gold/40"
                     >
                       🏆 Xếp hạng
@@ -1906,6 +1996,18 @@ export default function ThuDeoGame({
               🏍️ Gọi xe · {hud.cost}⛽
             </Button>
           )}
+          {!dragging && (
+            <button
+              onClick={mergeAll}
+              disabled={!hud.merge || paused}
+              aria-label="Ghép hết"
+              className="h-12 w-14 shrink-0 rounded-xl text-[11px] font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40"
+            >
+              ⏫
+              <br />
+              Ghép hết
+            </button>
+          )}
           {hud.light && (
             <button
               onClick={() => game.current?.toggleRunRed()}
@@ -1917,10 +2019,10 @@ export default function ThuDeoGame({
             </button>
           )}
           <button
-            onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
-            className={`w-12 rounded-xl py-3 text-sm font-bold ring-1 ${speed === 2 ? "bg-gold text-bg ring-gold" : "text-ink ring-line"}`}
+            onClick={() => setSpeed(shownSpeed >= maxSpeed ? 1 : shownSpeed + 1)}
+            className={`w-12 rounded-xl py-3 text-sm font-bold ring-1 ${shownSpeed > 1 ? "bg-gold text-bg ring-gold" : "text-ink ring-line"}`}
           >
-            ×{speed}
+            ×{shownSpeed}
           </button>
         </div>
       )}

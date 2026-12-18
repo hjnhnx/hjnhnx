@@ -17,7 +17,14 @@ export default async function SoloRanking({ game, tab: raw, variant: rawVariant 
   const g = SOLO_GAMES[game];
   const base = rankingUrl(game);
   const tab: Tab = raw === "moi-thoi-dai" ? "moi-thoi-dai" : "tuan";
-  const variant = g.variants && rawVariant && rawVariant in g.variants ? rawVariant : undefined;
+  const variant = g.variants && rawVariant && rawVariant in g.variants && !g.hidden?.includes(rawVariant) ? rawVariant : undefined;
+  // the boards to pick from (none to pick when there's one)
+  const chips = g.variants
+    ? [
+        ["", g.timed ? "Thường" : (g.modes ?? "Tất cả xe")],
+        ...Object.entries(g.variants).filter(([v]) => (!(g.timed || g.modes) || g.apart?.includes(v)) && !g.hidden?.includes(v)),
+      ]
+    : [];
   const href = (t: Tab, v?: string) => {
     const q = new URLSearchParams();
     if (t !== "tuan") q.set("tab", t);
@@ -46,13 +53,10 @@ export default async function SoloRanking({ game, tab: raw, variant: rawVariant 
             </Link>
           ))}
         </div>
-        {g.variants && (
+        {chips.length > 1 && (
           <div className="flex flex-wrap gap-2">
             {/* (a race against the clock: its plain board, and the ways to play kept apart) */}
-            {[
-              ["", g.timed ? "Thường" : (g.modes ?? "Tất cả xe")],
-              ...Object.entries(g.variants).filter(([v]) => !(g.timed || g.modes) || g.apart?.includes(v)),
-            ].map(([v, label]) => (
+            {chips.map(([v, label]) => (
               <Link
                 key={v}
                 href={href(tab, v || undefined)}

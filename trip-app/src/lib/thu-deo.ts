@@ -165,6 +165,8 @@ export const RIDES: Ride[] = [
 export const TOP = RIDES.length;
 // (many small shots, not a few big ones: half the damage a shot, twice the shots; the same harm a second)
 export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
+/** The harm a shot of this ride does: a 2 cẳng ×2 for each star. */
+export const bikeDamage = (b: { lvl: number; star?: number }) => damageOf(b.lvl) * 2 ** (b.star ?? 0);
 export const rangeLabel = (r: number) => (r >= ALL ? "cả bản đồ" : r >= FAR ? "xa" : r >= MID ? "vừa" : "ngắn");
 
 // ---------- the foes ----------
@@ -187,7 +189,7 @@ export const FOES: Record<FoeKind, FoeSpec> = {
   cat: { name: "Con Mèo", icon: "🐱", hp: 520, speed: 24, reward: 50, leak: 10, size: 34, boss: true },
   den: { name: "Đèn Đỏ", icon: "🚦", hp: 2500, speed: 20, reward: 50, leak: 10, size: 36, boss: true },
   chet: { name: "Thần Chết", icon: "💀", hp: 520, speed: 21, reward: 50, leak: 10, size: 36, boss: true },
-  kimanh: { name: "Kim Anh", icon: "👑", hp: 4200, speed: 20, reward: 100, leak: 20, size: 40, boss: true },
+  kimanh: { name: "Kim Anh", icon: "👑", hp: 8400, speed: 20, reward: 100, leak: 20, size: 40, boss: true },
 };
 export const ARMOUR = 2.5; // (by the shot: halved with the shots' damage)
 /** Bá khí for a boss's first fall (a logged-in player's, once each). */
@@ -202,9 +204,11 @@ export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
 // Death marks a ride every DOOM_EVERY s; DOOM s later, a ride still marked turns ghost (no shooting) till the wave is over
 const DOOM_EVERY = 7;
 export const DOOM = 5;
+/** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
+export const DOOM_MAX = 7;
 // Kim Anh: past 70% she sulks (hides, punches), past 30% she rides (fast, and drinks milk tea when left alone)
 export const KA = {
-  perSecond: 0.02,
+  perSecond: 1 / 70, // (at least 70 s of the clock to take her down, sulks and milk tea aside)
   sulk: 2,
   summonEvery: 7,
   hideEvery: 8,
@@ -310,6 +314,8 @@ export type LevelDef = {
   boss?: FoeKind;
   /** The endless road: waves without end, a boss every 10. */
   endless?: boolean;
+  /** The tent's health (20 if not said). */
+  tent?: number;
   intro: Line[];
   outro: Line[];
 };
@@ -550,7 +556,10 @@ export const LEVELS: LevelDef[] = [
       ["hjnhnx", "Mã Pí Lèng, vua của các con đèo!"],
       ["vinh", "Không phải tôi buồn ngủ đâu. Thần Chết thật kìa… mà đội mũ bảo hiểm, cầm lưỡi hái bằng nhựa?"],
       ["bi-an", "Dọa bọn nó một trận cho chị."],
-      ["hjnhnx", "Nó đánh dấu 💀 xe nào thì phải ghép hoặc bán xe đó trong 5 giây, không thì xe hoá ma, đứng im tới hết đợt!"],
+      [
+        "hjnhnx",
+        "Nó đánh dấu 💀 xe nào (chỉ xe từ Rebel 300 trở xuống, xe lớn nó sợ) thì phải ghép hoặc bán xe đó trong 5 giây, không thì xe hoá ma, đứng im tới hết đợt!",
+      ],
     ],
     outro: [
       ["vinh", "Thần Chết bỏ chạy, rơi lại cái mũ bảo hiểm màu hồng…"],
@@ -650,7 +659,10 @@ export const LEVELS: LevelDef[] = [
     fuel: 1.5,
     kinds: ["muoi", "trau", "suong", "xeben", "gio"],
     endless: true,
-    intro: [["hjnhnx", "Đèo vô tận: quái tới mãi không hết, cứ 10 đợt một trùm. Trụ được bao nhiêu đợt?"]],
+    tent: 1,
+    intro: [
+      ["hjnhnx", "Đèo vô tận: quái tới mãi không hết, cứ 10 đợt một trùm. Lều chỉ 1 máu: lọt 1 con là thua! Hạ được bao nhiêu quái?"],
+    ],
     outro: [],
   },
 ];
@@ -719,6 +731,8 @@ function withBoss(level: LevelDef, w: number, out: Spawn[]) {
 export type Bike = {
   id: number;
   lvl: number;
+  /** Stars of a 2 cẳng (two of the same stars make one more): each star doubles its harm. */
+  star?: number;
   spent: number;
   cd: number;
   lock: number;
@@ -776,7 +790,16 @@ export type GameEvent =
   | { type: "end"; win: boolean };
 
 /** What's kept at the start of a wave, to go on after the page is closed. */
-export type Snapshot = { level: number; wave: number; fuel: number; hp: number; calls: number; bikes: ([number, number] | null)[] };
+export type Snapshot = {
+  level: number;
+  wave: number;
+  fuel: number;
+  hp: number;
+  calls: number;
+  bikes: ([number, number] | [number, number, number] | null)[];
+  /** The endless road's points so far. */
+  score?: number;
+};
 
 export const starsFor = (hp: number) => (hp >= 18 ? 3 : hp >= 10 ? 2 : 1);
 export const levelScore = (hp: number) => starsFor(hp) * 1000 + hp * 20;
@@ -788,6 +811,10 @@ export class Game {
   t = 0;
   fuel = START_FUEL;
   hp = TENT_HP;
+  /** The tent's health at the start (and the most it can be healed to). */
+  maxHp = TENT_HP;
+  /** The endless road's points: 1 a foe, 10 a boss. */
+  score = 0;
   calls = 0;
   wave = 0; // started
   bikes: (Bike | null)[];
@@ -815,24 +842,30 @@ export class Game {
   constructor(level: LevelDef, rng: () => number = Math.random, snap?: Snapshot) {
     this.level = level;
     this.map = MAPS[level.map];
+    this.hp = this.maxHp = level.tent ?? TENT_HP;
     this.rng = rng;
     this.bikes = Array(this.map.slots.length).fill(null);
     if (snap) {
       this.wave = snap.wave - 1;
       this.fuel = snap.fuel;
       this.hp = snap.hp;
+      this.score = snap.score ?? 0;
       this.calls = snap.calls;
-      snap.bikes.forEach((b, i) => (this.bikes[i] = b ? this.newBike(b[0], b[1]) : null));
+      snap.bikes.forEach((b, i) => (this.bikes[i] = b ? this.newBike(b[0], b[1], b[2] ?? 0) : null));
     }
   }
 
-  private newBike(lvl: number, spent: number): Bike {
-    return { id: ++this.seq, lvl, spent, cd: 0, lock: 0, sk: 0, isNew: this.t };
+  private newBike(lvl: number, spent: number, star = 0): Bike {
+    return { id: ++this.seq, lvl, star, spent, cd: 0, lock: 0, sk: 0, isNew: this.t };
   }
+  /** Merging all at once: no toast or sound for each merge. */
+  private quiet = false;
   private say(text: string) {
+    if (this.quiet) return;
     this.events.push({ type: "toast", text });
   }
   private sound(s: Extract<GameEvent, { type: "sound" }>["s"]) {
+    if (this.quiet) return;
     this.events.push({ type: "sound", s });
   }
 
@@ -844,7 +877,8 @@ export class Game {
       fuel: this.fuel,
       hp: this.hp,
       calls: this.calls,
-      bikes: this.bikes.map((b) => (b ? [b.lvl, b.spent] : null)),
+      score: this.score,
+      bikes: this.bikes.map((b) => (b ? (b.star ? [b.lvl, b.spent, b.star] : [b.lvl, b.spent]) : null)),
     };
   }
 
@@ -898,9 +932,65 @@ export class Game {
       this.sound(lvl >= 5 ? "up" : "merge");
       return "merge";
     }
+    if (b.lvl === TOP && a.lvl === TOP && (a.star ?? 0) === (b.star ?? 0)) {
+      // two 2 cẳng of the same stars: one more star (twice the harm), and a gift two steps below
+      const star = (a.star ?? 0) + 1;
+      this.bikes[to] = this.newBike(TOP, a.spent + b.spent, star);
+      this.bikes[from] = this.newBike(TOP - 2, 0);
+      this.say(`⭐ ${RIDES[TOP - 1].name} ${star} sao!\n🎁 Tặng thêm ${RIDES[TOP - 3].name}`);
+      this.sound("up");
+      return "merge";
+    }
     this.bikes[to] = { ...a, lock };
     this.bikes[from] = { ...b, lock };
     return "swap";
+  }
+
+  /** How near each spot is to the road (the nearest point of it), worked out once. */
+  private roadNear?: number[];
+  private nearRoad(i: number) {
+    if (!this.roadNear) {
+      const pts: Pt[] = [];
+      for (let d = 0; d <= this.map.len; d += 6) pts.push(posAt(this.map, d));
+      this.roadNear = this.map.slots.map((s) => Math.min(...pts.map((p) => Math.hypot(p[0] - s.x, p[1] - s.y))));
+    }
+    return this.roadNear[i];
+  }
+  /** Two rides that can merge, the lowest first (a 2 cẳng: by its stars), the one nearer the road to keep: [from, to]. */
+  private pair(): [number, number] | null {
+    const key = (b: Bike) => (b.lvl === TOP ? TOP + (b.star ?? 0) : b.lvl);
+    const by = new Map<number, number[]>();
+    this.bikes.forEach((b, i) => b && by.set(key(b), [...(by.get(key(b)) ?? []), i]));
+    const k = [...by.keys()].filter((k) => by.get(k)!.length >= 2).sort((a, b) => a - b)[0];
+    if (k === undefined) return null;
+    const [a, b] = by
+      .get(k)!
+      .sort((x, y) => this.nearRoad(x) - this.nearRoad(y))
+      .slice(0, 2);
+    return [b, a];
+  }
+  canMergeAll() {
+    return this.status === "play" && this.pair() !== null;
+  }
+  /** Every pair merged, again and again (the gifts too), till none is left: one toast for it all. */
+  mergeAll(): number {
+    if (this.status !== "play") return 0;
+    let n = 0;
+    this.quiet = true;
+    for (let p = this.pair(); p && n < 200; p = this.pair()) {
+      this.drop(p[0], p[1]);
+      n++;
+    }
+    this.quiet = false;
+    if (!n) return 0;
+    const top = this.bikes.reduce<Bike | null>(
+      (m, b) => (b && (!m || b.lvl > m.lvl || (b.lvl === m.lvl && (b.star ?? 0) > (m.star ?? 0))) ? b : m),
+      null,
+    )!;
+    const name = `${RIDES[top.lvl - 1].name}${top.star ? ` ★${top.star}` : ""}`;
+    this.say(`⏫ Ghép ${n} lượt · xe mạnh nhất: ${name}`);
+    this.sound(top.lvl >= 5 ? "up" : "merge");
+    return n;
   }
 
   /** Back half of what the ride cost. */
@@ -1019,7 +1109,7 @@ export class Game {
       const bonus = this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10);
       for (const b of this.bikes) if (b) b.ghost = b.doom = undefined;
       this.fuel += bonus;
-      const heal = Math.min(3, this.bikes.filter((b) => b?.lvl === 1).length, TENT_HP - this.hp);
+      const heal = Math.min(3, this.bikes.filter((b) => b?.lvl === 1).length, this.maxHp - this.hp);
       if (heal > 0) this.hp += heal;
       const [tx, ty] = this.map.tent;
       this.fx.push({
@@ -1037,6 +1127,7 @@ export class Game {
   private kill(f: Foe, mud: boolean) {
     if (f.dead) return;
     this.kills++;
+    this.score += FOES[f.kind].boss && !f.mini ? 10 : 1;
     this.fuel += this.gain(FOES[f.kind].reward);
     if (FOES[f.kind].boss && !f.mini) this.say(`🎉 Hạ gục ${FOES[f.kind].name}!`);
     else if (this.rng() < (mud ? 0.08 : 0.04)) this.cans.push({ id: ++this.seq, x: f.x, y: f.y, until: this.t + 4 });
@@ -1113,7 +1204,7 @@ export class Game {
     if (this.foes.some((f) => f.kind === "chet")) {
       this.doomT += dt;
       if (this.doomT >= DOOM_EVERY) {
-        const ok = this.bikes.flatMap((b, i) => (b && !b.doom && !b.ghost ? [i] : []));
+        const ok = this.bikes.flatMap((b, i) => (b && b.lvl <= DOOM_MAX && !b.doom && !b.ghost ? [i] : []));
         if (ok.length) {
           this.doomT = 0;
           const b = this.bikes[ok[Math.floor(this.rng() * ok.length)]]!;
@@ -1274,7 +1365,7 @@ export class Game {
         b.sk = 0;
         for (const f of this.foes) {
           f.d = Math.max(0, f.d - 55);
-          this.hurt(f, damageOf(13) * 2); // (on a timer, not by the shot: as strong as before)
+          this.hurt(f, bikeDamage(b) * 2); // (on a timer, not by the shot: as strong as before)
         }
         this.fx.push({ k: "ring", x: s.x, y: s.y, r: 520, c: "#fafafa", until: t + 0.6, from: t });
         this.say("🚶 Dắt bộ qua đèo!");
@@ -1299,7 +1390,7 @@ export class Game {
         return;
       }
       b.cd += 1;
-      const dmg = damageOf(b.lvl);
+      const dmg = bikeDamage(b);
       const face = b.face ?? UP;
       const ox = s.x + Math.cos(face) * 13;
       const oy = s.y - 3 + Math.sin(face) * 13;

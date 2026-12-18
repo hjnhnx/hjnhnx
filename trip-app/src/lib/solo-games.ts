@@ -22,6 +22,8 @@ type SoloGame = {
   modes?: string;
   /** What a variant's score counts, when not points (e.g. waves). */
   units?: Record<string, string>;
+  /** Variants kept but never shown as a board (e.g. how far each one has got). */
+  hidden?: readonly string[];
 };
 
 export const MOTO_BIKES = {
@@ -92,20 +94,20 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     maxPerSecond: 400,
     slack: 500,
   },
-  // tower defence in levels: the score is the sum of every level's best (≤ 3,400 a level: 3 stars + the tent's health),
-  // sent with the time those runs took. A level is 10 waves, over 1½ minutes even at ×2: under 40 points a second
+  // tower defence: the board is the endless road's kills (1 a foe, 10 a boss), a few a second at ×3. The story's levels
+  // won (0–20) are kept too, unshown: where each one is on the map, and the bosses' bá khí
   thudeo: {
     name: "Thủ Đèo",
     icon: "🏕️",
     url: "/game/thu-deo",
     pitch: "Thủ thành 20 màn có cốt truyện: gọi xe, ghép lên đời, giữ lều trại qua đêm trên đèo. Trùm cuối là… bí mật!",
-    maxPerSecond: 60, // (the endless road's waves: far under it)
+    maxPerSecond: 60, // (the endless road's kills: under it)
     slack: 3500,
-    // the story's levels (the sum of their bests), and the endless road (waves held), on a board of its own
-    variants: { man: "20 màn", votan: "♾️ Đèo vô tận" },
-    apart: ["votan"],
-    modes: "20 màn",
-    units: { votan: "đợt" },
+    variants: { votan: "♾️ Đèo vô tận", man: "Tiến độ 20 màn" },
+    apart: ["man"],
+    hidden: ["man"],
+    modes: "♾️ Đèo vô tận",
+    units: { votan: "kill" },
   },
 };
 
