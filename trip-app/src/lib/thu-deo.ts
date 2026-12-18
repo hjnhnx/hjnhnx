@@ -174,7 +174,7 @@ export const TRACTOR: Ride = {
   rate: 0,
   range: ALL,
   skill: "☢️ Bom nguyên tử",
-  info: "Không bắn thường, không đẩy lùi: cứ 3 giây thả 1 bom nguyên tử giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay; quái bị bom hạ có 10% rơi ra 1 xe 2 cẳng",
+  info: "Không bắn thường, không đẩy lùi: cứ 5 giây phóng 1 tên lửa bom nguyên tử vào giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay; quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng",
   bg: "#b91c1c",
   fg: "#fde047",
 };
@@ -235,14 +235,16 @@ export const DOOM = 5;
  */
 export const SNIPE_STAR = 9;
 export const STAR_MAX = 10;
-export const TOP_EVERY = 3;
+export const TOP_EVERY = 5;
 export const SNIPE_EVERY = 1.2;
 /** The sure shots a boss takes (each a part of its health). */
 export const SNIPE_BOSS = 18;
 /** How likely a foe a sure shot takes down leaves a 2 cẳng (0 stars) behind. */
 export const SNIPE_DROP = 0.05;
 /** …and one the tractor's bomb takes down. */
-export const BOMB_DROP = 0.1;
+export const BOMB_DROP = 0.05;
+/** s the tractor's missile flies before its bomb goes off. */
+const MISSILE_FLIGHT = 0.6;
 /** A foe is pushed back by the 2 cẳng's sweep once in this many s at most (however many sweep). */
 const PUSH_EVERY = 7;
 /** …and swept again before that: dazed this long instead. */
@@ -834,7 +836,11 @@ export type Can = { id: number; x: number; y: number; until: number };
 export type Fx =
   | { k: "bolt"; x1: number; y1: number; x2: number; y2: number; to?: Foe; c: string; from: number; until: number; r: number }
   | { k: "ring"; x: number; y: number; r: number; c: string; until: number; from: number }
-  | { k: "text"; x: number; y: number; text: string; c: string; until: number; from: number };
+  | { k: "text"; x: number; y: number; text: string; c: string; until: number; from: number }
+  /** The tractor's missile, flying in an arc to where its bomb goes off. */
+  | { k: "missile"; x1: number; y1: number; x2: number; y2: number; until: number; from: number }
+  /** The tractor's bomb: a flash, then a mushroom of smoke rising where it fell. */
+  | { k: "nuke"; x: number; y: number; until: number; from: number };
 export type GameEvent =
   | { type: "toast"; text: string }
   | { type: "sound"; s: "shot" | "merge" | "up" | "coin" | "leak" | "wave" | "boss" | "sell" | "stun" | "doom" | "light" }
@@ -1066,7 +1072,7 @@ export class Game {
   /** A 2 cẳng that just got to STAR_MAX: said, loud. */
   private maybeTractor(b: Bike, before: number) {
     if (before < STAR_MAX && (b.star ?? 0) >= STAR_MAX) {
-      this.say("🚜 2 cẳng hoá MÁY CÀY!\n☢️ Bom nguyên tử mỗi 3 giây");
+      this.say("🚜 2 cẳng hoá MÁY CÀY!\n☢️ Bom nguyên tử mỗi 5 giây");
       this.sound("boss");
     }
   }
@@ -1567,22 +1573,31 @@ export class Game {
         if (star >= STAR_MAX) {
           if (!this.foes.length) return void (b.cd = 0);
           b.cd = TOP_EVERY;
-          let drops = 0;
-          for (const f of [...this.foes]) {
-            if (f.dead) continue;
-            this.hurt(f, f.hp <= f.max / 2 ? f.hp : f.max / 2, false, true);
-            if (f.dead) {
-              this.loot(f);
-              if (this.dropTop(f, BOMB_DROP)) drops++;
-            }
-          }
-          if (drops) {
-            this.say(`🎁 Rơi ra ${drops} xe 2 cẳng!`);
-            this.sound("up");
-          }
-          this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 420, c: "#f97316", until: t + 0.7, from: t });
-          this.fx.push({ k: "text", x: W / 2, y: H / 2, text: "☢️", c: "#fde047", until: t + 0.8, from: t });
-          this.sound("boss");
+          // a missile launched from the tractor to the middle of the map: the bomb goes off as it lands
+          this.fx.push({ k: "missile", x1: s.x, y1: s.y, x2: W / 2, y2: H / 2, until: t + MISSILE_FLIGHT, from: t });
+          this.sound("shot");
+          this.pending.push({
+            at: t + MISSILE_FLIGHT,
+            run: () => {
+              const now = this.t;
+              let drops = 0;
+              for (const f of [...this.foes]) {
+                if (f.dead) continue;
+                this.hurt(f, f.hp <= f.max / 2 ? f.hp : f.max / 2, false, true);
+                if (f.dead) {
+                  this.loot(f);
+                  if (this.dropTop(f, BOMB_DROP)) drops++;
+                }
+              }
+              if (drops) {
+                this.say(`🎁 Rơi ra ${drops} xe 2 cẳng!`);
+                this.sound("up");
+              }
+              this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 420, c: "#f97316", until: now + 0.7, from: now });
+              this.fx.push({ k: "nuke", x: W / 2, y: H / 2, until: now + 2.2, from: now });
+              this.sound("boss");
+            },
+          });
           return;
         }
         const near = inRange(s, ride.range);

@@ -143,6 +143,127 @@ const wonOf = (p: Progress) => p.stars.slice(0, TOTAL_LEVELS).filter((s) => s > 
 /** Someone else, and how many levels they've won (on the map at the next one). */
 export type Climber = { id: string; name: string; avatarUrl: string; won: number };
 
+/** The tractor's missile at `p` (0…1) of its flight: up in an arc and down on (x2, y2), a flame and a trail of smoke behind. */
+function drawMissile(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, p: number, t: number) {
+  if (p < 0 || p > 1) return;
+  const at = (q: number): [number, number] => [x1 + (x2 - x1) * q, y1 + (y2 - y1) * q - Math.sin(Math.PI * q) * 90];
+  const [x, y] = at(p);
+  ctx.save();
+  // the smoke left behind
+  for (let k = 1; k <= 7; k++) {
+    const q = p - k * 0.04;
+    if (q < 0) break;
+    const [sx, sy] = at(q);
+    ctx.globalAlpha = 0.5 * (1 - k / 8);
+    ctx.fillStyle = "#d6d3d1";
+    ctx.beginPath();
+    ctx.arc(sx, sy, 3 + k * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // the missile, along its path
+  const [nx, ny] = at(Math.min(1, p + 0.02));
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(ny - y, nx - x));
+  ctx.scale(1.8, 1.8);
+  const flick = 4 + Math.sin(t * 60) * 1.5;
+  ctx.fillStyle = "#f97316";
+  ctx.beginPath();
+  ctx.moveTo(-7, -2.2);
+  ctx.lineTo(-7 - flick - 3, 0);
+  ctx.lineTo(-7, 2.2);
+  ctx.fill();
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.moveTo(-7, -1.2);
+  ctx.lineTo(-7 - flick, 0);
+  ctx.lineTo(-7, 1.2);
+  ctx.fill();
+  ctx.fillStyle = "#e7e5e4"; // the body
+  ctx.fillRect(-7, -2.4, 11, 4.8);
+  ctx.fillStyle = "#dc2626"; // the nose, the fins
+  ctx.beginPath();
+  ctx.moveTo(4, -2.4);
+  ctx.lineTo(9, 0);
+  ctx.lineTo(4, 2.4);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-7, -2.4);
+  ctx.lineTo(-9, -5);
+  ctx.lineTo(-4, -2.4);
+  ctx.moveTo(-7, 2.4);
+  ctx.lineTo(-9, 5);
+  ctx.lineTo(-4, 2.4);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * The tractor's bomb at `p` (0…1) of its life: a white flash over everything, a fireball turning to smoke, a stem
+ * rising to a mushroom cap, dust rolling out along the ground; all fading at the end.
+ */
+function drawNuke(ctx: CanvasRenderingContext2D, x: number, y: number, p: number) {
+  if (p < 0 || p > 1) return;
+  ctx.save();
+  // the flash
+  if (p < 0.14) {
+    ctx.globalAlpha = (1 - p / 0.14) * 0.75;
+    ctx.fillStyle = "#fff7ed";
+    ctx.fillRect(0, 0, W, H);
+  }
+  const fade = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
+  const ground = y + 46;
+  const rise = Math.min(1, p / 0.45); // the cloud going up
+  const top = ground - 30 - rise * 70;
+  // hot (orange) at first, smoke (grey) after
+  const heat = Math.max(0, 1 - p / 0.35);
+  const mix = (a: number[], b: number[]) => a.map((v, i) => Math.round(v * heat + b[i] * (1 - heat)));
+  const [r1, g1, b1] = mix([253, 186, 116], [120, 113, 108]);
+  const [r2, g2, b2] = mix([249, 115, 22], [87, 83, 78]);
+  // dust along the ground
+  ctx.globalAlpha = 0.55 * fade;
+  ctx.fillStyle = `rgb(${r1},${g1},${b1})`;
+  for (let k = -4; k <= 4; k++) {
+    ctx.beginPath();
+    ctx.arc(x + k * (10 + p * 22), ground + Math.abs(k) * 1.5, 9 + p * 10 - Math.abs(k) * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // the stem
+  ctx.globalAlpha = 0.8 * fade;
+  ctx.fillStyle = `rgb(${r2},${g2},${b2})`;
+  ctx.beginPath();
+  ctx.moveTo(x - 9 - p * 4, ground);
+  ctx.quadraticCurveTo(x - 6, (ground + top) / 2, x - 7, top + 8);
+  ctx.lineTo(x + 7, top + 8);
+  ctx.quadraticCurveTo(x + 6, (ground + top) / 2, x + 9 + p * 4, ground);
+  ctx.closePath();
+  ctx.fill();
+  // the cap: puffs round a swelling ring, a darker underside, a glow in the middle while hot
+  const capR = 16 + rise * 26;
+  ctx.fillStyle = `rgb(${r2},${g2},${b2})`;
+  ctx.beginPath();
+  ctx.ellipse(x, top + capR * 0.35, capR * 1.05, capR * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgb(${r1},${g1},${b1})`;
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(a) * capR * 0.8, top + Math.sin(a) * capR * 0.38 - 4, capR * 0.42 + Math.sin(k * 7.3) * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(x, top - capR * 0.18, capR * 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  if (heat > 0) {
+    ctx.globalAlpha = heat * fade;
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(x, top, capR * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** The faces on a level of the map: a few, overlapping, and how many more. */
 function Faces({ people }: { people: Climber[] }) {
   if (!people.length) return null;
@@ -1102,6 +1223,10 @@ function drawGame(
       ctx.strokeStyle = "rgba(0,0,0,0.55)";
       ctx.lineWidth = 0.8;
       ctx.stroke();
+    } else if (e.k === "missile") {
+      drawMissile(ctx, e.x1, e.y1, e.x2, e.y2, (t - e.from) / (e.until - e.from), t);
+    } else if (e.k === "nuke") {
+      drawNuke(ctx, e.x, e.y, (t - e.from) / (e.until - e.from));
     } else if (e.k === "ring") {
       const p = (t - e.from) / (e.until - e.from);
       ctx.globalAlpha = 1 - p;
@@ -1894,10 +2019,10 @@ export default function ThuDeoGame({
               hơn); đạn 2 cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 10 bá khí (đã đăng nhập); hai 2 cẳng cùng số sao ghép thêm 1
               sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn
               phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn thường nữa mà cứ 1,2 giây 1 phát hạ
-              gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá <b>🚜 Máy cày</b>: cứ 3 giây thả 1 bom nguyên tử, mọi
-              quái mất 50% máu (dưới 50% thì chết ngay, quái bị bom hạ có 10% rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1 xe lăn
-              ngẫu nhiên), không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số
-              xăng.
+              gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá <b>🚜 Máy cày</b>: cứ 5 giây phóng 1 tên lửa bom nguyên
+              tử, mọi quái mất 50% máu (dưới 50% thì chết ngay, quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1
+              xe lăn ngẫu nhiên), không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy
+              nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào

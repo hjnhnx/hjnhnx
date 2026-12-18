@@ -502,23 +502,24 @@ export const MEMBER: Section[] = [
             thôn phệ thì 2 cẳng ăn xe đó (ô được trống), ăn đủ sức mạnh bằng một 2 cẳng cùng sao thì lên thêm 1 sao, để bãi không bị chật
             (bãi có 15 ô, Đèo vô tận 18 ô). Chiêu quét của 2 cẳng đẩy mỗi quái lùi tối đa 1 lần mỗi 7 giây, dù có nhiều 2 cẳng; dính thêm
             chiêu trong 7 giây đó thì không bị đẩy mà choáng 0,8 giây. 2 cẳng 9 sao không bắn thường nữa mà cứ 1,2 giây 1 phát hạ gục ngay
-            (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng 0 sao; 10 sao hoá Máy cày: cứ 3 giây thả 1 bom nguyên tử, mọi quái mất 50%
-            máu (còn dưới 50% thì chết ngay; quái bị bom hạ có 10% rơi ra 1 xe 2 cẳng 0 sao; bãi và hàng chờ kín thì xe rơi ra thay chỗ 1 xe
-            lăn ngẫu nhiên), không đẩy lùi, không lên thêm sao. Riêng Đèo vô tận có nút <B>⏫ Ghép hết</B> ghép dồn mọi cặp xe một lượt (cả
-            xe quà; tốn 30 xăng, 19 giây mới dùng lại được), xe mới đứng ở ô gần đường hơn. Kéo xe vào ô trống để dời chỗ (đang có quái thì
-            xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng. Chạm vào xe để xem tầm bắn và skill; mỗi xe
-            trong 13 bậc có một skill riêng (xe lăn hồi máu lều, Rebel và Harley làm choáng, XR190L và CL500 hất bùn, GS soi sương mù…).
-            Xăng có được khi hạ quái, qua đợt, và can 🛢️ rơi trên đường (chạm để nhặt ngay, không thì tự vào bình). Quái: gà, chó, muỗi (cả
-            đàn), trâu (máu trâu), sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley phá giáp), gió lốc (quái
-            quanh nó chạy nhanh hơn). Trùm: Mèo (màn 5) nhảy cóc và ngủ giữa đường; Đèn Đỏ (màn 10) bật đỏ thì xe dừng bắn, trừ khi bấm Vượt
-            đèn (mất 3 xăng mỗi giây), bật xanh thì xe bắn gấp đôi; Thần Chết (màn 15) đánh dấu 💀 một xe từ Rebel 300 trở xuống, 5 giây sau
-            xe hoá ma tới hết đợt nếu không đem ghép hoặc bán. Mỗi màn 10 đợt, dọn sạch một đợt thì được nghỉ 5 giây (bấm ⏩ Vào luôn để bỏ
-            qua); lều còn từ 18 máu được 3 sao, từ 10 máu 2 sao. Trùm cuối màn 20 giữ bí mật tới khi gặp, có 3 giai đoạn (gọi đồng bọn, dỗi
-            thì tàng hình và đấm choáng xe, lên xe thì chạy nhanh và uống trà sữa hồi máu). Qua màn 20 mở Đèo vô tận: quái tới mãi, cứ 10
-            đợt một trùm, lều chỉ 1 máu (lọt 1 con là thua), được tua nhanh ×3, ×4, bảng xếp hạng của Thủ Đèo chỉ tính Đèo vô tận, theo kill
-            (mỗi quái 1, mỗi trùm 10). Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ
-            2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có
-            avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
+            (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng 0 sao; 10 sao hoá Máy cày: cứ 5 giây phóng 1 tên lửa bom nguyên tử, mọi quái
+            mất 50% máu (còn dưới 50% thì chết ngay; quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng 0 sao; bãi và hàng chờ kín thì xe rơi ra thay
+            chỗ 1 xe lăn ngẫu nhiên), không đẩy lùi, không lên thêm sao. Riêng Đèo vô tận có nút <B>⏫ Ghép hết</B> ghép dồn mọi cặp xe một
+            lượt (cả xe quà; tốn 30 xăng, 19 giây mới dùng lại được), xe mới đứng ở ô gần đường hơn. Kéo xe vào ô trống để dời chỗ (đang có
+            quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng. Chạm vào xe để xem tầm bắn và
+            skill; mỗi xe trong 13 bậc có một skill riêng (xe lăn hồi máu lều, Rebel và Harley làm choáng, XR190L và CL500 hất bùn, GS soi
+            sương mù…). Xăng có được khi hạ quái, qua đợt, và can 🛢️ rơi trên đường (chạm để nhặt ngay, không thì tự vào bình). Quái: gà,
+            chó, muỗi (cả đàn), trâu (máu trâu), sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley phá giáp),
+            gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo (màn 5) nhảy cóc và ngủ giữa đường; Đèn Đỏ (màn 10) bật đỏ thì xe dừng bắn,
+            trừ khi bấm Vượt đèn (mất 3 xăng mỗi giây), bật xanh thì xe bắn gấp đôi; Thần Chết (màn 15) đánh dấu 💀 một xe từ Rebel 300 trở
+            xuống, 5 giây sau xe hoá ma tới hết đợt nếu không đem ghép hoặc bán. Mỗi màn 10 đợt, dọn sạch một đợt thì được nghỉ 5 giây (bấm
+            ⏩ Vào luôn để bỏ qua); lều còn từ 18 máu được 3 sao, từ 10 máu 2 sao. Trùm cuối màn 20 giữ bí mật tới khi gặp, có 3 giai đoạn
+            (gọi đồng bọn, dỗi thì tàng hình và đấm choáng xe, lên xe thì chạy nhanh và uống trà sữa hồi máu). Qua màn 20 mở Đèo vô tận:
+            quái tới mãi, cứ 10 đợt một trùm, lều chỉ 1 máu (lọt 1 con là thua), được tua nhanh ×3, ×4, bảng xếp hạng của Thủ Đèo chỉ tính
+            Đèo vô tận, theo kill (mỗi quái 1, mỗi trùm 10). Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu:
+            Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên
+            bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục
+            tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
