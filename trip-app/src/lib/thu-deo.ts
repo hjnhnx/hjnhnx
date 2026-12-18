@@ -17,7 +17,8 @@ const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b 
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
 /** The difficulty knobs (tuned with a bot that plays every level). */
 export const TUNE = { grow: 1.72, boss: 1.3, gap: 0.65 };
-const BREAK = 5; // s of rest between a cleared wave and the next
+// s (game time) of rest between a cleared wave and the next: 5 real seconds at ×1 (the page runs the game at 0.64)
+const BREAK = 3.2;
 
 // ---------- the rides ----------
 

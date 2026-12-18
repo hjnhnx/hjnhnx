@@ -42,7 +42,7 @@ import InviteButton from "./InviteButton";
 
 const LOCAL = "thudeo-progress";
 const STEP = 1 / 60;
-const PACE = 0.8; // the game runs a little slower than its clock (×1 and ×2 alike)
+const PACE = 0.64; // the whole game runs slower than its clock (×1 and ×2 alike): the same fight, more time to think
 const TOTAL_LEVELS = 20;
 
 /**
@@ -1256,7 +1256,11 @@ export default function ThuDeoGame({
       drawGame(ctx, g, bg, thumbs.current, drag.current, infoRef.current, face.current);
       if (now - lastHud > 120) {
         lastHud = now;
-        const next = g.nextAt !== null && !g.foes.length && g.wave < WAVES ? Math.max(0, Math.ceil(g.nextAt - g.t)) : 0;
+        // (the rest left, in real seconds: the game runs at PACE × the speed)
+        const next =
+          g.nextAt !== null && !g.foes.length && g.wave < g.waves
+            ? Math.max(0, Math.ceil((g.nextAt - g.t) / (PACE * speedRef.current)))
+            : 0;
         const h: Hud = {
           fuel: Math.floor(g.fuel),
           hp: g.hp,
