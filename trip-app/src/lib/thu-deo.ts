@@ -161,7 +161,7 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái 70% nhặt được 20⛽",
+    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt 1 giây) quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái 70% nhặt được 20⛽",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
@@ -173,6 +173,8 @@ export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
 export const worthOf = (b: { lvl: number; star?: number; exp?: number }) => 2 ** (b.lvl - 1 + (b.star ?? 0)) + (b.exp ?? 0);
 /** What a 2 cẳng of `star` stars must eat for one more: another one like it. */
 export const starNeed = (star: number) => 2 ** (TOP - 1 + star);
+/** How often a 2 cẳng sweeps the road ("Dắt bộ qua đèo"): every 10 s, 1 s sooner for each star (1 s at least). */
+export const sweepEvery = (b: { star?: number }) => Math.max(1, 10 - (b.star ?? 0));
 /** A ride's shots a second: a 2 cẳng +15% for each star. */
 export const bikeRate = (b: { lvl: number; star?: number }) => RIDES[b.lvl - 1].rate * 1.15 ** (b.star ?? 0);
 /** The harm a shot of this ride does: a 2 cẳng ×2 for each star. */
@@ -1442,7 +1444,7 @@ export class Game {
           this.sound("stun");
         }
       }
-      if (b.lvl === 13 && b.sk >= 10 && this.foes.length) {
+      if (b.lvl === TOP && b.sk >= sweepEvery(b) && this.foes.length) {
         b.sk = 0;
         for (const f of this.foes) {
           f.d = Math.max(0, f.d - 55);

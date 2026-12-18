@@ -1770,9 +1770,9 @@ export default function ThuDeoGame({
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> (tốn{" "}
               {MERGE_ALL.cost}⛽, 30 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường hơn); đạn 2 cẳng hạ gục
-              quái thì 70% nhặt được 20⛽; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%); kéo xe khác
-              thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào
-              🗑️ để bán lấy nửa số xăng.
+              quái thì 70% nhặt được 20⛽; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm
+              hơn 1 giây); kéo xe khác thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao. Kéo vào ô trống để dời chỗ, vào
+              xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
