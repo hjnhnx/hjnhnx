@@ -1893,9 +1893,11 @@ export default function ThuDeoGame({
               <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 19 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
               hơn); đạn 2 cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 10 bá khí (đã đăng nhập); hai 2 cẳng cùng số sao ghép thêm 1
               sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn
-              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn thường nữa mà cứ 1,5 giây 1 phát hạ
-              gục ngay (trùm 18 phát); ★10 hoá <b>🚜 Máy cày</b>: cứ 3 giây thả 1 bom nguyên tử, mọi quái mất 50% máu (dưới 50% thì chết
-              ngay), không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn thường nữa mà cứ 1,2 giây 1 phát hạ
+              gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá <b>🚜 Máy cày</b>: cứ 3 giây thả 1 bom nguyên tử, mọi
+              quái mất 50% máu (dưới 50% thì chết ngay, quái bị bom hạ có 10% rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1 xe lăn
+              ngẫu nhiên), không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số
+              xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -2054,7 +2056,8 @@ export default function ThuDeoGame({
               {infoBike.lvl === TOP && (infoBike.star ?? 0) >= SNIPE_STAR ? (
                 (infoBike.star ?? 0) < STAR_MAX && (
                   <p className="font-semibold text-gold">
-                    🎯 Mỗi {SNIPE_EVERY.toLocaleString("vi-VN")} giây 1 phát hạ gục ngay (trùm 18 phát) · tầm cả bản đồ
+                    🎯 Mỗi {SNIPE_EVERY.toLocaleString("vi-VN")} giây 1 phát hạ gục ngay (trùm 18 phát) · tầm cả bản đồ · quái bị hạ 5% rơi
+                    ra 1 xe 2 cẳng
                   </p>
                 )
               ) : (

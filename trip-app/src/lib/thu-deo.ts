@@ -174,7 +174,7 @@ export const TRACTOR: Ride = {
   rate: 0,
   range: ALL,
   skill: "☢️ Bom nguyên tử",
-  info: "Không bắn thường, không đẩy lùi: cứ 3 giây thả 1 bom nguyên tử giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay",
+  info: "Không bắn thường, không đẩy lùi: cứ 3 giây thả 1 bom nguyên tử giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay; quái bị bom hạ có 10% rơi ra 1 xe 2 cẳng",
   bg: "#b91c1c",
   fg: "#fde047",
 };
@@ -236,9 +236,13 @@ export const DOOM = 5;
 export const SNIPE_STAR = 9;
 export const STAR_MAX = 10;
 export const TOP_EVERY = 3;
-export const SNIPE_EVERY = 1.5;
+export const SNIPE_EVERY = 1.2;
 /** The sure shots a boss takes (each a part of its health). */
 export const SNIPE_BOSS = 18;
+/** How likely a foe a sure shot takes down leaves a 2 cẳng (0 stars) behind. */
+export const SNIPE_DROP = 0.05;
+/** …and one the tractor's bomb takes down. */
+export const BOMB_DROP = 0.1;
 /** A foe is pushed back by the 2 cẳng's sweep once in this many s at most (however many sweep). */
 const PUSH_EVERY = 7;
 /** …and swept again before that: dazed this long instead. */
@@ -1067,6 +1071,22 @@ export class Game {
     }
   }
 
+  /**
+   * Maybe (`chance`) a foe taken down leaves a 2 cẳng (0 stars) behind: on a free spot (the field's, else the bench's);
+   * all full, in place of a Xe lăn at random (none: no 2 cẳng).
+   */
+  private dropTop(f: Foe, chance: number) {
+    if (this.rng() >= chance) return false;
+    const free = this.freeSlots();
+    const pick = (xs: number[]) => xs[Math.floor(this.rng() * xs.length)];
+    const chairs = [...Array(this.size).keys()].filter((i) => this.at(i)?.lvl === 1);
+    const at = free.length ? pick(free) : (this.freeBench()[0] ?? (chairs.length ? pick(chairs) : undefined));
+    if (at === undefined) return false;
+    this.put(at, this.newBike(TOP, 0));
+    this.fx.push({ k: "text", x: f.x, y: f.y - 26, text: "🎁 2 cẳng!", c: "#fde047", until: this.t + 1.2, from: this.t });
+    return true;
+  }
+
   /** A foe a 2 cẳng took down: half the time fuel on it, and bá khí every time (an account's). */
   private loot(f: Foe) {
     const t = this.t;
@@ -1547,10 +1567,18 @@ export class Game {
         if (star >= STAR_MAX) {
           if (!this.foes.length) return void (b.cd = 0);
           b.cd = TOP_EVERY;
+          let drops = 0;
           for (const f of [...this.foes]) {
             if (f.dead) continue;
             this.hurt(f, f.hp <= f.max / 2 ? f.hp : f.max / 2, false, true);
-            if (f.dead) this.loot(f);
+            if (f.dead) {
+              this.loot(f);
+              if (this.dropTop(f, BOMB_DROP)) drops++;
+            }
+          }
+          if (drops) {
+            this.say(`🎁 Rơi ra ${drops} xe 2 cẳng!`);
+            this.sound("up");
           }
           this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 420, c: "#f97316", until: t + 0.7, from: t });
           this.fx.push({ k: "text", x: W / 2, y: H / 2, text: "☢️", c: "#fde047", until: t + 0.8, from: t });
@@ -1573,7 +1601,13 @@ export class Game {
             // any foe at once; a boss, 1/SNIPE_BOSS of its health a shot
             const boss = FOES[target.kind].boss && !target.mini;
             this.hurt(target, boss ? Math.min(target.hp, target.max / SNIPE_BOSS + 1e-6) : target.hp, false, true);
-            if (target.dead) this.loot(target);
+            if (target.dead) {
+              this.loot(target);
+              if (this.dropTop(target, SNIPE_DROP)) {
+                this.say("🎁 Rơi ra 1 xe 2 cẳng!");
+                this.sound("up");
+              }
+            }
           },
         });
         this.sound("shot");
