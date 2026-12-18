@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
-import { thudeoBossReward } from "@/app/actions/moto";
+import { motoBank, thudeoBossReward } from "@/app/actions/moto";
 import Avatar from "@/components/Avatar";
 import { Button } from "@/components/ui";
 import { bikeThumb } from "@/lib/bike-thumb";
@@ -23,6 +23,7 @@ import {
   bikeDamage,
   bikeRate,
   starNeed,
+  worthOf,
   FOES,
   Game,
   H,
@@ -67,6 +68,9 @@ type Progress = {
   killsMs?: number;
   claimed?: string[];
   snap?: Snapshot & { ms: number };
+  /** Bá khí the 2 cẳng picked up, not yet in the wallet (and the play time it took, for the server's cap). */
+  bk?: number;
+  bkMs?: number;
 };
 const STORY = "man"; // the boards: the story's levels, and the endless road
 const ENDLESS_BOARD = "votan";
@@ -1207,7 +1211,7 @@ export default function ThuDeoGame({
   const [info, setInfo] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [overBin, setOverBin] = useState(false);
-  const [end, setEnd] = useState<{ win: boolean; hp: number; wave: number; best: boolean; score?: number } | null>(null);
+  const [end, setEnd] = useState<{ win: boolean; hp: number; wave: number; best: boolean; score?: number; bk?: number } | null>(null);
   const [result, setResult] = useState<SoloResult | null>(null);
   /** Bá khí just paid for a boss (on the end card), or for bosses beaten earlier (on the map). */
   const [reward, setReward] = useState<{ gained: number; coins: number } | null>(null);
@@ -1222,6 +1226,16 @@ export default function ThuDeoGame({
   const face = useRef<HTMLImageElement | null>(null);
   const bgs = useRef(new Map<string, HTMLCanvasElement>());
   const drag = useRef<Drag | null>(null);
+  /** A ride let go on a 2 cẳng, waiting for "eat or swap?" (the game stands still meanwhile). */
+  const [ask, setAsk] = useState<{ from: number; to: number } | null>(null);
+  const askRef = useRef<{ from: number; to: number } | null>(null);
+  const answer = (eat: boolean | null) => {
+    const q = askRef.current;
+    askRef.current = null;
+    setAsk(null);
+    const g = game.current;
+    if (q && g && eat !== null) g.drop(q.from, q.to, eat);
+  };
   const ghost = useRef<HTMLDivElement>(null);
   const benchCells = useRef<(HTMLDivElement | null)[]>([]);
   const [ghostLvl, setGhostLvl] = useState(0);
@@ -1262,6 +1276,7 @@ export default function ThuDeoGame({
       setThumbUrls(urls);
     }, 0);
     if (guest || !navigator.onLine) return;
+    sendBk(); // (bá khí picked up while offline)
     void (async () => {
       const won = wonOf(p);
       if (won > sentStory.current) {
@@ -1303,6 +1318,45 @@ export default function ThuDeoGame({
     localStorage.setItem(LOCAL, JSON.stringify(p));
   };
 
+  // the 2 cẳng's bá khí: kept on the phone as it's picked up (at each wave, and at the end), then sent to the wallet
+  const bkTaken = useRef(0); // of this run's, already kept
+  const msTaken = useRef(0); // the play time it was kept at
+  const bkSending = useRef(false);
+  const sendBk = useCallback(() => {
+    const p = progressRef.current;
+    if (guest || bkSending.current || !p.bk || !navigator.onLine) return;
+    const amount = p.bk;
+    const ms = p.bkMs ?? 0;
+    bkSending.current = true;
+    motoBank(amount, ms)
+      .then((r) => {
+        if ("error" in r) return;
+        const q = progressRef.current;
+        const left = { ...q, bk: Math.max(0, (q.bk ?? 0) - amount), bkMs: Math.max(0, (q.bkMs ?? 0) - ms) };
+        setProgress(left);
+        progressRef.current = left;
+        localStorage.setItem(LOCAL, JSON.stringify(left));
+      })
+      .catch(() => null)
+      .finally(() => (bkSending.current = false));
+  }, [guest]);
+  const keepBk = useCallback(() => {
+    const g = game.current;
+    if (!g || guest) return;
+    const more = g.bk - bkTaken.current;
+    const ms = playMs.current - msTaken.current;
+    bkTaken.current = g.bk;
+    msTaken.current = playMs.current;
+    if (more > 0) {
+      const p = progressRef.current;
+      const next = { ...p, bk: (p.bk ?? 0) + more, bkMs: (p.bkMs ?? 0) + Math.max(0, ms) };
+      setProgress(next);
+      progressRef.current = next;
+      localStorage.setItem(LOCAL, JSON.stringify(next));
+    }
+    sendBk();
+  }, [guest, sendBk]);
+
   const flash = (text: string) => {
     setToast(text);
     clearTimeout(toastTimer.current);
@@ -1321,10 +1375,15 @@ export default function ThuDeoGame({
   const open = (n: number, resume?: Snapshot & { ms: number }) => {
     const lvl = LEVELS[n - 1];
     game.current = new Game(lvl, Math.random, resume);
+    game.current.lootBk = !guest;
     playMs.current = resume?.ms ?? 0;
+    bkTaken.current = 0;
+    msTaken.current = playMs.current;
     setLevelN(n);
     setEnd(null);
     setResult(null);
+    askRef.current = null;
+    setAsk(null);
     setReward(null);
     setInfo(null);
     setToast("");
@@ -1360,7 +1419,8 @@ export default function ThuDeoGame({
           p.killsMs = Math.round(playMs.current);
         }
         store(p);
-        setEnd({ win: false, hp: g.hp, wave: g.wave, best, score: g.score });
+        keepBk();
+        setEnd({ win: false, hp: g.hp, wave: g.wave, best, score: g.score, bk: g.bk });
         sound("lose");
         setScreen("end");
         if (best && held > 0 && !guest) {
@@ -1382,7 +1442,8 @@ export default function ThuDeoGame({
         }
       }
       store(p);
-      setEnd({ win, hp: g.hp, wave: g.wave, best });
+      keepBk();
+      setEnd({ win, hp: g.hp, wave: g.wave, best, bk: g.bk });
       sound(win ? "win" : "lose");
       if (win) {
         setLines({ list: g.level.outro, i: 0, then: "end" });
@@ -1408,7 +1469,7 @@ export default function ThuDeoGame({
           .catch(() => null);
       else payBoss();
     },
-    [guest, sound, claim],
+    [guest, sound, claim, keepBk],
   );
 
   // the loop: the rules at a fixed step (×1 or ×2), drawn every frame
@@ -1440,7 +1501,7 @@ export default function ThuDeoGame({
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (playing && !pausedRef.current && g.status === "play") {
+      if (playing && !pausedRef.current && !askRef.current && g.status === "play") {
         playMs.current += dt * 1000;
         acc += dt * speedRef.current * PACE;
         let n = 0;
@@ -1454,6 +1515,7 @@ export default function ThuDeoGame({
           else if (e.type === "wave") {
             // kept at the start of each wave: closing the page goes on from here
             if (e.w > 1) store({ ...progressRef.current, snap: { ...g.snapshot(), ms: Math.round(playMs.current) } });
+            keepBk();
             if (!(g.level.boss && e.w === WAVES)) flash(`Đợt ${e.w}/${WAVES}`);
           } else if (e.type === "end") {
             finish(e.win);
@@ -1517,7 +1579,7 @@ export default function ThuDeoGame({
       ro.disconnect();
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [screen, finish, sound]);
+  }, [screen, finish, sound, keepBk]);
 
   // ---- touch: drag a ride to move, swap, merge or sell it; tap it to see it; tap a fuel can to pick it up
   const toLogical = (e: React.PointerEvent) => {
@@ -1610,7 +1672,12 @@ export default function ThuDeoGame({
       return;
     }
     const to = spotAt(e.clientX, e.clientY);
-    if (to >= 0) g.drop(d.from, to);
+    if (to < 0) return;
+    // a ride let go on a 2 cẳng: eat it, or swap? (the game waits for the answer)
+    if (g.wouldEat(d.from, to)) {
+      askRef.current = { from: d.from, to };
+      setAsk(askRef.current);
+    } else g.drop(d.from, to);
   };
 
   const summon = () => {
@@ -1638,7 +1705,10 @@ export default function ThuDeoGame({
   };
 
   const quit = () => {
+    keepBk();
     setPaused(false);
+    askRef.current = null;
+    setAsk(null);
     setScreen("menu");
     game.current = null;
   };
@@ -1657,8 +1727,8 @@ export default function ThuDeoGame({
   }, [full]);
 
   const level = LEVELS[levelN - 1];
-  // the speeds the button goes through (the endless road may run ×3 and ×5)
-  const speeds = level.endless ? [1, 2, 3, 5] : [1, 2];
+  // the speeds the button goes through (the endless road may run ×3 and ×4)
+  const speeds = level.endless ? [1, 2, 3, 4] : [1, 2];
   const maxSpeed = speeds[speeds.length - 1];
   const shownSpeed = Math.min(speed, maxSpeed);
   const g = game.current;
@@ -1773,9 +1843,10 @@ export default function ThuDeoGame({
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Ở Đèo vô tận có nút{" "}
               <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 21 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
-              hơn); đạn 2 cẳng hạ gục quái thì 70% nhặt được 10⛽; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh
-              hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao. Kéo vào
-              ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              hơn); đạn 2 cẳng hạ gục quái thì 50% nhặt được 10⛽ và luôn được 10 bá khí (đã đăng nhập); hai 2 cẳng cùng số sao ghép thêm 1
+              sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn
+              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào
+              🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -1874,6 +1945,25 @@ export default function ThuDeoGame({
           style={{ aspectRatio: `${W} / ${H}`, background: "#1e3b2c" }}
         />
 
+        {ask && screen === "play" && g && g.at(ask.from) && g.at(ask.to) && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/55 p-4">
+            <div className="w-full max-w-xs space-y-2 rounded-2xl bg-surface p-4 text-center ring-1 ring-line">
+              <p className="font-bold text-ink">
+                {RIDES[g.at(ask.from)!.lvl - 1].name}
+                {g.at(ask.from)!.star ? ` ★${g.at(ask.from)!.star}` : ""} → 2 cẳng{g.at(ask.to)!.star ? ` ★${g.at(ask.to)!.star}` : ""}
+              </p>
+              <Button className="w-full" onClick={() => answer(true)}>
+                🍽️ Thôn phệ · +{Math.max(1, Math.round((worthOf(g.at(ask.from)!) / starNeed(g.at(ask.to)!.star ?? 0)) * 100))}% no
+              </Button>
+              <Button variant="secondary" className="w-full" onClick={() => answer(false)}>
+                🔄 Đổi chỗ
+              </Button>
+              <button className="w-full py-1 text-sm text-dim" onClick={() => answer(null)}>
+                Huỷ
+              </button>
+            </div>
+          </div>
+        )}
         {toast && screen === "play" && (
           <p className="pointer-events-none absolute inset-x-0 top-[38%] z-10 whitespace-pre-line text-center text-lg font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
             {toast}
@@ -2037,6 +2127,9 @@ export default function ThuDeoGame({
                   {result.rank && <> · hạng {result.rank}</>}
                 </p>
               ) : null}
+              {!!end.bk && (
+                <p className="text-sm text-gold">🚶 2 cẳng nhặt được +{end.bk.toLocaleString("vi-VN")} bá khí (vào ví Bốc Đầu)</p>
+              )}
               {reward ? (
                 <p className="rounded-xl bg-gold/15 px-3 py-2 text-sm font-bold text-gold ring-1 ring-gold/40">
                   🎁 +{reward.gained.toLocaleString("vi-VN")} bá khí vì lần đầu hạ {level.boss && FOES[level.boss].name}! (ví:{" "}

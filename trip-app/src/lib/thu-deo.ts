@@ -161,7 +161,7 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái 70% nhặt được 10⛽",
+    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái: 50% nhặt được 10⛽, luôn được 10 bá khí (đã đăng nhập)",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
@@ -216,8 +216,8 @@ export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
 // Death marks a ride every DOOM_EVERY s; DOOM s later, a ride still marked turns ghost (no shooting) till the wave is over
 const DOOM_EVERY = 7;
 export const DOOM = 5;
-/** A 2 cẳng's finishing shot: this likely to find this much fuel. */
-export const TOP_LOOT = { chance: 0.7, fuel: 10 };
+/** A 2 cẳng's finishing shot: this likely to find this much fuel, and always this much bá khí (an account's). */
+export const TOP_LOOT = { chance: 0.5, fuel: 10, bk: 10 };
 /** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
 export const DOOM_MAX = 7;
 // Kim Anh: past 70% she sulks (hides, punches), past 30% she rides (fast, and drinks milk tea when left alone)
@@ -832,6 +832,9 @@ export class Game {
   hp = TENT_HP;
   /** The tent's health at the start (and the most it can be healed to). */
   maxHp = TENT_HP;
+  /** Bá khí the 2 cẳng picked up this run (only when `lootBk`: a logged-in player's). */
+  bk = 0;
+  lootBk = false;
   /** The endless road's points: 1 a foe, 10 a boss. */
   score = 0;
   calls = 0;
@@ -959,7 +962,16 @@ export class Game {
   }
 
   /** A ride dragged from spot `from` and let go on spot `to`: moved, swapped or merged. */
-  drop(from: number, to: number): "move" | "swap" | "merge" | null {
+  /** Would letting `from` go on `to` feed it to a 2 cẳng (not a plain merge)? Then the player is asked: eat or swap. */
+  wouldEat(from: number, to: number) {
+    const a = this.at(from);
+    const b = this.at(to);
+    if (!a || !b || from === to || b.lvl !== TOP) return false;
+    return !(a.lvl === TOP && (a.star ?? 0) === (b.star ?? 0));
+  }
+
+  /** `eat`: a ride let go on a 2 cẳng is eaten (or, false, the two swap). */
+  drop(from: number, to: number, eat = true): "move" | "swap" | "merge" | null {
     const a = this.at(from);
     if (!a || from === to || this.status !== "play" || to < 0 || to >= this.size) return null;
     const b = this.at(to);
@@ -989,7 +1001,7 @@ export class Game {
       this.sound("up");
       return "merge";
     }
-    if (b.lvl === TOP) {
+    if (b.lvl === TOP && eat) {
       // any other ride let go on a 2 cẳng: eaten (its spot freed), its worth towards the next star
       const before = b.star ?? 0;
       b.exp = (b.exp ?? 0) + worthOf(a);
@@ -1541,18 +1553,13 @@ export class Game {
           shot(target, () => {
             const alive = !target.dead;
             this.hurt(target, dmg);
-            // a 2 cẳng's finishing shot: 70% it finds fuel on the foe
-            if (b.lvl === TOP && alive && target.dead && this.rng() < TOP_LOOT.chance) {
-              this.fuel += TOP_LOOT.fuel;
-              this.fx.push({
-                k: "text",
-                x: target.x,
-                y: target.y - 14,
-                text: `+${TOP_LOOT.fuel} ⛽`,
-                c: "#facc15",
-                until: t + 0.9,
-                from: t,
-              });
+            // a 2 cẳng's finishing shot: half the time fuel on the foe, and bá khí every time
+            if (b.lvl === TOP && alive && target.dead) {
+              const fuel = this.rng() < TOP_LOOT.chance;
+              if (fuel) this.fuel += TOP_LOOT.fuel;
+              if (this.lootBk) this.bk += TOP_LOOT.bk;
+              const text = [fuel && `+${TOP_LOOT.fuel}⛽`, this.lootBk && `+${TOP_LOOT.bk} bá khí`].filter(Boolean).join(" ");
+              if (text) this.fx.push({ k: "text", x: target.x, y: target.y - 14, text, c: "#facc15", until: t + 0.9, from: t });
             }
           });
       }
