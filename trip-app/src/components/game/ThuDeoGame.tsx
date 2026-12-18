@@ -1018,6 +1018,20 @@ function drawGame(
         ctx.fillRect(f.x - 11, top, 22 * Math.max(0, f.hp / f.max), 3.5);
       }
     }
+    if (f === g.focus) {
+      // the one most rides aim at: its health, small, over its bar
+      const top = spec.boss && !f.mini ? f.y - spec.size * 0.85 - 6 : f.mini ? f.y - 30 : f.y - spec.size * 0.6 - 4;
+      ctx.font = "bold 8px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(0,0,0,0.85)";
+      const text = Math.ceil(f.hp).toLocaleString("vi-VN");
+      ctx.strokeText(text, f.x, top - 1);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(text, f.x, top - 1);
+      ctx.textBaseline = "middle";
+    }
     if (f.mark > t) {
       ctx.strokeStyle = "rgba(239,68,68,0.85)";
       ctx.lineWidth = 1.2;

@@ -831,6 +831,8 @@ export class Game {
   /** The bench (see BENCH): rides waiting, not fighting. */
   bench: (Bike | null)[];
   foes: Foe[] = [];
+  /** The foe the most rides aim at now (null: none). */
+  focus: Foe | null = null;
   cans: Can[] = [];
   fx: Fx[] = [];
   events: GameEvent[] = [];
@@ -1400,6 +1402,8 @@ export class Game {
     const seen = (f: Foe) => (f.kind !== "suong" && (f.hide ?? 0) <= t) || this.seenFog.has(f);
     const inRange = (s: Slot, r: number) => this.foes.filter((f) => !f.dead && seen(f) && near(f, s, r));
     const red = this.light === "red" && !this.runRed;
+    // the foe the most rides aim at (its health shown above its bar)
+    const aimed = new Map<Foe, number>();
     this.bikes.forEach((b, i) => {
       if (!b) return;
       const ride = RIDES[b.lvl - 1];
@@ -1414,6 +1418,7 @@ export class Game {
         if (seen.length) {
           const tg = pick(seen);
           b.aim = Math.atan2(tg.y - s.y, tg.x - s.x);
+          aimed.set(tg, (aimed.get(tg) ?? 0) + 1);
         }
         const face = b.face ?? UP;
         const d = turnTo(face, b.aim ?? UP);
@@ -1528,6 +1533,9 @@ export class Game {
       }
     });
     this.foes = this.foes.filter((f) => !f.dead);
+    let most = 0;
+    this.focus = null;
+    for (const [f, n] of aimed) if (n > most && !f.dead) [most, this.focus] = [n, f];
 
     // the litter
     // a can not picked up in time goes in the tank by itself
