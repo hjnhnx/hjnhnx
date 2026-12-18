@@ -1643,7 +1643,7 @@ export default function ThuDeoGame({
   const infoBike = info !== null && g ? g.at(info) : null;
   const total = totalOf(progress);
   const starsAll = progress.stars.reduce((a, b) => a + b, 0);
-  const width = { maxWidth: `min(28rem, calc((100dvh - 12.5rem) * ${W} / ${H}))` };
+  const width = { maxWidth: `min(28rem, calc((100dvh - 11.75rem) * ${W} / ${H}))` };
 
   // ---------- the map of levels ----------
   if (screen === "menu")
@@ -2110,7 +2110,7 @@ export default function ThuDeoGame({
         </div>
       )}
       {screen === "play" && g && (
-        <div className="grid w-full grid-cols-5 gap-1.5" style={width} aria-label="Hàng chờ">
+        <div className="flex w-full justify-center gap-1.5" style={width} aria-label="Hàng chờ">
           {g.bench.map((b, k) => {
             const lifted = dragging && drag.current?.from === g.bikes.length + k;
             return (
@@ -2120,7 +2120,7 @@ export default function ThuDeoGame({
                 ref={(el) => {
                   benchCells.current[k] = el;
                 }}
-                className={`relative flex h-14 flex-col items-center justify-end overflow-hidden rounded-xl pb-0.5 ring-1 ${
+                className={`relative flex h-11 w-14 flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
                   info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : "ring-line"
                 } ${b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
               >
@@ -2128,12 +2128,12 @@ export default function ThuDeoGame({
                   <>
                     {thumbUrls[b.lvl - 1] && (
                       <span
-                        className="pointer-events-none absolute inset-x-1 top-0.5 bottom-3.5 bg-contain bg-center bg-no-repeat"
+                        className="pointer-events-none absolute inset-x-1 top-0.5 bottom-3 bg-contain bg-center bg-no-repeat"
                         style={{ backgroundImage: `url(${thumbUrls[b.lvl - 1]})` }}
                       />
                     )}
                     <span
-                      className="pointer-events-none relative w-full truncate px-0.5 text-center text-[9px] font-bold leading-tight"
+                      className="pointer-events-none relative w-full truncate px-0.5 text-center text-[8px] font-bold leading-tight"
                       style={{ color: RIDES[b.lvl - 1].fg, background: RIDES[b.lvl - 1].bg }}
                     >
                       {RIDES[b.lvl - 1].name}
@@ -2144,7 +2144,7 @@ export default function ThuDeoGame({
                     )}
                   </>
                 ) : (
-                  <span className="pointer-events-none mb-4 text-[10px] text-dim">chờ</span>
+                  <span className="pointer-events-none mb-3 text-[9px] text-dim">chờ</span>
                 )}
               </div>
             );
