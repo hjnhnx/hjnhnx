@@ -23,6 +23,9 @@ import {
   bikeDamage,
   bikeRate,
   starNeed,
+  SNIPE_STAR,
+  STAR_MAX,
+  TOP_EVERY,
   worthOf,
   FOES,
   Game,
@@ -35,6 +38,8 @@ import {
   rangeLabel,
   RIDES,
   TOP,
+  TRACTOR,
+  rideOf,
   type Snapshot,
   type Speaker,
   starsFor,
@@ -129,6 +134,8 @@ const emptyProgress = (): Progress => ({
   scores: Array(TOTAL_LEVELS).fill(0),
   ms: Array(TOTAL_LEVELS).fill(0),
 });
+/** A ride's picture among the thumbnails (the rides', then the tractor's). */
+const thumbIx = (b: { lvl: number; star?: number }) => (rideOf(b) === TRACTOR ? RIDES.length : b.lvl - 1);
 const totalOf = (p: Progress) => p.scores.reduce((a, b) => a + b, 0);
 /** How many of the story's levels are won (they open one after another). */
 const wonOf = (p: Progress) => p.stars.slice(0, TOTAL_LEVELS).filter((s) => s > 0).length;
@@ -667,6 +674,32 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
  * A small foe on the move: its emoji, animated by the road it has covered (`d`), so it stops when it stops
  * (stunned, held up) and steps slower when slowed. `dir`: where it heads; `hitAgo`: s since it was last hit.
  */
+/**
+ * An emoji drawn once into a little picture, then that picture each frame: a phone draws a glyph that keeps turning and
+ * scaling slowly (a crowd of them, late on the endless road, held the game up).
+ */
+const SPRITES = new Map<string, HTMLCanvasElement>();
+function emojiSprite(icon: string, size: number) {
+  const key = `${icon}|${Math.round(size)}`;
+  let c = SPRITES.get(key);
+  if (!c) {
+    const k = 3; // (sharp on a 3× screen)
+    const side = Math.ceil(size * 1.4);
+    c = document.createElement("canvas");
+    c.width = c.height = side * k;
+    const x = c.getContext("2d")!;
+    x.scale(k, k);
+    x.font = `${size}px sans-serif`;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#000";
+    x.fillText(icon, side / 2, side / 2);
+    SPRITES.set(key, c);
+  }
+  return c;
+}
+
+/** `lite`: a crowd on the road: no dust, smoke or shadows (the phone keeps up). */
 function drawWalker(
   ctx: CanvasRenderingContext2D,
   kind: FoeKind,
@@ -676,6 +709,7 @@ function drawWalker(
   id: number,
   dir: [number, number],
   hitAgo: number,
+  lite = false,
 ) {
   const icon = FOES[kind].icon;
   const flip = dir[0] > 0.01 && FLIPS.has(kind); // (the emoji face left)
@@ -735,14 +769,14 @@ function drawWalker(
   const foot = size * 0.4;
   const [bx, by] = [-dir[0], -dir[1]]; // behind it
   // its shadow, smaller the higher it is
-  if (kind !== "gio") {
+  if (kind !== "gio" && !lite) {
     ctx.fillStyle = "rgba(0,0,0,0.22)";
     ctx.beginPath();
     ctx.ellipse(0, foot, size * 0.36 * (1 - lift / 25), size * 0.11, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   // dust behind the runners and the buffalo; smoke from the truck
-  if (kind === "cho" || kind === "trau") {
+  if (!lite && (kind === "cho" || kind === "trau")) {
     const ph = (d / (kind === "cho" ? 10 : 14)) % 1;
     ctx.fillStyle = `rgba(214,195,160,${0.45 * (1 - ph)})`;
     for (const k of [0, 1]) {
@@ -751,7 +785,7 @@ function drawWalker(
       ctx.fill();
     }
   }
-  if (kind === "xeben")
+  if (!lite && kind === "xeben")
     for (let k = 0; k < 3; k++) {
       const ph = (t * 1.4 + k / 3 + id * 0.17) % 1;
       ctx.fillStyle = `rgba(120,113,108,${0.45 * (1 - ph)})`;
@@ -764,12 +798,12 @@ function drawWalker(
   ctx.translate(dx, foot - lift);
   ctx.scale((flip ? -1 : 1) * sx * pop, sy * pop);
   ctx.rotate(tilt);
-  ctx.font = `${size}px sans-serif`;
-  ctx.fillStyle = "#000"; // (an emoji takes the fill's alpha: not the shadow's)
-  ctx.fillText(icon, 0, -foot);
+  const sp = emojiSprite(icon, size);
+  const side = sp.width / 3;
+  ctx.drawImage(sp, -side / 2, -foot - side / 2, side, side);
   ctx.restore();
   // the mosquito's wings, a blur; the whirlwind's leaves
-  if (kind === "muoi") {
+  if (kind === "muoi" && !lite) {
     const w = Math.abs(Math.sin(t * 55 + id)) * 3 + 1;
     ctx.fillStyle = "rgba(226,232,240,0.55)";
     for (const s of [-1, 1]) {
@@ -816,7 +850,7 @@ function drawGame(
     slots.forEach((s, i) => {
       if (i === drag!.from) return;
       const b = g.bikes[i];
-      if (b && b.lvl !== TOP && b.lvl !== dragged.lvl) return; // (a 2 cẳng eats any ride)
+      if (b && (b.lvl === TOP ? (b.star ?? 0) >= STAR_MAX : b.lvl !== dragged.lvl)) return; // (a 2 cẳng eats any ride, till it's full)
       roundRect(ctx, s.x - 25, s.y - 22, 50, 44, 9);
       ctx.fillStyle = b ? "rgba(74,222,128,0.45)" : "rgba(255,255,255,0.14)";
       ctx.fill();
@@ -826,7 +860,7 @@ function drawGame(
   g.bikes.forEach((b, i) => {
     if (!b) return;
     const s = slots[i];
-    const ride = RIDES[b.lvl - 1];
+    const ride = rideOf(b);
     const lifted = dragged && drag!.from === i;
     const age = t - (b.isNew ?? -9);
     const k = age < 0.22 ? 0.55 + (age / 0.22) * 0.45 : 1;
@@ -854,10 +888,10 @@ function drawGame(
     ctx.globalAlpha = lifted ? 0.35 : 1;
     ctx.fillStyle = ride.fg;
     ctx.font = "bold 7.5px sans-serif";
-    ctx.fillText(b.star ? `${ride.name} ★${b.star}` : ride.name, 0, 16, 44);
+    ctx.fillText(b.star && ride !== TRACTOR ? `${ride.name} ★${b.star}` : ride.name, 0, 16, 44);
     if (b.lvl === TOP) {
       // what it has eaten towards its next star: a thin bar along the top
-      const k = Math.min(1, (b.exp ?? 0) / starNeed(b.star ?? 0));
+      const k = (b.star ?? 0) >= STAR_MAX ? 1 : Math.min(1, (b.exp ?? 0) / starNeed(b.star ?? 0));
       roundRect(ctx, -20, -19, 40, 3, 1.5);
       ctx.fillStyle = "rgba(0,0,0,0.5)";
       ctx.fill();
@@ -1001,7 +1035,7 @@ function drawGame(
         drawFog(ctx, t, f.id);
         ctx.restore();
       } else {
-        drawWalker(ctx, f.kind, spec.size, f.d, t, f.id, dir, t - f.hit);
+        drawWalker(ctx, f.kind, spec.size, f.d, t, f.id, dir, t - f.hit, g.foes.length > 35);
         ctx.restore();
       }
       if (f.kind === "xeben" && f.armourOff <= t) {
@@ -1155,12 +1189,12 @@ function drawGame(
     roundRect(ctx, -26, -23, 52, 46, 9);
     ctx.fillStyle = "rgba(15,23,42,0.7)";
     ctx.fill();
-    ctx.strokeStyle = RIDES[dragged.lvl - 1].bg;
+    ctx.strokeStyle = rideOf(dragged).bg;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.rotate(dragged.face ?? UP);
     ctx.scale(0.85, 0.85);
-    drawTopBike(ctx, RIDES[dragged.lvl - 1].bike, t);
+    drawTopBike(ctx, rideOf(dragged).bike, t);
     ctx.restore();
   }
 }
@@ -1261,7 +1295,7 @@ export default function ThuDeoGame({
     } catch {
       /* none */
     }
-    const urls = RIDES.map((r) => bikeThumb(r.bike));
+    const urls = [...RIDES, TRACTOR].map((r) => bikeThumb(r.bike)); // (the tractor last: a 2 cẳng at the top)
     const ka = new Image();
     ka.src = "/game/kim-anh.jpg";
     face.current = ka;
@@ -1490,7 +1524,7 @@ export default function ThuDeoGame({
     let acc = 0;
     let lastHud = 0;
     const size = () => {
-      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = cv.clientWidth;
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(((w * H) / W) * dpr);
@@ -1505,10 +1539,12 @@ export default function ThuDeoGame({
         playMs.current += dt * 1000;
         acc += dt * speedRef.current * PACE;
         let n = 0;
-        while (acc >= STEP && n++ < 24) {
+        while (acc >= STEP && n++ < 10) {
           g.step(STEP);
           acc -= STEP;
         }
+        // (a slow phone: the time it couldn't catch up is let go, so the game slows a little rather than freezing)
+        if (acc > STEP * 2) acc = 0;
         for (const e of g.events.splice(0)) {
           if (e.type === "toast") flash(e.text);
           else if (e.type === "sound") sound(e.s);
@@ -1631,7 +1667,7 @@ export default function ThuDeoGame({
     }
     const { x, y } = toLogical(e);
     drag.current = { from: i, x, y, sx: e.clientX, sy: e.clientY, moved: false, overBin: false };
-    setGhostLvl(g.at(i)!.lvl);
+    setGhostLvl(thumbIx(g.at(i)!) + 1);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
@@ -1843,10 +1879,11 @@ export default function ThuDeoGame({
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Ở Đèo vô tận có nút{" "}
               <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 21 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
-              hơn); đạn 2 cẳng hạ gục quái thì 50% nhặt được 10⛽ và luôn được 10 bá khí (đã đăng nhập); hai 2 cẳng cùng số sao ghép thêm 1
+              hơn); đạn 2 cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 10 bá khí (đã đăng nhập); hai 2 cẳng cùng số sao ghép thêm 1
               sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn
-              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào
-              🗑️ để bán lấy nửa số xăng.
+              phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn thường nữa mà cứ 3 giây 1 phát hạ
+              gục ngay (trùm 2 phát); ★10 hoá <b>🚜 Máy cày</b>: cứ 3 giây thả 1 bom nguyên tử, mọi quái mất 50% máu (dưới 50% thì chết
+              ngay), không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -1953,7 +1990,7 @@ export default function ThuDeoGame({
                 {g.at(ask.from)!.star ? ` ★${g.at(ask.from)!.star}` : ""} → 2 cẳng{g.at(ask.to)!.star ? ` ★${g.at(ask.to)!.star}` : ""}
               </p>
               <Button className="w-full" onClick={() => answer(true)}>
-                🍽️ Thôn phệ · +{Math.max(1, Math.round((worthOf(g.at(ask.from)!) / starNeed(g.at(ask.to)!.star ?? 0)) * 100))}% no
+                🍽️ Thôn phệ · +{Math.max(1, Math.round((worthOf(g.at(ask.from)!) / starNeed(g.at(ask.to)!.star ?? 0)) * 100))}% độ no
               </Button>
               <Button variant="secondary" className="w-full" onClick={() => answer(false)}>
                 🔄 Đổi chỗ
@@ -1985,26 +2022,36 @@ export default function ThuDeoGame({
               g && info !== null && (g.onBench(info) || g.map.slots[info].y > H / 2) ? "top-2" : "bottom-2"
             }`}
           >
-            {thumbUrls[infoBike.lvl - 1] && (
+            {thumbUrls[thumbIx(infoBike)] && (
               <span
                 className="block h-10 w-12 shrink-0 rounded-md bg-contain bg-center bg-no-repeat"
-                style={{ backgroundImage: `url(${thumbUrls[infoBike.lvl - 1]})` }}
+                style={{ backgroundImage: `url(${thumbUrls[thumbIx(infoBike)]})` }}
               />
             )}
             <div className="min-w-0 flex-1 text-xs leading-snug">
               <p className="font-bold text-ink">
-                {RIDES[infoBike.lvl - 1].name} · bậc {infoBike.lvl}
+                {rideOf(infoBike).name} · bậc {infoBike.lvl}
                 {info !== null && g?.onBench(info) && <span className="font-normal text-gold"> · đang chờ, chưa đánh</span>}
                 {infoBike.star ? ` · ${infoBike.star} sao` : ""}
-                {infoBike.lvl === TOP && ` · no ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}% tới sao tiếp`}
+                {infoBike.lvl === TOP &&
+                  ((infoBike.star ?? 0) >= STAR_MAX
+                    ? " · tối đa"
+                    : ` · độ no ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}%`)}
               </p>
-              <p className="text-dim">
-                {bikeDamage(infoBike).toLocaleString("vi-VN")} sát thương/phát ·{" "}
-                {bikeRate(infoBike).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây · tầm{" "}
-                {rangeLabel(RIDES[infoBike.lvl - 1].range)}
-              </p>
+              {/* (the top 2 cẳng: its power said in place of the shots; the tractor's is its skill below) */}
+              {infoBike.lvl === TOP && (infoBike.star ?? 0) >= SNIPE_STAR ? (
+                (infoBike.star ?? 0) < STAR_MAX && (
+                  <p className="font-semibold text-gold">🎯 Mỗi {TOP_EVERY} giây 1 phát hạ gục ngay (trùm 2 phát) · tầm cả bản đồ</p>
+                )
+              ) : (
+                <p className="text-dim">
+                  {bikeDamage(infoBike).toLocaleString("vi-VN")} sát thương/phát ·{" "}
+                  {bikeRate(infoBike).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây · tầm{" "}
+                  {rangeLabel(RIDES[infoBike.lvl - 1].range)}
+                </p>
+              )}
               <p className="text-ink/85">
-                <b>{RIDES[infoBike.lvl - 1].skill}:</b> {RIDES[infoBike.lvl - 1].info}
+                <b>{rideOf(infoBike).skill}:</b> {rideOf(infoBike).info}
               </p>
             </div>
             <button onClick={sellInfo} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-gold ring-1 ring-gold/40">
@@ -2243,18 +2290,18 @@ export default function ThuDeoGame({
               >
                 {b ? (
                   <>
-                    {thumbUrls[b.lvl - 1] && (
+                    {thumbUrls[thumbIx(b)] && (
                       <span
                         className="pointer-events-none absolute inset-x-1 top-0.5 bottom-3 bg-contain bg-center bg-no-repeat"
-                        style={{ backgroundImage: `url(${thumbUrls[b.lvl - 1]})` }}
+                        style={{ backgroundImage: `url(${thumbUrls[thumbIx(b)]})` }}
                       />
                     )}
                     <span
                       className="pointer-events-none relative w-full truncate px-0.5 text-center text-[8px] font-bold leading-tight"
-                      style={{ color: RIDES[b.lvl - 1].fg, background: RIDES[b.lvl - 1].bg }}
+                      style={{ color: rideOf(b).fg, background: rideOf(b).bg }}
                     >
-                      {RIDES[b.lvl - 1].name}
-                      {b.star ? ` ★${b.star}` : ""}
+                      {rideOf(b).name}
+                      {b.star && rideOf(b) !== TRACTOR ? ` ★${b.star}` : ""}
                     </span>
                     {(b.doom || b.ghost) && (
                       <span className="pointer-events-none absolute right-0.5 top-0 text-xs">{b.ghost ? "👻" : "💀"}</span>

@@ -161,12 +161,25 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái: 50% nhặt được 10⛽, luôn được 10 bá khí (đã đăng nhập)",
+    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô (mỗi quái bị đẩy tối đa 1 lần mỗi 8 giây, dính thêm trong lúc đó thì choáng 0,7 giây); đạn hạ gục quái: 65% nhặt được 15⛽, luôn được 10 bá khí (đã đăng nhập)",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
 ];
 export const TOP = RIDES.length;
+/** What a 2 cẳng becomes at STAR_MAX stars: a tractor, bombing the pass (see the game's TOP powers). */
+export const TRACTOR: Ride = {
+  bike: "tractor",
+  name: "Máy cày",
+  rate: 0,
+  range: ALL,
+  skill: "☢️ Bom nguyên tử",
+  info: "Không bắn thường, không đẩy lùi: cứ 3 giây thả 1 bom nguyên tử giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay",
+  bg: "#b91c1c",
+  fg: "#fde047",
+};
+/** How a ride looks and is called: a 2 cẳng of STAR_MAX stars is a tractor. */
+export const rideOf = (b: { lvl: number; star?: number }) => (b.lvl === TOP && (b.star ?? 0) >= STAR_MAX ? TRACTOR : RIDES[b.lvl - 1]);
 // (many small shots, not a few big ones: half the damage a shot, twice the shots; the same harm a second)
 export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
 /** What a ride is worth to a 2 cẳng that eats it, in Xe lăn (two of a bậc make one of the next): a 2 cẳng with its stars and what it ate. */
@@ -216,8 +229,19 @@ export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
 // Death marks a ride every DOOM_EVERY s; DOOM s later, a ride still marked turns ghost (no shooting) till the wave is over
 const DOOM_EVERY = 7;
 export const DOOM = 5;
+/**
+ * 2 cẳng at the top: from SNIPE_STAR stars, one shot every TOP_EVERY s that takes any foe down (a boss: half its health);
+ * at STAR_MAX (no more stars), no shots and no sweep: a bomb every TOP_EVERY s, every foe losing half its health (killed, under half).
+ */
+export const SNIPE_STAR = 9;
+export const STAR_MAX = 10;
+export const TOP_EVERY = 3;
+/** A foe is pushed back by the 2 cẳng's sweep once in this many s at most (however many sweep). */
+const PUSH_EVERY = 8;
+/** …and swept again before that: dazed this long instead. */
+const SWEEP_STUN = 0.7;
 /** A 2 cẳng's finishing shot: this likely to find this much fuel, and always this much bá khí (an account's). */
-export const TOP_LOOT = { chance: 0.5, fuel: 10, bk: 10 };
+export const TOP_LOOT = { chance: 0.65, fuel: 15, bk: 10 };
 /** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
 export const DOOM_MAX = 7;
 // Kim Anh: past 70% she sulks (hides, punches), past 30% she rides (fast, and drinks milk tea when left alone)
@@ -777,6 +801,8 @@ export type Foe = {
   stun: number;
   slow: number;
   slowF: number;
+  /** When a 2 cẳng's sweep last pushed it back. */
+  pushed?: number;
   mark: number;
   hit: number; // when last hit (a flash)
   hop: number;
@@ -966,7 +992,7 @@ export class Game {
   wouldEat(from: number, to: number) {
     const a = this.at(from);
     const b = this.at(to);
-    if (!a || !b || from === to || b.lvl !== TOP) return false;
+    if (!a || !b || from === to || b.lvl !== TOP || (b.star ?? 0) >= STAR_MAX) return false;
     return !(a.lvl === TOP && (a.star ?? 0) === (b.star ?? 0));
   }
 
@@ -991,26 +1017,28 @@ export class Game {
       this.sound(lvl >= 5 ? "up" : "merge");
       return "merge";
     }
-    if (b.lvl === TOP && a.lvl === TOP && (a.star ?? 0) === (b.star ?? 0)) {
+    if (b.lvl === TOP && a.lvl === TOP && (a.star ?? 0) === (b.star ?? 0) && (a.star ?? 0) < STAR_MAX) {
       // two 2 cẳng of the same stars: one more star (twice the harm), and a gift two steps below
       const nb = this.newBike(TOP, a.spent + b.spent, (a.star ?? 0) + 1, (a.exp ?? 0) + (b.exp ?? 0));
       this.starUp(nb);
+      this.maybeTractor(nb, a.star ?? 0);
       this.put(to, nb);
       this.put(from, this.newBike(TOP - 2, 0));
       this.say(`⭐ ${RIDES[TOP - 1].name} ${nb.star} sao!\n🎁 Tặng thêm ${RIDES[TOP - 3].name}`);
       this.sound("up");
       return "merge";
     }
-    if (b.lvl === TOP && eat) {
+    if (b.lvl === TOP && eat && (b.star ?? 0) < STAR_MAX) {
       // any other ride let go on a 2 cẳng: eaten (its spot freed), its worth towards the next star
       const before = b.star ?? 0;
       b.exp = (b.exp ?? 0) + worthOf(a);
       b.spent += a.spent;
       this.put(from, null);
       this.starUp(b);
+      this.maybeTractor(b, before);
       const s = this.map.slots[to];
       const pct = Math.floor(((b.exp ?? 0) / starNeed(b.star ?? 0)) * 100);
-      if (s) this.fx.push({ k: "text", x: s.x, y: s.y - 24, text: `🍽️ ${pct}%`, c: "#fde68a", until: this.t + 0.9, from: this.t });
+      if (s) this.fx.push({ k: "text", x: s.x, y: s.y - 24, text: `🍽️ độ no ${pct}%`, c: "#fde68a", until: this.t + 0.9, from: this.t });
       if ((b.star ?? 0) > before) this.say(`⭐ ${RIDES[TOP - 1].name} ăn no, lên ${b.star} sao!`);
       this.sound((b.star ?? 0) > before ? "up" : "merge");
       return "merge";
@@ -1020,12 +1048,30 @@ export class Game {
     return "swap";
   }
 
-  /** A 2 cẳng that has eaten enough: a star (or more). */
+  /** A 2 cẳng that has eaten enough: a star (or more), up to STAR_MAX (then it eats no more). */
   private starUp(b: Bike) {
-    while ((b.exp ?? 0) >= starNeed(b.star ?? 0)) {
+    while ((b.star ?? 0) < STAR_MAX && (b.exp ?? 0) >= starNeed(b.star ?? 0)) {
       b.exp = (b.exp ?? 0) - starNeed(b.star ?? 0);
       b.star = (b.star ?? 0) + 1;
     }
+    if ((b.star ?? 0) >= STAR_MAX) b.exp = 0;
+  }
+  /** A 2 cẳng that just got to STAR_MAX: said, loud. */
+  private maybeTractor(b: Bike, before: number) {
+    if (before < STAR_MAX && (b.star ?? 0) >= STAR_MAX) {
+      this.say("🚜 2 cẳng hoá MÁY CÀY!\n☢️ Bom nguyên tử mỗi 3 giây");
+      this.sound("boss");
+    }
+  }
+
+  /** A foe a 2 cẳng took down: half the time fuel on it, and bá khí every time (an account's). */
+  private loot(f: Foe) {
+    const t = this.t;
+    const fuel = this.rng() < TOP_LOOT.chance;
+    if (fuel) this.fuel += TOP_LOOT.fuel;
+    if (this.lootBk) this.bk += TOP_LOOT.bk;
+    const text = [fuel && `+${TOP_LOOT.fuel}⛽`, this.lootBk && `+${TOP_LOOT.bk} bá khí`].filter(Boolean).join(" ");
+    if (text) this.fx.push({ k: "text", x: f.x, y: f.y - 14, text, c: "#facc15", until: t + 0.9, from: t });
   }
 
   /** How near each spot is to the road (the nearest point of it), worked out once. */
@@ -1042,10 +1088,11 @@ export class Game {
   /** Two rides that can merge, the lowest first (a 2 cẳng: by its stars), the one nearer the road to keep: [from, to]. */
   private pair(): [number, number] | null {
     const key = (b: Bike) => (b.lvl === TOP ? TOP + (b.star ?? 0) : b.lvl);
+    // (at STAR_MAX, a 2 cẳng merges no more)
     const by = new Map<number, number[]>();
     for (let i = 0; i < this.size; i++) {
       const b = this.at(i);
-      if (b) by.set(key(b), [...(by.get(key(b)) ?? []), i]);
+      if (b && !(b.lvl === TOP && (b.star ?? 0) >= STAR_MAX)) by.set(key(b), [...(by.get(key(b)) ?? []), i]);
     }
     const k = [...by.keys()].filter((k) => by.get(k)!.length >= 2).sort((a, b) => a - b)[0];
     if (k === undefined) return null;
@@ -1228,8 +1275,21 @@ export class Game {
     this.done(f);
   }
 
-  private hurt(f: Foe, dmg: number, mud = false) {
+  /** `raw`: the 2 cẳng's top powers (a sniper's shot, the bomb): no sleep, armour, mark or Kim Anh's limit. */
+  private hurt(f: Foe, dmg: number, mud = false, raw = false) {
     if (f.dead) return;
+    if (raw) {
+      f.hp -= dmg;
+      f.hit = this.t;
+      if (f.hp <= 1e-9) this.kill(f, mud);
+      else if (f.kind === "chet" && !f.mini && !f.split && f.hp <= f.max / 2) {
+        f.split = true;
+        for (let k = 0; k < 3; k++) this.spawn("ma", f.w, Math.max(0, f.d - 20 - k * 22), f.max * 0.12);
+        this.left[f.w] += 3;
+        this.say("👻 Thần Chết tách ra 3 hồn ma!");
+      }
+      return;
+    }
     if (f.sleep > this.t) {
       if (this.rng() < 0.15) this.fx.push({ k: "text", x: f.x, y: f.y - 24, text: "Zzz", c: "#e0e7ff", until: this.t + 0.6, from: this.t });
       return;
@@ -1459,14 +1519,57 @@ export class Game {
           this.sound("stun");
         }
       }
-      if (b.lvl === TOP && b.sk >= sweepEvery(b) && this.foes.length) {
+      const star = b.lvl === TOP ? (b.star ?? 0) : 0;
+      if (b.lvl === TOP && star < STAR_MAX && b.sk >= sweepEvery(b) && this.foes.length) {
         b.sk = 0;
         for (const f of this.foes) {
-          f.d = Math.max(0, f.d - 55);
+          // pushed back once in PUSH_EVERY s at most: many 2 cẳng don't hold a foe back for good
+          if (t - (f.pushed ?? -99) >= PUSH_EVERY) {
+            f.d = Math.max(0, f.d - 55);
+            f.pushed = t;
+          } else f.stun = Math.max(f.stun, t + SWEEP_STUN); // (pushed lately: a short daze instead)
           this.hurt(f, bikeDamage(b) * 2); // (on a timer, not by the shot: as strong as before)
         }
         this.fx.push({ k: "ring", x: s.x, y: s.y, r: 520, c: "#fafafa", until: t + 0.6, from: t });
         this.say("🚶 Dắt bộ qua đèo!");
+      }
+      // the top 2 cẳng: a bomb (or a sure shot) every TOP_EVERY s, nothing else
+      if (star >= SNIPE_STAR) {
+        b.cd -= dt;
+        if (b.cd > 0) return;
+        if (star >= STAR_MAX) {
+          if (!this.foes.length) return void (b.cd = 0);
+          b.cd = TOP_EVERY;
+          for (const f of [...this.foes]) {
+            if (f.dead) continue;
+            this.hurt(f, f.hp <= f.max / 2 ? f.hp : f.max / 2, false, true);
+            if (f.dead) this.loot(f);
+          }
+          this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 420, c: "#f97316", until: t + 0.7, from: t });
+          this.fx.push({ k: "text", x: W / 2, y: H / 2, text: "☢️", c: "#fde047", until: t + 0.8, from: t });
+          this.sound("boss");
+          return;
+        }
+        const near = inRange(s, ride.range);
+        if (!near.length) return void (b.cd = 0);
+        const target = pick(near);
+        if (Math.abs(turnTo(b.face ?? UP, Math.atan2(target.y - s.y, target.x - s.x))) > FACING) return void (b.cd = 0);
+        b.cd = TOP_EVERY;
+        const x1 = s.x + Math.cos(b.face ?? UP) * 13;
+        const y1 = s.y - 3 + Math.sin(b.face ?? UP) * 13;
+        const land = Math.min(BOLT_MAX, Math.hypot(target.x - x1, target.y - y1) / BOLT_SPEED);
+        this.fx.push({ k: "bolt", x1, y1, x2: target.x, y2: target.y, to: target, c: "#fde047", from: t, until: t + land, r: 5 });
+        this.pending.push({
+          at: t + land,
+          run: () => {
+            if (target.dead) return;
+            // any foe at once; a boss, half its health a shot
+            this.hurt(target, FOES[target.kind].boss && !target.mini ? Math.min(target.hp, target.max / 2) : target.hp, false, true);
+            if (target.dead) this.loot(target);
+          },
+        });
+        this.sound("shot");
+        return;
       }
       // how fast: the TFX's bursts, a Z1000 next door
       let rate = bikeRate(b);
@@ -1553,14 +1656,7 @@ export class Game {
           shot(target, () => {
             const alive = !target.dead;
             this.hurt(target, dmg);
-            // a 2 cẳng's finishing shot: half the time fuel on the foe, and bá khí every time
-            if (b.lvl === TOP && alive && target.dead) {
-              const fuel = this.rng() < TOP_LOOT.chance;
-              if (fuel) this.fuel += TOP_LOOT.fuel;
-              if (this.lootBk) this.bk += TOP_LOOT.bk;
-              const text = [fuel && `+${TOP_LOOT.fuel}⛽`, this.lootBk && `+${TOP_LOOT.bk} bá khí`].filter(Boolean).join(" ");
-              if (text) this.fx.push({ k: "text", x: target.x, y: target.y - 14, text, c: "#facc15", until: t + 0.9, from: t });
-            }
+            if (b.lvl === TOP && alive && target.dead) this.loot(target);
           });
       }
     });

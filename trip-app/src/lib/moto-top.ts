@@ -207,6 +207,41 @@ export function drawTopBike(ctx: Ctx, bike: MotoBike, t = 0) {
       ellipse(ctx, -1.5, 0, 4.2, 4, s.helmet, "rgba(0,0,0,0.45)");
       break;
     }
+    case "tractor": {
+      // a farm tractor: two big back wheels out to the sides, two small at the front, the long red bonnet,
+      // the driver on the seat over the back axle at a steering wheel, the stack puffing away
+      const rear = (y: number) => {
+        rrect(ctx, -17, y - 4, 15, 8, 2.5, TYRE);
+        ctx.fillStyle = "#3f3f46";
+        for (let i = -15.5; i < -3; i += 2.2) ctx.fillRect(i, y - 4.4, 1.1, 8.8); // the lugs
+        rrect(ctx, -12.5, y - (y < 0 ? -2.6 : 3.6), 6, 1, 0.5, s.rim); // the rim, on the inside
+      };
+      rear(-10);
+      rear(10);
+      rrect(ctx, 11, -9.5, 8, 4.4, 2, TYRE);
+      rrect(ctx, 11, 5.1, 8, 4.4, 2, TYRE);
+      line(ctx, 15, -6, 15, 6, "#27272a", 1.6); // the front axle
+      line(ctx, -9.5, -6.5, -9.5, 6.5, "#27272a", 2); // the back one
+      // mudguards over the back wheels
+      rrect(ctx, -16, -12.8, 13, 3.4, 1.6, s.main, "rgba(0,0,0,0.45)");
+      rrect(ctx, -16, 9.4, 13, 3.4, 1.6, s.main, "rgba(0,0,0,0.45)");
+      // the bonnet, a grille at the nose, and the stack
+      rrect(ctx, -4, -4.6, 24, 9.2, 3, s.main, "rgba(0,0,0,0.5)");
+      line(ctx, -2, 0, 17, 0, "rgba(0,0,0,0.25)", 1);
+      rrect(ctx, 18.5, -3.6, 2.6, 7.2, 1, "#27272a");
+      ellipse(ctx, 6, -2.4, 1.6, 1.6, "#3f3f46", "#0a0a0a");
+      const puff = (t * 1.6) % 1;
+      ellipse(ctx, 6 - puff * 9, -2.4 - puff * 3, 1.6 + puff * 2.6, 1.4 + puff * 2.2, `rgba(120,113,108,${0.55 * (1 - puff)})`);
+      // the seat, the driver at the wheel
+      rrect(ctx, -13, -4, 6, 8, 2, "#27272a");
+      ctx.beginPath();
+      ctx.arc(-3, 0, 3.4, 0, Math.PI * 2);
+      ctx.strokeStyle = "#18181b";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      rider(ctx, -8.5, s.jacket, s.helmet, [-3, 3]);
+      break;
+    }
     case "walk": {
       // walking: the feet and the arms swing
       const k = Math.sin(t * 7) * 5;
