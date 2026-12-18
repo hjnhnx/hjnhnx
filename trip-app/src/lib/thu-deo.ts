@@ -16,10 +16,10 @@ export const UP = -Math.PI / 2; // a new ride faces up the screen
 /** The turn from a to b, the short way round (−π…π). */
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** The bench under the controls: rides put by (they don't fight there), and new ones when the field is full. */
-export const BENCH = 5;
+export const BENCH = 6;
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
-/** "Ghép hết": costs fuel, and waits between goes (19.2 s of the clock: 30 s at ×1, the game running at 0.64). */
-export const MERGE_ALL = { cost: 20, every: 19.2 };
+/** "Ghép hết": costs fuel, and waits between goes (13.44 s of the clock: 21 s at ×1, the game running at 0.64). */
+export const MERGE_ALL = { cost: 30, every: 13.44 };
 /** The difficulty knobs (tuned with a bot that plays every level). */
 export const TUNE = { grow: 1.72, boss: 1.3, gap: 0.65 };
 // s (game time) of rest between a cleared wave and the next: 5 real seconds at ×1 (the page runs the game at 0.64)
@@ -79,7 +79,7 @@ export const RIDES: Ride[] = [
     bike: "r15",
     name: "R15",
     rate: 6,
-    range: MID,
+    range: ALL,
     skill: "Bắn tỉa",
     info: "Luôn bắn con nhiều máu nhất trong tầm",
     bg: "#fb923c",
@@ -149,7 +149,7 @@ export const RIDES: Ride[] = [
     bike: "exciter",
     name: "Exciter",
     rate: 8,
-    range: MID,
+    range: MID + 25, // (165: a little past the others' "vừa")
     skill: "Lạng lách",
     info: "Mỗi phát nảy tiếp sang 3 quái",
     bg: "#dc2626",
@@ -161,7 +161,7 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt 1 giây) quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái 70% nhặt được 20⛽",
+    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái 70% nhặt được 10⛽",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
@@ -173,8 +173,8 @@ export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
 export const worthOf = (b: { lvl: number; star?: number; exp?: number }) => 2 ** (b.lvl - 1 + (b.star ?? 0)) + (b.exp ?? 0);
 /** What a 2 cẳng of `star` stars must eat for one more: another one like it. */
 export const starNeed = (star: number) => 2 ** (TOP - 1 + star);
-/** How often a 2 cẳng sweeps the road ("Dắt bộ qua đèo"): every 10 s, 1 s sooner for each star (1 s at least). */
-export const sweepEvery = (b: { star?: number }) => Math.max(1, 10 - (b.star ?? 0));
+/** How often a 2 cẳng sweeps the road ("Dắt bộ qua đèo"): every 10 s, half a second sooner for each star (1 s at least). */
+export const sweepEvery = (b: { star?: number }) => Math.max(1, 10 - 0.5 * (b.star ?? 0));
 /** A ride's shots a second: a 2 cẳng +15% for each star. */
 export const bikeRate = (b: { lvl: number; star?: number }) => RIDES[b.lvl - 1].rate * 1.15 ** (b.star ?? 0);
 /** The harm a shot of this ride does: a 2 cẳng ×2 for each star. */
@@ -217,7 +217,7 @@ export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
 const DOOM_EVERY = 7;
 export const DOOM = 5;
 /** A 2 cẳng's finishing shot: this likely to find this much fuel. */
-export const TOP_LOOT = { chance: 0.7, fuel: 20 };
+export const TOP_LOOT = { chance: 0.7, fuel: 10 };
 /** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
 export const DOOM_MAX = 7;
 // Kim Anh: past 70% she sulks (hides, punches), past 30% she rides (fast, and drinks milk tea when left alone)
@@ -234,7 +234,7 @@ export const KA = {
   tea: 0.03,
   rideSpeed: 2,
 };
-const ENDLESS_GROW = 1.7; // the endless road: health × this every wave
+const ENDLESS_GROW = 1.5; // the endless road: health × this every wave
 /** Who comes as the boss on a wave (the endless road: one every 10 waves, in turn). */
 export function bossOn(level: LevelDef, w: number): FoeKind | undefined {
   if (level.endless) return w % 10 === 0 ? (["cat", "den", "chet", "kimanh"] as FoeKind[])[(w / 10 - 1) % 4] : undefined;
@@ -292,12 +292,15 @@ const PATH_B: Pt[] = [
   [330, 70],
 ];
 const SLOTS_B: Slot[] = [0, 1, 2].flatMap((c) => [100, 180, 260, 340, 420].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
+// C (the endless road): B's road, the columns 6 spots tall (18 in all)
+const SLOTS_C: Slot[] = [0, 1, 2].flatMap((c) => [85, 155, 225, 295, 365, 435].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
 
-export type MapId = "A" | "A2" | "B" | "B2";
+export type MapId = "A" | "A2" | "B" | "B2" | "C";
 export const MAPS: Record<MapId, MapDef> = {
   A: makeMap(PATH_A, SLOTS_A, [36, 475], false),
   A2: makeMap(PATH_A, SLOTS_A, [36, 475], true),
   B: makeMap(PATH_B, SLOTS_B, [330, 44], false),
+  C: makeMap(PATH_B, SLOTS_C, [330, 44], false),
   B2: makeMap(PATH_B, SLOTS_B, [330, 44], true),
 };
 
@@ -668,7 +671,7 @@ export const LEVELS: LevelDef[] = [
     n: 21,
     chapter: 4,
     name: "Đèo vô tận",
-    map: "B",
+    map: "C",
     hp: 1,
     fuel: 1.5,
     kinds: ["muoi", "trau", "suong", "xeben", "gio"],
@@ -939,18 +942,18 @@ export class Game {
     return this.status === "play" && this.fuel >= this.cost() && (this.freeBench().length > 0 || this.freeSlots().length > 0);
   }
 
-  /** A ride at random (80% Xe lăn, 15% Xe đạp, 5% TFX): on a free spot of the field at random (the bench's first, if the field is full). */
+  /** A ride at random (75% Xe lăn, 18% Xe đạp, 6% TFX, 1% MT-15): on a free spot of the field at random (the bench's first, if the field is full). */
   summon(): number {
     if (!this.canSummon()) return -1;
     const free = this.freeSlots();
     const i = free.length ? free[Math.floor(this.rng() * free.length)] : this.freeBench()[0];
     const c = this.cost();
     const x = this.rng();
-    const lvl = x < 0.8 ? 1 : x < 0.95 ? 2 : 3;
+    const lvl = x < 0.75 ? 1 : x < 0.93 ? 2 : x < 0.99 ? 3 : 4;
     this.fuel -= c;
     this.calls++;
     this.put(i, this.newBike(lvl, c));
-    if (lvl === 3) this.say("✨ Gọi được TFX!");
+    if (lvl >= 3) this.say(`✨ Gọi được ${RIDES[lvl - 1].name}!`);
     this.sound("coin");
     return i;
   }

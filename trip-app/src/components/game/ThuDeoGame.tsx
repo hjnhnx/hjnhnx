@@ -19,6 +19,7 @@ import {
   LIGHT,
   MERGE_ALL,
   damageOf,
+  BENCH,
   bikeDamage,
   bikeRate,
   starNeed,
@@ -1443,7 +1444,7 @@ export default function ThuDeoGame({
         playMs.current += dt * 1000;
         acc += dt * speedRef.current * PACE;
         let n = 0;
-        while (acc >= STEP && n++ < 12) {
+        while (acc >= STEP && n++ < 24) {
           g.step(STEP);
           acc -= STEP;
         }
@@ -1656,7 +1657,9 @@ export default function ThuDeoGame({
   }, [full]);
 
   const level = LEVELS[levelN - 1];
-  const maxSpeed = level.endless ? 3 : 2; // (the endless road may run ×3)
+  // the speeds the button goes through (the endless road may run ×3 and ×5)
+  const speeds = level.endless ? [1, 2, 3, 5] : [1, 2];
+  const maxSpeed = speeds[speeds.length - 1];
   const shownSpeed = Math.min(speed, maxSpeed);
   const g = game.current;
   const infoBike = info !== null && g ? g.at(info) : null;
@@ -1763,16 +1766,16 @@ export default function ThuDeoGame({
               Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
             </li>
             <li>
-              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX. Xe mới ra bãi;
-              bãi đầy thì vào <b>hàng chờ</b> 5 ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo lên bãi để
-              chiến đấu hoặc ghép.
+              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới
+              ra bãi; bãi đầy thì vào <b>hàng chờ</b> {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo
+              lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
-              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> (tốn{" "}
-              {MERGE_ALL.cost}⛽, 30 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường hơn); đạn 2 cẳng hạ gục
-              quái thì 70% nhặt được 20⛽; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm
-              hơn 1 giây); kéo xe khác thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao. Kéo vào ô trống để dời chỗ, vào
-              xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Ở Đèo vô tận có nút{" "}
+              <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 21 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
+              hơn); đạn 2 cẳng hạ gục quái thì 70% nhặt được 10⛽; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh
+              hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao. Kéo vào
+              ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -2100,7 +2103,7 @@ export default function ThuDeoGame({
               🏍️ Gọi xe · {hud.cost}⛽
             </Button>
           )}
-          {!dragging && (
+          {!dragging && level.endless && (
             <button
               onClick={mergeAll}
               disabled={!hud.merge || paused}
@@ -2123,7 +2126,7 @@ export default function ThuDeoGame({
             </button>
           )}
           <button
-            onClick={() => setSpeed(shownSpeed >= maxSpeed ? 1 : shownSpeed + 1)}
+            onClick={() => setSpeed(speeds.find((v) => v > shownSpeed) ?? 1)}
             className={`w-12 rounded-xl py-3 text-sm font-bold ring-1 ${shownSpeed > 1 ? "bg-gold text-bg ring-gold" : "text-ink ring-line"}`}
           >
             ×{shownSpeed}
@@ -2141,7 +2144,7 @@ export default function ThuDeoGame({
                 ref={(el) => {
                   benchCells.current[k] = el;
                 }}
-                className={`relative flex h-11 w-14 flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
+                className={`relative flex h-11 w-12 flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
                   info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : "ring-line"
                 } ${b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
               >
