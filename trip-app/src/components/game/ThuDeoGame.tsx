@@ -2271,8 +2271,9 @@ export default function ThuDeoGame({
               xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9
               không bắn thường nữa mà cứ 1,2 giây 1 phát hạ gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá{" "}
               <b>🚜 Máy cày</b>: cứ 5 giây phóng 1 tên lửa bom nguyên tử, mọi quái mất 50% máu (dưới 50% thì chết ngay, quái bị bom hạ có 5%
-              rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1 xe lăn ngẫu nhiên), không đẩy lùi, không lên thêm sao. Kéo vào ô trống
-              để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1 xe lăn ngẫu nhiên);{" "}
+              <b>bom nổ tung mọi xe dưới 2 cẳng, cả trên bãi lẫn hàng chờ</b>; không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời
+              chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào

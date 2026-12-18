@@ -174,7 +174,7 @@ export const TRACTOR: Ride = {
   rate: 0,
   range: ALL,
   skill: "☢️ Bom nguyên tử",
-  info: "Không bắn thường, không đẩy lùi: cứ 5 giây phóng 1 tên lửa bom nguyên tử vào giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay; quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng",
+  info: "Không bắn thường, không đẩy lùi: cứ 5 giây phóng 1 tên lửa bom nguyên tử vào giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay; quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng; bom cũng nổ tung mọi xe dưới 2 cẳng, cả trên bãi lẫn hàng chờ",
   bg: "#b91c1c",
   fg: "#fde047",
 };
@@ -1599,6 +1599,17 @@ export class Game {
               }
               this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 420, c: "#f97316", until: now + 0.7, from: now });
               this.fx.push({ k: "nuke", x: W / 2, y: H / 2, until: now + 2.2, from: now });
+              // …and it blows up every ride under a 2 cẳng, on the field and the bench alike
+              let blown = 0;
+              for (let i = 0; i < this.size; i++) {
+                const o = this.at(i);
+                if (!o || o.lvl >= TOP) continue;
+                this.put(i, null);
+                blown++;
+                const sl = this.map.slots[i];
+                if (sl) this.fx.push({ k: "text", x: sl.x, y: sl.y, text: "💥", c: "#f97316", until: now + 0.9, from: now });
+              }
+              if (blown) this.say("💥 Bom nổ tung các xe cấp thấp!");
               this.sound("boss");
             },
           });
