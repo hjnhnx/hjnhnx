@@ -15,7 +15,7 @@ const FACING = 0.5; // rad: it shoots once it faces its target this nearly
 export const UP = -Math.PI / 2; // a new ride faces up the screen
 /** The turn from a to b, the short way round (−π…π). */
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-/** The bench under the controls: where a new ride waits (it doesn't fight there) till it's dragged onto the field. */
+/** The bench under the controls: rides put by (they don't fight there), and new ones when the field is full. */
 export const BENCH = 5;
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
 /** "Ghép hết": costs fuel, and waits between goes (19.2 s of the clock: 30 s at ×1, the game running at 0.64). */
@@ -931,11 +931,11 @@ export class Game {
     return this.status === "play" && this.fuel >= this.cost() && (this.freeBench().length > 0 || this.freeSlots().length > 0);
   }
 
-  /** A ride at random (80% Xe lăn, 15% Xe đạp, 5% TFX): to the bench's first free spot (the field's, at random, if it's full). */
+  /** A ride at random (80% Xe lăn, 15% Xe đạp, 5% TFX): on a free spot of the field at random (the bench's first, if the field is full). */
   summon(): number {
     if (!this.canSummon()) return -1;
     const free = this.freeSlots();
-    const i = this.freeBench()[0] ?? free[Math.floor(this.rng() * free.length)];
+    const i = free.length ? free[Math.floor(this.rng() * free.length)] : this.freeBench()[0];
     const c = this.cost();
     const x = this.rng();
     const lvl = x < 0.8 ? 1 : x < 0.95 ? 2 : 3;

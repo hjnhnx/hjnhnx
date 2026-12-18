@@ -1744,8 +1744,9 @@ export default function ThuDeoGame({
               Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
             </li>
             <li>
-              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX. Xe mới vào{" "}
-              <b>hàng chờ</b> 5 ô dưới nút (hàng chờ đầy thì ra thẳng bãi); xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
+              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX. Xe mới ra bãi;
+              bãi đầy thì vào <b>hàng chờ</b> 5 ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo lên bãi để
+              chiến đấu hoặc ghép.
             </li>
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> (tốn{" "}
