@@ -246,6 +246,7 @@ function drawMap(m: MapDef, scale: number, chapter: number): HTMLCanvasElement {
   // the start and the camp
   const [sx, sy] = posAt(m, 18);
   ctx.font = "16px sans-serif";
+  ctx.fillStyle = "#000";
   ctx.fillText("🚩", sx, sy - 14);
   const [tx, ty] = m.tent;
   // a lit clearing round the tent, so it stands out
@@ -257,8 +258,10 @@ function drawMap(m: MapDef, scale: number, chapter: number): HTMLCanvasElement {
   ctx.arc(tx, ty, 34, 0, Math.PI * 2);
   ctx.fill();
   ctx.font = "34px sans-serif";
+  ctx.fillStyle = "#000";
   ctx.fillText("⛺", tx, ty - 4);
   ctx.font = "15px sans-serif";
+  ctx.fillStyle = "#000";
   ctx.fillText("🔥", tx + 20, ty + 12);
   return c;
 }
@@ -515,6 +518,133 @@ function drawBossKA(
   }
 }
 
+/**
+ * A small foe on the move: its emoji, animated by the road it has covered (`d`), so it stops when it stops
+ * (stunned, held up) and steps slower when slowed. `dir`: where it heads; `hitAgo`: s since it was last hit.
+ */
+function drawWalker(
+  ctx: CanvasRenderingContext2D,
+  kind: FoeKind,
+  size: number,
+  d: number,
+  t: number,
+  id: number,
+  dir: [number, number],
+  hitAgo: number,
+) {
+  const icon = FOES[kind].icon;
+  const flip = dir[0] > 0.01 && FLIPS.has(kind); // (the emoji face left)
+  let lift = 0;
+  let tilt = 0;
+  let sx = 1;
+  let sy = 1;
+  let dx = 0;
+  let alpha = 1;
+  const step = (stride: number) => (d / stride) * Math.PI;
+  switch (kind) {
+    case "ga": {
+      // little hops, pecking
+      const p = step(9);
+      lift = Math.abs(Math.sin(p)) * 4;
+      tilt = Math.sin(p * 2) * 0.14;
+      break;
+    }
+    case "cho": {
+      // a trot, leaning in
+      const p = step(10);
+      lift = Math.abs(Math.sin(p)) * 3;
+      tilt = -0.1 + Math.sin(p * 2) * 0.08;
+      sx = 1 + Math.sin(p * 2) * 0.06;
+      break;
+    }
+    case "trau": {
+      // heavy steps: it sinks on each
+      const k = Math.abs(Math.sin(step(14)));
+      lift = k * 1.5;
+      sy = 0.92 + k * 0.08;
+      sx = 1.05 - k * 0.05;
+      tilt = Math.sin(step(14) * 2) * 0.05;
+      break;
+    }
+    case "muoi":
+      // a buzzing, wandering flight
+      lift = 6 + Math.sin(t * 9 + id) * 3;
+      dx = Math.sin(t * 6.3 + id * 2) * 3;
+      tilt = Math.sin(t * 12 + id) * 0.2;
+      break;
+    case "xeben":
+      // the bumpy road, the engine's shake
+      lift = Math.abs(Math.sin(step(6))) * 0.8 + Math.sin(t * 40 + id) * 0.4;
+      break;
+    case "gio":
+      tilt = t * 9 + id;
+      sx = sy = 1 + Math.sin(t * 6 + id) * 0.08;
+      break;
+    case "ma":
+      lift = 4 + Math.sin(t * 3 + id) * 3;
+      alpha = 0.65 + Math.sin(t * 5 + id) * 0.25;
+      tilt = Math.sin(t * 2 + id) * 0.1;
+      break;
+  }
+  const pop = hitAgo < 0.12 ? 1 + (0.12 - hitAgo) * 1.6 : 1; // a jolt when hit
+  const foot = size * 0.4;
+  const [bx, by] = [-dir[0], -dir[1]]; // behind it
+  // its shadow, smaller the higher it is
+  if (kind !== "gio") {
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.beginPath();
+    ctx.ellipse(0, foot, size * 0.36 * (1 - lift / 25), size * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // dust behind the runners and the buffalo; smoke from the truck
+  if (kind === "cho" || kind === "trau") {
+    const ph = (d / (kind === "cho" ? 10 : 14)) % 1;
+    ctx.fillStyle = `rgba(214,195,160,${0.45 * (1 - ph)})`;
+    for (const k of [0, 1]) {
+      ctx.beginPath();
+      ctx.arc(bx * (size * 0.4 + ph * 7 + k * 5), foot - ph * 3 + by * 4, 1.6 + ph * 2.4 - k * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (kind === "xeben")
+    for (let k = 0; k < 3; k++) {
+      const ph = (t * 1.4 + k / 3 + id * 0.17) % 1;
+      ctx.fillStyle = `rgba(120,113,108,${0.45 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(bx * (size * 0.5 + ph * 6), -size * 0.25 - ph * 9, 1.8 + ph * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(dx, foot - lift);
+  ctx.scale((flip ? -1 : 1) * sx * pop, sy * pop);
+  ctx.rotate(tilt);
+  ctx.font = `${size}px sans-serif`;
+  ctx.fillStyle = "#000"; // (an emoji takes the fill's alpha: not the shadow's)
+  ctx.fillText(icon, 0, -foot);
+  ctx.restore();
+  // the mosquito's wings, a blur; the whirlwind's leaves
+  if (kind === "muoi") {
+    const w = Math.abs(Math.sin(t * 55 + id)) * 3 + 1;
+    ctx.fillStyle = "rgba(226,232,240,0.55)";
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(dx + s * 3.5, -lift - 5, 3, w, s * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (kind === "gio")
+    for (let k = 0; k < 3; k++) {
+      const a = t * 6 + k * 2.1 + id;
+      ctx.fillStyle = k === 1 ? "#a3e635" : "#65a30d";
+      ctx.save();
+      ctx.translate(Math.cos(a) * size * 0.55, Math.sin(a) * size * 0.3 - 2);
+      ctx.rotate(a * 2);
+      ctx.fillRect(-1.8, -0.9, 3.6, 1.8);
+      ctx.restore();
+    }
+}
+
 const BOSS_COLOUR: Record<string, string> = { cat: "#f59e3b", den: "#ef4444", chet: "#a78bfa", kimanh: "#f472b6" };
 const FLIPS = new Set(["ga", "cho", "muoi", "trau", "xeben"]); // the emoji that face left
 
@@ -585,12 +715,14 @@ function drawGame(
       roundRect(ctx, -24, -21, 48, 42, 8);
       ctx.fill();
       ctx.font = "20px sans-serif";
+      ctx.fillStyle = "#000";
       ctx.fillText("👻", 0, -2 + Math.sin(t * 4) * 2);
     } else if (b.lock > 0) {
       ctx.fillStyle = "rgba(0,0,0,0.45)";
       roundRect(ctx, -24, -21, 48, 42, 8);
       ctx.fill();
       ctx.font = "13px sans-serif";
+      ctx.fillStyle = "#000";
       ctx.fillText("🚶", 0, 0);
     }
     if ((b.dazed ?? 0) > t && !b.ghost) {
@@ -598,6 +730,7 @@ function drawGame(
       roundRect(ctx, -24, -21, 48, 42, 8);
       ctx.fill();
       ctx.font = "16px sans-serif";
+      ctx.fillStyle = "#000";
       ctx.fillText("💫", 0, -4);
     }
     if (b.doom && !b.ghost) {
@@ -607,6 +740,7 @@ function drawGame(
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.font = "13px sans-serif";
+      ctx.fillStyle = "#000";
       ctx.fillText("💀", -15, -14);
       ctx.font = "bold 11px sans-serif";
       ctx.lineWidth = 3;
@@ -640,6 +774,7 @@ function drawGame(
   // fuel cans
   for (const c of g.cans) {
     ctx.font = "19px sans-serif";
+    ctx.fillStyle = "#000";
     ctx.fillText("🛢️", c.x, c.y - 4 + Math.sin(t * 6) * 1.5);
   }
 
@@ -648,14 +783,17 @@ function drawGame(
   // (the boss last, on top of the crowd)
   for (const f of [...g.foes].sort((a, b) => Number(!!FOES[a.kind].boss) - Number(!!FOES[b.kind].boss))) {
     const spec = FOES[f.kind];
-    const [ax] = posAt(g.map, f.d + 2);
+    const [ax, ay] = posAt(g.map, f.d + 2);
     const right = ax > f.x + 0.01;
+    const len = Math.hypot(ax - f.x, ay - f.y) || 1;
+    const dir: [number, number] = [(ax - f.x) / len, (ay - f.y) / len];
     if (spec.boss) {
       // (Kim Anh's helpers: small, and not the boss on the bar)
       if (!f.mini) boss = f;
       ctx.save();
       ctx.translate(f.x, f.y);
       const k = f.mini ? 0.75 : 1.3;
+      if (f.kind === "cat" || f.kind === "kimanh") ctx.translate(0, -Math.abs(Math.sin(f.d / 8)) * 2.5);
       ctx.scale(k, k);
       if (f.kind === "den") drawLight(ctx, 0, 0, t, g.light, f.stun > t);
       else if (f.kind === "chet") drawDeath(ctx, 0, 0, t, right, f.stun > t);
@@ -694,20 +832,24 @@ function drawGame(
           [0, 4, 8],
         ]) {
           ctx.beginPath();
-          ctx.arc(px + Math.sin(t * 2 + px) * 1.2, py, pr, 0, Math.PI * 2);
+          // (drifting, swelling and shrinking)
+          ctx.arc(
+            px + Math.sin(t * 2 + px + f.id) * 1.6,
+            py + Math.cos(t * 1.7 + px) * 0.8,
+            pr * (1 + Math.sin(t * 2.4 + f.id + px) * 0.08),
+            0,
+            Math.PI * 2,
+          );
           ctx.fill();
         }
         ctx.restore();
       } else {
-        if (f.kind === "gio") ctx.rotate(Math.sin(t * 10) * 0.25);
-        if (f.kind === "ma") ctx.translate(0, Math.sin(t * 5 + f.id) * 2);
-        if (right && FLIPS.has(f.kind)) ctx.scale(-1, 1); // (the emoji face left)
-        ctx.font = `${spec.size}px sans-serif`;
-        ctx.fillText(spec.icon, 0, 0);
+        drawWalker(ctx, f.kind, spec.size, f.d, t, f.id, dir, t - f.hit);
         ctx.restore();
       }
       if (f.kind === "xeben" && f.armourOff <= t) {
         ctx.font = "10px sans-serif";
+        ctx.fillStyle = "#000";
         ctx.fillText("🛡️", f.x + 11, f.y - 9);
       }
       if (f.slow > t) {
@@ -734,6 +876,7 @@ function drawGame(
     }
     if (f.stun > t) {
       ctx.font = "10px sans-serif";
+      ctx.fillStyle = "#000";
       ctx.fillText("💫", f.x, f.y - (spec.boss ? 36 : 17));
     }
   }
