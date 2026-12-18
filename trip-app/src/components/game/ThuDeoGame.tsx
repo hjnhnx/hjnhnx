@@ -20,6 +20,7 @@ import {
   MERGE_ALL,
   damageOf,
   bikeDamage,
+  bikeRate,
   starNeed,
   FOES,
   Game,
@@ -1768,9 +1769,10 @@ export default function ThuDeoGame({
             </li>
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> (tốn{" "}
-              {MERGE_ALL.cost}⛽, 30 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường hơn); hai 2 cẳng cùng số
-              sao ghép thêm 1 sao ⭐ (gấp đôi sức mạnh); kéo xe khác thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao.
-              Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              {MERGE_ALL.cost}⛽, 30 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường hơn); đạn 2 cẳng hạ gục
+              quái thì 70% nhặt được 20⛽; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%); kéo xe khác
+              thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao. Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào
+              🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -1904,8 +1906,9 @@ export default function ThuDeoGame({
                 {infoBike.lvl === TOP && ` · no ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}% tới sao tiếp`}
               </p>
               <p className="text-dim">
-                {bikeDamage(infoBike).toLocaleString("vi-VN")} sát thương/phát · {RIDES[infoBike.lvl - 1].rate.toLocaleString("vi-VN")}{" "}
-                phát/giây · tầm {rangeLabel(RIDES[infoBike.lvl - 1].range)}
+                {bikeDamage(infoBike).toLocaleString("vi-VN")} sát thương/phát ·{" "}
+                {bikeRate(infoBike).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây · tầm{" "}
+                {rangeLabel(RIDES[infoBike.lvl - 1].range)}
               </p>
               <p className="text-ink/85">
                 <b>{RIDES[infoBike.lvl - 1].skill}:</b> {RIDES[infoBike.lvl - 1].info}

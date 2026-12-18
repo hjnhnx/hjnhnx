@@ -161,7 +161,7 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây quét cả đường, đẩy quái lùi 1 ô",
+    info: "Bắn cả bản đồ; cứ 10 giây quét cả đường, đẩy quái lùi 1 ô; đạn hạ gục quái 70% nhặt được 20⛽",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
@@ -173,6 +173,8 @@ export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
 export const worthOf = (b: { lvl: number; star?: number; exp?: number }) => 2 ** (b.lvl - 1 + (b.star ?? 0)) + (b.exp ?? 0);
 /** What a 2 cẳng of `star` stars must eat for one more: another one like it. */
 export const starNeed = (star: number) => 2 ** (TOP - 1 + star);
+/** A ride's shots a second: a 2 cẳng +15% for each star. */
+export const bikeRate = (b: { lvl: number; star?: number }) => RIDES[b.lvl - 1].rate * 1.15 ** (b.star ?? 0);
 /** The harm a shot of this ride does: a 2 cẳng ×2 for each star. */
 export const bikeDamage = (b: { lvl: number; star?: number }) => damageOf(b.lvl) * 2 ** (b.star ?? 0);
 export const rangeLabel = (r: number) => (r >= ALL ? "cả bản đồ" : r >= FAR ? "xa" : r >= MID ? "vừa" : "ngắn");
@@ -212,6 +214,8 @@ export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
 // Death marks a ride every DOOM_EVERY s; DOOM s later, a ride still marked turns ghost (no shooting) till the wave is over
 const DOOM_EVERY = 7;
 export const DOOM = 5;
+/** A 2 cẳng's finishing shot: this likely to find this much fuel. */
+export const TOP_LOOT = { chance: 0.7, fuel: 20 };
 /** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
 export const DOOM_MAX = 7;
 // Kim Anh: past 70% she sulks (hides, punches), past 30% she rides (fast, and drinks milk tea when left alone)
@@ -1448,7 +1452,7 @@ export class Game {
         this.say("🚶 Dắt bộ qua đèo!");
       }
       // how fast: the TFX's bursts, a Z1000 next door
-      let rate = ride.rate;
+      let rate = bikeRate(b);
       if (b.lvl === 3 && b.sk % 10 >= 8) rate *= 2;
       const zNext = this.bikes.some((o, j) => o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1);
       if (zNext) rate *= 1.25;
@@ -1529,7 +1533,23 @@ export class Game {
           break;
         }
         default:
-          shot(target, () => this.hurt(target, dmg));
+          shot(target, () => {
+            const alive = !target.dead;
+            this.hurt(target, dmg);
+            // a 2 cẳng's finishing shot: 70% it finds fuel on the foe
+            if (b.lvl === TOP && alive && target.dead && this.rng() < TOP_LOOT.chance) {
+              this.fuel += TOP_LOOT.fuel;
+              this.fx.push({
+                k: "text",
+                x: target.x,
+                y: target.y - 14,
+                text: `+${TOP_LOOT.fuel} ⛽`,
+                c: "#facc15",
+                until: t + 0.9,
+                from: t,
+              });
+            }
+          });
       }
     });
     this.foes = this.foes.filter((f) => !f.dead);
