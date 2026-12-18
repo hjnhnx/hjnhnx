@@ -1,7 +1,7 @@
 // Games played alone on the phone (no game server): their names, pages and score rules.
 // Shared by the games (client), the score check (server) and the leaderboards.
 
-export type SoloGameId = "pass" | "moto" | "ghep" | "lendoi";
+export type SoloGameId = "pass" | "moto" | "ghep" | "lendoi" | "thudeo";
 
 type SoloGame = {
   name: string;
@@ -18,6 +18,10 @@ type SoloGame = {
   apart?: readonly string[];
   /** A race against the clock: the score is the time (tenths of a second), and the least wins. */
   timed?: { min: number };
+  /** The variants are ways to play, not rides: the overall board's name (the ones `apart` have boards of their own). */
+  modes?: string;
+  /** What a variant's score counts, when not points (e.g. waves). */
+  units?: Record<string, string>;
 };
 
 export const MOTO_BIKES = {
@@ -88,10 +92,27 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     maxPerSecond: 400,
     slack: 500,
   },
+  // tower defence in levels: the score is the sum of every level's best (≤ 3,400 a level: 3 stars + the tent's health),
+  // sent with the time those runs took. A level is 10 waves, over 1½ minutes even at ×2: under 40 points a second
+  thudeo: {
+    name: "Thủ Đèo",
+    icon: "🏕️",
+    url: "/game/thu-deo",
+    pitch: "Thủ thành 20 màn có cốt truyện: gọi xe, ghép lên đời, giữ lều trại qua đêm trên đèo. Trùm cuối là… bí mật!",
+    maxPerSecond: 60, // (the endless road's waves: far under it)
+    slack: 3500,
+    // the story's levels (the sum of their bests), and the endless road (waves held), on a board of its own
+    variants: { man: "20 màn", votan: "♾️ Đèo vô tận" },
+    apart: ["votan"],
+    modes: "20 màn",
+    units: { votan: "đợt" },
+  },
 };
 
-/** A score as shown: points, or (a race against the clock) a time like "1:27,3". */
-export function showScore(id: SoloGameId, n: number) {
+/** A score as shown: points, a count (e.g. "12 đợt"), or (a race against the clock) a time like "1:27,3". */
+export function showScore(id: SoloGameId, n: number, variant = "") {
+  const unit = SOLO_GAMES[id].units?.[variant];
+  if (unit) return `${n} ${unit}`;
   if (!SOLO_GAMES[id].timed) return String(n);
   const m = Math.floor(n / 600);
   const s = ((n % 600) / 10).toFixed(1).replace(".", ",");

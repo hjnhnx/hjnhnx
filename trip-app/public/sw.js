@@ -11,6 +11,7 @@ const GAMES = [
   ["/game/boc-dau", "🏍️ Bốc Đầu"],
   ["/game/ghep-xe", "🧩 Ghép Xế"],
   ["/game/len-doi", "⏫ Lên Đời"],
+  ["/game/thu-deo", "🏕️ Thủ Đèo"],
 ];
 const GAME_FILES = ["/game/kim-anh.jpg", "/game/vinh.jpg", "/game/hjnhnx.jpg", "/logo.jpg", "/icon-192.png"];
 const STATIC = /\/_next\/static\/[^"'\s)\\]+/g;

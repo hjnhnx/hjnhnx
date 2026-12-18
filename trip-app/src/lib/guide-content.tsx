@@ -491,6 +491,25 @@ export const MEMBER: Section[] = [
             nút đi lại. Bảng xếp hạng tính theo điểm; ván đang chơi dở được giữ lại trên máy.
           </>,
           <>
+            <B>🏕️ Thủ Đèo</B> (chơi một mình): thủ thành theo màn có cốt truyện, cả đoàn giữ lều trại qua đêm trên đèo. Quái đi theo đường
+            đèo tới lều; lọt 1 con mất 1 máu lều (trâu, xe ben mất 2, trùm mất nhiều hơn), lều có 20 máu. Bấm <B>Gọi xe</B> (tốn xăng: 10,
+            mỗi lần sau đắt thêm 1, tối đa 30) để ra 1 xe ngẫu nhiên vào ô trống: 80% xe lăn, 15% xe đạp, 5% TFX. Kéo 2 xe giống nhau chồng
+            lên nhau để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc (ra TFX tặng xe lăn, ra Z1000 tặng Rebel 300…). Kéo xe vào ô trống để
+            dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng. Chạm vào xe để xem
+            tầm bắn và skill; mỗi xe trong 13 bậc có một skill riêng (xe lăn hồi máu lều, Rebel và Harley làm choáng, XR190L và CL500 hất
+            bùn, GS soi sương mù…). Xăng có được khi hạ quái, qua đợt, và can 🛢️ rơi trên đường (chạm để nhặt ngay, không thì tự vào bình).
+            Quái: gà, chó, muỗi (cả đàn), trâu (máu trâu), sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley
+            phá giáp), gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo (màn 5) nhảy cóc và ngủ giữa đường; Đèn Đỏ (màn 10) bật đỏ thì xe
+            dừng bắn, trừ khi bấm Vượt đèn (mất 3 xăng mỗi giây), bật xanh thì xe bắn gấp đôi; Thần Chết (màn 15) đánh dấu 💀 một xe, 5 giây
+            sau xe hoá ma tới hết đợt nếu không đem ghép hoặc bán. Mỗi màn 10 đợt, dọn sạch một đợt thì được nghỉ 5 giây (bấm ⏩ Vào luôn để
+            bỏ qua); lều còn từ 18 máu được 3 sao, từ 10 máu 2 sao. Trùm cuối màn 20 giữ bí mật tới khi gặp, có 3 giai đoạn (gọi đồng bọn,
+            dỗi thì tàng hình và đấm choáng xe, lên xe thì chạy nhanh và uống trà sữa hồi máu). Qua màn 20 mở Đèo vô tận: quái tới mãi, cứ
+            10 đợt một trùm, có bảng xếp hạng riêng tính theo số đợt trụ được. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở
+            cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu
+            đợt đang dở. Bảng xếp hạng “20 màn” tính tổng điểm cao nhất của từng màn; chơi lúc offline thì lần sau đăng nhập có mạng điểm tự
+            gửi lên.
+          </>,
+          <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
             cọc, rào, lốp và ổ gà; đang bay chạm thêm để nhào lộn, mỗi cú +10 và luôn tiếp đất an toàn. Mỗi xe có một <B>kỹ năng</B> riêng
             (nút tròn góc phải, dùng xong chờ hồi chiêu): máy cày húc tung vật cản thành bá khí, Harley có khiên đỡ 2 cú đâm, Z1000 gầm vỡ
@@ -545,14 +564,14 @@ export const MEMBER: Section[] = [
         ],
         notes: [
           <>
-            Bảng xếp hạng nằm trong từng game: Chuyền lốp và Song đấu (số trận thắng) hiện trong phòng chơi, Vượt Đèo, Bốc Đầu, Ghép Xế và
-            Lên Đời có nút 🏆 Xếp hạng ở góc trên.
+            Bảng xếp hạng nằm trong từng game: Chuyền lốp và Song đấu (số trận thắng) hiện trong phòng chơi, Vượt Đèo, Bốc Đầu, Ghép Xế, Lên
+            Đời và Thủ Đèo có nút 🏆 Xếp hạng ở góc trên.
           </>,
           <>Lâu không ai chơi thì máy chủ ngủ say; lần vào đầu chờ đánh thức trong giây lát.</>,
           <>
-            <B>Mất mạng vẫn chơi được</B> Vượt Đèo, Bốc Đầu, Ghép Xế và Lên Đời (app tự lưu sẵn khi có mạng, sau khi đăng nhập và mở app ít
-            nhất một lần). Lúc offline, kỷ lục và bá khí chỉ lưu trên máy, không cộng vào tài khoản hay bảng xếp hạng. Màn “Đang không có
-            mạng” có sẵn nút vào từng game.
+            <B>Mất mạng vẫn chơi được</B> Vượt Đèo, Bốc Đầu, Ghép Xế, Lên Đời và Thủ Đèo (app tự lưu sẵn khi có mạng, sau khi đăng nhập và
+            mở app ít nhất một lần). Lúc offline, kỷ lục và bá khí chỉ lưu trên máy, không cộng vào tài khoản hay bảng xếp hạng. Màn “Đang
+            không có mạng” có sẵn nút vào từng game.
           </>,
         ],
       },

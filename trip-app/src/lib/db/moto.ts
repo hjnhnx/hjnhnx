@@ -5,9 +5,10 @@ import { findUserById } from "./users";
 
 // Bốc Đầu's wallet lives in the user's row (Users.moto, JSON): bá khí, shop items, the Exciter,
 // `t`, when bá khí was last banked or spent (what a run may bank is capped by the time since), and
-// `rv`, the revives in the current run (each costs more), `pk`, whether that run is under the devil's pact (dearer).
+// `rv`, the revives in the current run (each costs more), `pk`, whether that run is under the devil's pact (dearer),
+// `td`, the Thủ Đèo bosses whose first fall already paid bá khí.
 
-type Stored = MotoWallet & { t?: number; rv?: number; pk?: boolean };
+type Stored = MotoWallet & { t?: number; rv?: number; pk?: boolean; td?: string[] };
 
 const read = (raw: string | undefined): Stored => {
   const w: Stored = parseWallet(raw);
@@ -18,6 +19,8 @@ const read = (raw: string | undefined): Stored => {
     const rv = Number(v.rv);
     if (Number.isInteger(rv) && rv > 0) w.rv = rv;
     if (v.pk === true) w.pk = true;
+    // Thủ Đèo's bosses already rewarded
+    if (Array.isArray(v.td)) w.td = v.td.filter((b: unknown): b is string => typeof b === "string");
   } catch {
     /* none */
   }

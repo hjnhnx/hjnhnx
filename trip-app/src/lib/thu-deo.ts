@@ -1,0 +1,1370 @@
+// "Thủ Đèo": tower defence with Bốc Đầu's rides. The rules and the simulation, with no drawing (so a bot can play it too).
+// Logical space: 360 × 520, y down. Distances in px; one "ô" (a parking spot's spacing) is 55 px.
+
+import type { MotoBike } from "./solo-games";
+
+export const W = 360;
+export const H = 520;
+export const TENT_HP = 20;
+export const WAVES = 10;
+export const START_FUEL = 100;
+const BOLT_SPEED = 520; // px/s, the shots as drawn
+const TURN = 14; // rad/s a ride turns to its target
+const FACING = 0.5; // rad: it shoots once it faces its target this nearly
+export const UP = -Math.PI / 2; // a new ride faces up the screen
+/** The turn from a to b, the short way round (−π…π). */
+const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
+/** The difficulty knobs (tuned with a bot that plays every level). */
+export const TUNE = { grow: 1.72, boss: 1.3, gap: 0.65 };
+const BREAK = 5; // s of rest between a cleared wave and the next
+
+// ---------- the rides ----------
+
+const SHORT = 85;
+const MID = 140;
+const FAR = 220;
+const ALL = 9999;
+
+export type Ride = { bike: MotoBike; name: string; rate: number; range: number; skill: string; info: string; bg: string; fg: string };
+/** The ladder, level 1 to 13 (index + 1): damage 2^(level - 1). */
+export const RIDES: Ride[] = [
+  {
+    bike: "wheelchair",
+    name: "Xe lăn",
+    rate: 1,
+    range: SHORT,
+    skill: "Chăm trại",
+    info: "Hết mỗi đợt hồi 1 máu lều (tối đa 3 mỗi đợt)",
+    bg: "#e7e5e4",
+    fg: "#44403c",
+  },
+  {
+    bike: "bicycle",
+    name: "Xe đạp",
+    rate: 1.2,
+    range: SHORT,
+    skill: "Kính coong",
+    info: "15% bắn liền 2 phát",
+    bg: "#fef3c7",
+    fg: "#78350f",
+  },
+  {
+    bike: "tfx",
+    name: "TFX",
+    rate: 1,
+    range: MID,
+    skill: "Lên ga",
+    info: "Cứ 8 giây bắn nhanh gấp đôi trong 2 giây",
+    bg: "#fde68a",
+    fg: "#78350f",
+  },
+  {
+    bike: "mt15",
+    name: "MT-15",
+    rate: 1.2,
+    range: MID,
+    skill: "Mắt cú",
+    info: "Quái trúng đạn bị đánh dấu: nhận thêm 20% sát thương trong 3 giây",
+    bg: "#fdba74",
+    fg: "#7c2d12",
+  },
+  {
+    bike: "r15",
+    name: "R15",
+    rate: 3,
+    range: MID,
+    skill: "Bắn tỉa",
+    info: "Luôn bắn con nhiều máu nhất trong tầm",
+    bg: "#fb923c",
+    fg: "#431407",
+  },
+  {
+    bike: "xr190l",
+    name: "XR190L",
+    rate: 0.8,
+    range: SHORT,
+    skill: "Hất bùn",
+    info: "Sát thương lan 1 ô, làm chậm 30% trong 2 giây",
+    bg: "#f87171",
+    fg: "#450a0a",
+  },
+  {
+    bike: "rebel300",
+    name: "Rebel 300",
+    rate: 0.7,
+    range: SHORT,
+    skill: "Nẹt pô",
+    info: "Cứ 6 giây làm choáng mọi quái trong tầm 1 giây",
+    bg: "#f9a8d4",
+    fg: "#500724",
+  },
+  {
+    bike: "cl500",
+    name: "CL500",
+    rate: 0.9,
+    range: MID,
+    skill: "Bùn đặc",
+    info: "Lan 1 ô, làm chậm 40%; quái chết vì bùn dễ rơi can xăng gấp đôi",
+    bg: "#c4b5fd",
+    fg: "#2e1065",
+  },
+  {
+    bike: "z1000",
+    name: "Z1000",
+    rate: 1.5,
+    range: MID,
+    skill: "Hú ga",
+    info: "Xe ở ô liền kề bắn nhanh thêm 25%",
+    bg: "#86efac",
+    fg: "#052e16",
+  },
+  {
+    bike: "h48",
+    name: "Harley 48",
+    rate: 0.6,
+    range: MID,
+    skill: "Pô bô",
+    info: "Cứ 5 giây choáng cả vùng 1,5 giây và phá giáp",
+    bg: "#7dd3fc",
+    fg: "#082f49",
+  },
+  {
+    bike: "gs1250",
+    name: "R 1250 GS",
+    rate: 0.8,
+    range: FAR,
+    skill: "Đèn pha",
+    info: "Đạn xuyên 3 quái, bắn rất xa",
+    bg: "#facc15",
+    fg: "#422006",
+  },
+  {
+    bike: "exciter",
+    name: "Exciter",
+    rate: 4,
+    range: MID,
+    skill: "Lạng lách",
+    info: "Mỗi phát nảy tiếp sang 3 quái",
+    bg: "#dc2626",
+    fg: "#fff7ed",
+  },
+  {
+    bike: "dibo",
+    name: "2 cẳng",
+    rate: 1,
+    range: ALL,
+    skill: "Dắt bộ qua đèo",
+    info: "Bắn cả bản đồ; cứ 10 giây quét cả đường, đẩy quái lùi 1 ô",
+    bg: "#fafafa",
+    fg: "#0c0a09",
+  },
+];
+export const TOP = RIDES.length;
+export const damageOf = (lvl: number) => 2 ** (lvl - 1);
+export const rangeLabel = (r: number) => (r >= ALL ? "cả bản đồ" : r >= FAR ? "xa" : r >= MID ? "vừa" : "ngắn");
+
+// ---------- the foes ----------
+
+export type FoeKind = "ga" | "cho" | "muoi" | "trau" | "suong" | "xeben" | "gio" | "ma" | "cat" | "den" | "chet" | "kimanh";
+type FoeSpec = { name: string; icon: string; hp: number; speed: number; reward: number; leak: number; size: number; boss?: boolean };
+export const FOES: Record<FoeKind, FoeSpec> = {
+  ga: { name: "Gà", icon: "🐔", hp: 4, speed: 42, reward: 1, leak: 1, size: 18 },
+  cho: { name: "Chó hoang", icon: "🐕", hp: 3, speed: 76, reward: 2, leak: 1, size: 18 },
+  // a swarm: weak, but many at once
+  muoi: { name: "Muỗi", icon: "🦟", hp: 1.2, speed: 62, reward: 1, leak: 1, size: 13 },
+  trau: { name: "Trâu", icon: "🐃", hp: 18, speed: 28, reward: 9, leak: 2, size: 25 },
+  // unseen (can't be shot) till it's close to a ride, or in a GS's beam
+  suong: { name: "Sương mù", icon: "🌫️", hp: 7, speed: 40, reward: 5, leak: 1, size: 26 },
+  // armour: every hit does ARMOUR less (a Harley breaks it for a while)
+  xeben: { name: "Xe ben", icon: "🚛", hp: 20, speed: 32, reward: 12, leak: 2, size: 24 },
+  // the ones round it go faster
+  gio: { name: "Gió lốc", icon: "🌪️", hp: 11, speed: 52, reward: 4, leak: 1, size: 22 },
+  ma: { name: "Hồn ma", icon: "👻", hp: 1, speed: 44, reward: 10, leak: 3, size: 20 },
+  cat: { name: "Con Mèo", icon: "🐱", hp: 520, speed: 24, reward: 50, leak: 10, size: 34, boss: true },
+  den: { name: "Đèn Đỏ", icon: "🚦", hp: 2500, speed: 20, reward: 50, leak: 10, size: 36, boss: true },
+  chet: { name: "Thần Chết", icon: "💀", hp: 520, speed: 21, reward: 50, leak: 10, size: 36, boss: true },
+  kimanh: { name: "Kim Anh", icon: "👑", hp: 4200, speed: 20, reward: 100, leak: 20, size: 40, boss: true },
+};
+export const ARMOUR = 5;
+/** Bá khí for a boss's first fall (a logged-in player's, once each). */
+export const BOSS_REWARD: Partial<Record<FoeKind, number>> = { cat: 1000, den: 2000, chet: 3000, kimanh: 5000 };
+// fog is seen this close to a ride (every road passes its spots closer than this: 72.5 px on the A maps, 50 on B),
+// and stays seen a moment after (the rides turn, then shoot)
+const SEEN_NEAR = 100;
+const SEEN_FOR = 1.5;
+const WIND_R = 55;
+// the red light: green (rides ×2), yellow, red (rides stop, unless the light is run, for fuel)
+export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
+// Death marks a ride every DOOM_EVERY s; DOOM s later, a ride still marked turns ghost (no shooting) till the wave is over
+const DOOM_EVERY = 7;
+export const DOOM = 5;
+// Kim Anh: past 70% she sulks (hides, punches), past 30% she rides (fast, and drinks milk tea when left alone)
+export const KA = {
+  perSecond: 0.02,
+  sulk: 2,
+  summonEvery: 7,
+  hideEvery: 8,
+  hide: 3,
+  punchEvery: 5,
+  punchR: 130,
+  daze: 2,
+  teaAfter: 1.2,
+  tea: 0.03,
+  rideSpeed: 2,
+};
+const ENDLESS_GROW = 1.7; // the endless road: health × this every wave
+/** Who comes as the boss on a wave (the endless road: one every 10 waves, in turn). */
+export function bossOn(level: LevelDef, w: number): FoeKind | undefined {
+  if (level.endless) return w % 10 === 0 ? (["cat", "den", "chet", "kimanh"] as FoeKind[])[(w / 10 - 1) % 4] : undefined;
+  return w === WAVES ? level.boss : undefined;
+}
+const CAT_HOP = 4; // s between hops
+const CAT_HOP_D = 70;
+const CAT_SLEEP_EVERY = 9;
+const CAT_SLEEP = 2;
+
+// ---------- the maps ----------
+
+type Pt = [number, number];
+export type Slot = { x: number; y: number; r: number; c: number };
+export type MapDef = { path: Pt[]; slots: Slot[]; tent: Pt; len: number; cum: number[] };
+
+function makeMap(path: Pt[], slots: Slot[], tent: Pt, mirror: boolean): MapDef {
+  const fx = (x: number) => (mirror ? W - x : x);
+  const p = path.map(([x, y]) => [fx(x), y] as Pt);
+  const cum = [0];
+  for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  return {
+    path: p,
+    slots: slots.map((s) => ({ ...s, x: fx(s.x) })),
+    tent: [fx(tent[0]), tent[1]],
+    len: cum[cum.length - 1],
+    cum,
+  };
+}
+
+// A: the road sweeps across the screen four times, three rows of 5 spots between the sweeps
+const LANES_A = [40, 185, 330, 475];
+const PATH_A: Pt[] = [
+  [-20, 40],
+  [335, 40],
+  [335, 185],
+  [25, 185],
+  [25, 330],
+  [335, 330],
+  [335, 475],
+  [62, 475],
+];
+const SLOTS_A: Slot[] = [0, 1, 2].flatMap((r) =>
+  [70, 125, 180, 235, 290].map((x, c) => ({ x, y: (LANES_A[r] + LANES_A[r + 1]) / 2, r, c })),
+);
+// B: up and down, three columns of 5 spots between
+const PATH_B: Pt[] = [
+  [30, -20],
+  [30, 480],
+  [130, 480],
+  [130, 40],
+  [230, 40],
+  [230, 480],
+  [330, 480],
+  [330, 70],
+];
+const SLOTS_B: Slot[] = [0, 1, 2].flatMap((c) => [100, 180, 260, 340, 420].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
+
+export type MapId = "A" | "A2" | "B" | "B2";
+export const MAPS: Record<MapId, MapDef> = {
+  A: makeMap(PATH_A, SLOTS_A, [36, 475], false),
+  A2: makeMap(PATH_A, SLOTS_A, [36, 475], true),
+  B: makeMap(PATH_B, SLOTS_B, [330, 44], false),
+  B2: makeMap(PATH_B, SLOTS_B, [330, 44], true),
+};
+
+export function posAt(m: MapDef, d: number): Pt {
+  const p = m.path;
+  if (d <= 0) return p[0];
+  for (let i = 1; i < p.length; i++)
+    if (d <= m.cum[i]) {
+      const k = (d - m.cum[i - 1]) / (m.cum[i] - m.cum[i - 1]);
+      return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k];
+    }
+  return p[p.length - 1];
+}
+
+// ---------- the levels ----------
+
+export type Speaker = "vinh" | "hjnhnx" | "bi-an" | "kimanh";
+export type Line = [Speaker, string];
+/** `hp`: the foes' health, × ; `fuel`: what kills and waves give, × ; `kinds`: who comes (besides chickens and dogs). */
+export type LevelDef = {
+  n: number;
+  chapter: number;
+  name: string;
+  map: MapId;
+  hp: number;
+  fuel?: number;
+  kinds?: FoeKind[];
+  boss?: FoeKind;
+  /** The endless road: waves without end, a boss every 10. */
+  endless?: boolean;
+  intro: Line[];
+  outro: Line[];
+};
+
+export const CHAPTERS = [
+  { n: 1, name: "Ra quân", where: "Hà Nội → Hoà Bình" },
+  { n: 2, name: "Tây Bắc", where: "Mộc Châu → Tà Xùa" },
+  { n: 3, name: "Cực Bắc", where: "Hà Giang → Mã Pí Lèng" },
+  { n: 4, name: "Về đích", where: "Đường về xuôi" },
+];
+
+export const LEVELS: LevelDef[] = [
+  {
+    n: 1,
+    chapter: 1,
+    name: "Rời Hà Nội",
+    map: "A",
+    hp: 1,
+    intro: [
+      ["vinh", "Cuối cùng cũng xuất phát! Mỗi tội cả đoàn toàn xe lăn với xe đạp…"],
+      ["hjnhnx", "Kệ, đi rồi lên đời dần. Tối nay cắm trại ở đây, giữ lều cho chắc!"],
+      ["vinh", "Bấm Gọi xe để có xe. Kéo 2 xe giống nhau chồng lên nhau là ghép được xe xịn hơn, còn được tặng thêm xe nữa."],
+    ],
+    outro: [["hjnhnx", "Qua đêm đầu tiên! Đàn gà tan tác hết rồi."]],
+  },
+  {
+    n: 2,
+    chapter: 1,
+    name: "Đại lộ Thăng Long",
+    map: "A2",
+    hp: 1.4,
+    intro: [
+      ["vinh", "Ơ, sao đàn gà hôm nay hung thế nhỉ?"],
+      ["hjnhnx", "Có cả chó hoang nữa, con này chạy nhanh lắm. Kéo xe ra chỗ khúc cua mà chặn."],
+    ],
+    outro: [["vinh", "Hình như có ai đứng trên đồi nhìn xuống trại mình…"]],
+  },
+  {
+    n: 3,
+    chapter: 1,
+    name: "Dốc Cun",
+    map: "B",
+    hp: 1.8,
+    intro: [
+      ["hjnhnx", "Dốc Cun đây rồi. Quái chết hay rơi can xăng 🛢️, chạm vào nhặt nhanh nhé!"],
+      ["vinh", "Gọi xe càng về sau càng đắt, ghép xe thì miễn phí. Tiết kiệm xăng!"],
+    ],
+    outro: [
+      ["bi-an", "…Vui nhỉ. Đi chơi vui nhỉ."],
+      ["hjnhnx", "Ai vừa nói gì à?"],
+    ],
+  },
+  {
+    n: 4,
+    chapter: 1,
+    name: "Đèo Thung Khe",
+    map: "B2",
+    hp: 2.3,
+    intro: [
+      ["vinh", "Sương bắt đầu xuống rồi. Đêm nay chắc đông quái lắm."],
+      ["hjnhnx", "Xe lăn hồi máu lều, xe đạp có lúc bắn 2 phát. Chạm vào xe để xem skill nhé!"],
+    ],
+    outro: [
+      ["vinh", "Lại cái bóng đội mũ bảo hiểm… nó cầm theo gì kìa?"],
+      ["hjnhnx", "Trông như… túi hạt cho mèo?"],
+    ],
+  },
+  {
+    n: 5,
+    chapter: 1,
+    name: "Mai Châu",
+    map: "A",
+    hp: 2.6,
+    boss: "cat",
+    intro: [
+      ["hjnhnx", "Tới Mai Châu rồi, tối nay nướng cá ngủ nhà sàn thôi!"],
+      ["vinh", "Khoan… con mèo kia to bất thường. Nó đang nhìn chằm chằm vào cá nướng!"],
+      ["bi-an", "Đi đi mèo ơi. Phá đám bọn nó cho chị."],
+      ["vinh", "Mèo nhảy cóc được đấy, xe nẹt pô làm nó choáng thì hết nhảy. Lúc nó ngủ thì đạn không xi nhê đâu!"],
+    ],
+    outro: [
+      ["vinh", "Con mèo ngậm cá chạy mất rồi!"],
+      ["hjnhnx", "Ai đã thả nó ra nhỉ… Thôi, mai lên Tây Bắc!"],
+    ],
+  },
+  // ---- chapter 2: Tây Bắc
+  {
+    n: 6,
+    chapter: 2,
+    name: "Mộc Châu",
+    map: "B",
+    hp: 3.2,
+    fuel: 1.15,
+    kinds: ["muoi"],
+    intro: [
+      ["vinh", "Mộc Châu mát ghê! Mỗi tội… muỗi ở đâu ra mà lắm thế này!"],
+      ["hjnhnx", "Muỗi bay cả đàn, bắn từng con không xuể. XR190L với CL500 hất bùn trúng cả đám đấy."],
+    ],
+    outro: [
+      ["vinh", "Có ai thấy bình xịt muỗi của tôi không? Vừa để đây xong."],
+      ["bi-an", "…Cho chừa. Đi chơi không rủ."],
+    ],
+  },
+  {
+    n: 7,
+    chapter: 2,
+    name: "Đồi chè trái tim",
+    map: "A2",
+    hp: 3.4,
+    fuel: 1.15,
+    kinds: ["muoi", "trau"],
+    intro: [
+      ["hjnhnx", "Đồi chè đẹp quá, chụp ảnh đã… Ơ trâu đâu ra đứng giữa đường thế kia?"],
+      ["vinh", "Trâu máu trâu thật đấy. R15 bắn tỉa con nhiều máu nhất, MT-15 đánh dấu cho cả đoàn bắn đau hơn."],
+    ],
+    outro: [["vinh", "Mấy con trâu này có người dắt tới. Dây thừng còn buộc nơ hồng nữa…"]],
+  },
+  {
+    n: 8,
+    chapter: 2,
+    name: "Bắc Yên",
+    map: "B2",
+    hp: 3.8,
+    fuel: 1.2,
+    kinds: ["muoi", "suong"],
+    intro: [
+      ["hjnhnx", "Sương xuống dày đặc, chẳng thấy gì luôn!"],
+      ["vinh", "Sương mù phải tới sát xe mới bắn được. Xe GS có đèn pha thì soi lộ sương mù cho cả bãi."],
+    ],
+    outro: [
+      ["hjnhnx", "Sao sương mù hôm nay có mùi nước hoa nhỉ?"],
+      ["vinh", "Chắc tại ông xịt nhiều quá."],
+    ],
+  },
+  {
+    n: 9,
+    chapter: 2,
+    name: "Đường lên Tà Xùa",
+    map: "A",
+    hp: 3.6,
+    fuel: 1.2,
+    kinds: ["muoi", "trau", "suong"],
+    intro: [
+      ["vinh", "Dốc lên Tà Xùa đây rồi. Muỗi, trâu, sương mù… đủ cả!"],
+      ["hjnhnx", "Xe hất bùn đặt chỗ khúc cua, xe bắn tỉa gần lều. Chạm vào xe để xem tầm bắn nhé."],
+    ],
+    outro: [["bi-an", "Mai lên sống lưng khủng long hả? Để xem đèn có cho qua không."]],
+  },
+  {
+    n: 10,
+    chapter: 2,
+    name: "Sống lưng khủng long",
+    map: "B",
+    hp: 7.2,
+    fuel: 1.25,
+    kinds: ["muoi", "trau", "suong"],
+    boss: "den",
+    intro: [
+      ["hjnhnx", "Ơ… ai cắm đèn giao thông trên đỉnh núi thế này?"],
+      ["vinh", "Nó đi được kìa! Đèn đỏ thì cả bãi xe phải dừng bắn, đèn xanh thì bắn nhanh gấp đôi."],
+      ["hjnhnx", "Gấp thì bấm Vượt đèn, nhưng mỗi giây bị phạt 3 xăng. Đèn đỏ thì tranh thủ ghép xe!"],
+    ],
+    outro: [
+      ["vinh", "Đèn tắt rồi! Dưới chân cột đèn có tờ giấy…"],
+      ["hjnhnx", "“Lịch tour Hà Giang”… chữ ai viết mà quen thế nhỉ?"],
+    ],
+  },
+  // ---- chapter 3: Cực Bắc
+  {
+    n: 11,
+    chapter: 3,
+    name: "Dốc Bắc Sum",
+    map: "A2",
+    hp: 3.8,
+    fuel: 1.3,
+    kinds: ["trau", "xeben"],
+    intro: [
+      ["hjnhnx", "Hà Giang rồi! Dốc Bắc Sum toàn xe ben chở đá."],
+      ["vinh", "Xe ben có giáp, đạn yếu bắn như gãi ngứa. Ghép xe to lên, Harley nẹt pô còn phá được giáp."],
+    ],
+    outro: [["vinh", "Có người ngồi trên xe ben vẫy tay chào… đội mũ bảo hiểm màu hồng."]],
+  },
+  {
+    n: 12,
+    chapter: 3,
+    name: "Cổng trời Quản Bạ",
+    map: "B",
+    hp: 5.2,
+    fuel: 1.3,
+    kinds: ["muoi", "gio", "suong"],
+    intro: [
+      ["hjnhnx", "Gió trên cổng trời mạnh khiếp!"],
+      ["vinh", "Gió lốc đi tới đâu, quái quanh nó chạy nhanh tới đó. Hạ gió trước!"],
+    ],
+    outro: [["hjnhnx", "Gió thổi bay mất cái lều của tôi rồi. May mà còn cái của ông."]],
+  },
+  {
+    n: 13,
+    chapter: 3,
+    name: "Yên Minh",
+    map: "A",
+    hp: 4.8,
+    fuel: 1.35,
+    kinds: ["trau", "xeben", "gio"],
+    intro: [
+      ["vinh", "Đường Yên Minh đẹp như tranh, mỗi tội xe ben với trâu đi chung một làn."],
+      ["hjnhnx", "Z1000 hú ga cho xe bên cạnh bắn nhanh hơn. Xếp nó ở giữa một cụm xe."],
+    ],
+    outro: [
+      ["bi-an", "Ăn thắng cố chưa? Có ai mời chị ăn đâu."],
+      ["vinh", "Ai nói đấy?! Lần này tôi nghe rõ luôn!"],
+    ],
+  },
+  {
+    n: 14,
+    chapter: 3,
+    name: "Phố cổ Đồng Văn",
+    map: "B2",
+    hp: 5.8,
+    fuel: 1.4,
+    kinds: ["muoi", "suong", "xeben", "gio"],
+    intro: [
+      ["hjnhnx", "Đêm phố cổ: sương, gió, xe ben… cả thế giới chống lại mình."],
+      ["vinh", "Giữ trại tối nay xong thì mai lên Mã Pí Lèng. Cố lên!"],
+    ],
+    outro: [["vinh", "Trên đèo có cái bóng đen cầm lưỡi hái… chắc tôi buồn ngủ quá."]],
+  },
+  {
+    n: 15,
+    chapter: 3,
+    name: "Mã Pí Lèng",
+    map: "A2",
+    hp: 5.7,
+    fuel: 1.45,
+    kinds: ["trau", "suong", "xeben", "gio"],
+    boss: "chet",
+    intro: [
+      ["hjnhnx", "Mã Pí Lèng, vua của các con đèo!"],
+      ["vinh", "Không phải tôi buồn ngủ đâu. Thần Chết thật kìa… mà đội mũ bảo hiểm, cầm lưỡi hái bằng nhựa?"],
+      ["bi-an", "Dọa bọn nó một trận cho chị."],
+      ["hjnhnx", "Nó đánh dấu 💀 xe nào thì phải ghép hoặc bán xe đó trong 5 giây, không thì xe hoá ma, đứng im tới hết đợt!"],
+    ],
+    outro: [
+      ["vinh", "Thần Chết bỏ chạy, rơi lại cái mũ bảo hiểm màu hồng…"],
+      ["hjnhnx", "Mũ này… tôi thấy ở đâu rồi. Thôi về xuôi đã, chuyện này chưa xong đâu."],
+    ],
+  },
+  // ---- chapter 4: Về đích
+  {
+    n: 16,
+    chapter: 4,
+    name: "Vị Xuyên",
+    map: "B",
+    hp: 13,
+    fuel: 1.5,
+    kinds: ["muoi", "trau", "suong", "gio"],
+    intro: [
+      ["hjnhnx", "Về xuôi thôi! Mà sao quái còn đông hơn cả lúc đi thế này?"],
+      ["vinh", "Như có ai gom hết quái cả hành trình dồn về đây vậy."],
+    ],
+    outro: [["vinh", "Lại cái mũ hồng! Ai treo nó trên cột mốc kia?"]],
+  },
+  {
+    n: 17,
+    chapter: 4,
+    name: "Tuyên Quang",
+    map: "A",
+    hp: 12,
+    fuel: 1.5,
+    kinds: ["muoi", "suong", "xeben", "gio"],
+    intro: [
+      ["vinh", "Đêm nay ngủ Tuyên Quang. Ai còn xăng không?"],
+      ["hjnhnx", "Ghép lên GS, Exciter đi. Đường về còn khó hơn đường đi."],
+    ],
+    outro: [
+      ["bi-an", "Về Hà Nội rồi nói chuyện."],
+      ["hjnhnx", "Giọng này… quen quá."],
+    ],
+  },
+  {
+    n: 18,
+    chapter: 4,
+    name: "Đèo Khế",
+    map: "B2",
+    hp: 19,
+    fuel: 1.55,
+    kinds: ["muoi", "trau", "suong", "xeben", "gio"],
+    intro: [
+      ["hjnhnx", "Đèo Khế, con đèo cuối cùng trước khi về đồng bằng."],
+      ["vinh", "Sương, gió, xe ben… lại đủ cả. Cố lên!"],
+    ],
+    outro: [["vinh", "Trong túi cái mũ hồng có tờ hoá đơn trà sữa, ghi tên… “K.A.”"]],
+  },
+  {
+    n: 19,
+    chapter: 4,
+    name: "Cầu Nhật Tân",
+    map: "A2",
+    hp: 16.5,
+    fuel: 1.55,
+    kinds: ["muoi", "trau", "suong", "xeben", "gio"],
+    intro: [
+      ["hjnhnx", "Thấy cầu Nhật Tân rồi! Sắp về tới nhà!"],
+      ["vinh", "K.A.… Kim Anh?! Mà hồi đi tour mình có rủ Kim Anh không nhỉ?"],
+      ["hjnhnx", "…Chết. Quên mất."],
+    ],
+    outro: [["bi-an", "Hồ Tây. Tối nay. Đừng có trốn."]],
+  },
+  {
+    n: 20,
+    chapter: 4,
+    name: "Hồ Tây",
+    map: "A",
+    hp: 18.5,
+    fuel: 1.6,
+    kinds: ["muoi", "trau", "suong", "xeben", "gio"],
+    boss: "kimanh",
+    intro: [
+      ["kimanh", "Tà Xùa, Mộc Châu, Hà Giang… vui nhỉ? Có ai rủ Kim Anh câu nào không?"],
+      ["vinh", "Kim Anh bình tĩnh! Tại… tại nhóm chat bị lỗi!"],
+      ["kimanh", "Mèo, đèn đỏ, thần chết: chị thả hết đấy. Giờ tới lượt chị!"],
+      ["hjnhnx", "Kim Anh dỗi thì tàng hình, xe GS soi mới thấy. Lúc Kim Anh lên xe thì bắn dồn, đừng để uống trà sữa hồi máu!"],
+    ],
+    outro: [
+      ["kimanh", "…Thôi được rồi. Lần sau đi đâu cũng phải rủ chị đấy!"],
+      ["vinh", "Hứa! Tour sau Kim Anh dẫn đoàn luôn!"],
+      ["hjnhnx", "Xe hỏng hết rồi… cả đoàn dắt bộ về thôi. 2 cẳng muôn năm!"],
+      ["kimanh", "🧋 Mà đứa nào trả tiền trà sữa?"],
+    ],
+  },
+  // ---- after the story: the endless road
+  {
+    n: 21,
+    chapter: 4,
+    name: "Đèo vô tận",
+    map: "B",
+    hp: 1,
+    fuel: 1.5,
+    kinds: ["muoi", "trau", "suong", "xeben", "gio"],
+    endless: true,
+    intro: [["hjnhnx", "Đèo vô tận: quái tới mãi không hết, cứ 10 đợt một trùm. Trụ được bao nhiêu đợt?"]],
+    outro: [],
+  },
+];
+
+type Spawn = { at: number; kind: FoeKind };
+/** Wave w (1-10) of a level: who comes, and when (s after the wave starts). The same every time. */
+export function waveOf(level: LevelDef, wave: number): Spawn[] {
+  let w = wave;
+  if (level.chapter === 1) {
+    // chickens, with dogs spread through them
+    const out: Spawn[] = [];
+    const ga = 4 + 2 * w + level.n;
+    const cho = level.n >= 2 ? Math.max(0, Math.floor((w - 1) * 0.7)) : w >= 6 ? w - 5 : 0;
+    let at = 0;
+    for (let i = 0; i < ga + cho; i++) {
+      const isCho = cho > 0 && i % Math.max(2, Math.round((ga + cho) / cho)) === 1 && out.filter((s) => s.kind === "cho").length < cho;
+      out.push({ at, kind: isCho ? "cho" : "ga" });
+      at += isCho ? TUNE.gap * 0.7 : TUNE.gap;
+    }
+    return withBoss(level, w, out);
+  }
+  const has = (k: FoeKind) => level.kinds?.includes(k) ?? false;
+  w = Math.min(w, 14); // (the endless road: no more foes past this, only tougher ones)
+  const count: Partial<Record<FoeKind, number>> = {
+    ga: 3 + w,
+    cho: Math.floor((w - 1) * 0.7),
+    muoi: has("muoi") ? Math.floor((w + 1) / 3) : 0, // swarms of 6
+    trau: has("trau") ? Math.floor(w / 3) : 0,
+    suong: has("suong") ? Math.floor((w + 2) / 3) : 0,
+    xeben: has("xeben") ? Math.floor(w / 3) : 0,
+    gio: has("gio") ? Math.floor(w / 4) : 0,
+  };
+  const kinds = (Object.keys(count) as FoeKind[]).flatMap((k) => Array<FoeKind>(count[k] ?? 0).fill(k));
+  // shuffled, the same way every time
+  let seed = level.n * 131 + w * 17;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  const out: Spawn[] = [];
+  let at = 0;
+  for (const k of kinds) {
+    if (k === "muoi") {
+      for (let m = 0; m < 6; m++) out.push({ at: at + m * 0.16, kind: "muoi" });
+      at += 1.2;
+    } else {
+      out.push({ at, kind: k });
+      at += k === "cho" ? TUNE.gap * 0.7 : k === "trau" || k === "xeben" ? TUNE.gap * 1.6 : TUNE.gap;
+    }
+  }
+  return withBoss(level, wave, out);
+}
+function withBoss(level: LevelDef, w: number, out: Spawn[]) {
+  const boss = bossOn(level, w);
+  if (boss) {
+    const i = Math.floor(out.length / 3);
+    out.splice(i, 0, { at: out[i].at, kind: boss });
+  }
+  return out;
+}
+
+// ---------- the game ----------
+
+/** `doom`: marked by Death (turns ghost then); `ghost`: can't shoot till the wave is over. */
+export type Bike = {
+  id: number;
+  lvl: number;
+  spent: number;
+  cd: number;
+  lock: number;
+  sk: number;
+  isNew?: number;
+  /** Where it aims (radians, 0: right, y down), and where it faces now (turning to the aim). */
+  aim?: number;
+  face?: number;
+  /** Punched by Kim Anh: no shooting till then. */
+  dazed?: number;
+  doom?: number;
+  ghost?: number;
+};
+export type Foe = {
+  id: number;
+  kind: FoeKind;
+  w: number;
+  hp: number;
+  max: number;
+  d: number;
+  x: number;
+  y: number;
+  stun: number;
+  slow: number;
+  slowF: number;
+  mark: number;
+  hit: number; // when last hit (a flash)
+  hop: number;
+  nap: number;
+  sleep: number;
+  armourOff: number;
+  /** A small boss (Kim Anh's helpers): a fraction of the health, and of the harm. */
+  mini?: boolean;
+  /** Kim Anh: her phase (1-3), hidden till, her timers. */
+  phase?: number;
+  hide?: number;
+  kaT?: number;
+  punchT?: number;
+  /** Fog: seen (and shot at) till then. */
+  seenTill?: number;
+  /** Kim Anh: the harm she can still take (refills by the second). */
+  budget?: number;
+  split?: boolean;
+  dead?: boolean;
+};
+export type Can = { id: number; x: number; y: number; until: number };
+export type Fx =
+  | { k: "bolt"; x1: number; y1: number; x2: number; y2: number; c: string; from: number; until: number; r: number }
+  | { k: "ring"; x: number; y: number; r: number; c: string; until: number; from: number }
+  | { k: "text"; x: number; y: number; text: string; c: string; until: number; from: number };
+export type GameEvent =
+  | { type: "toast"; text: string }
+  | { type: "sound"; s: "shot" | "merge" | "up" | "coin" | "leak" | "wave" | "boss" | "sell" | "stun" | "doom" | "light" }
+  | { type: "wave"; w: number }
+  | { type: "end"; win: boolean };
+
+/** What's kept at the start of a wave, to go on after the page is closed. */
+export type Snapshot = { level: number; wave: number; fuel: number; hp: number; calls: number; bikes: ([number, number] | null)[] };
+
+export const starsFor = (hp: number) => (hp >= 18 ? 3 : hp >= 10 ? 2 : 1);
+export const levelScore = (hp: number) => starsFor(hp) * 1000 + hp * 20;
+
+export class Game {
+  level: LevelDef;
+  map: MapDef;
+  rng: () => number;
+  t = 0;
+  fuel = START_FUEL;
+  hp = TENT_HP;
+  calls = 0;
+  wave = 0; // started
+  bikes: (Bike | null)[];
+  foes: Foe[] = [];
+  cans: Can[] = [];
+  fx: Fx[] = [];
+  events: GameEvent[] = [];
+  queue: (Spawn & { w: number })[] = [];
+  left: number[] = []; // per wave: foes still to deal with
+  leaked: boolean[] = [];
+  nextAt: number | null = 2;
+  status: "play" | "win" | "lose" = "play";
+  kills = 0;
+  /** The red light's colour while it's on the road (null: not), and whether it's being run. */
+  light: "green" | "yellow" | "red" | null = null;
+  lightT = 0;
+  runRed = false;
+  /** The fog that can be seen (and shot) now. */
+  seenFog = new Set<Foe>();
+  private doomT = 0;
+  private seq = 0;
+
+  constructor(level: LevelDef, rng: () => number = Math.random, snap?: Snapshot) {
+    this.level = level;
+    this.map = MAPS[level.map];
+    this.rng = rng;
+    this.bikes = Array(this.map.slots.length).fill(null);
+    if (snap) {
+      this.wave = snap.wave - 1;
+      this.fuel = snap.fuel;
+      this.hp = snap.hp;
+      this.calls = snap.calls;
+      snap.bikes.forEach((b, i) => (this.bikes[i] = b ? this.newBike(b[0], b[1]) : null));
+    }
+  }
+
+  private newBike(lvl: number, spent: number): Bike {
+    return { id: ++this.seq, lvl, spent, cd: 0, lock: 0, sk: 0, isNew: this.t };
+  }
+  private say(text: string) {
+    this.events.push({ type: "toast", text });
+  }
+  private sound(s: Extract<GameEvent, { type: "sound" }>["s"]) {
+    this.events.push({ type: "sound", s });
+  }
+
+  /** At the start of a wave: what to keep. */
+  snapshot(): Snapshot {
+    return {
+      level: this.level.n,
+      wave: Math.max(1, this.wave),
+      fuel: this.fuel,
+      hp: this.hp,
+      calls: this.calls,
+      bikes: this.bikes.map((b) => (b ? [b.lvl, b.spent] : null)),
+    };
+  }
+
+  get busy() {
+    return this.foes.length > 0;
+  }
+  cost() {
+    return Math.min(30, 10 + this.calls);
+  }
+  freeSlots() {
+    return this.bikes.flatMap((b, i) => (b ? [] : [i]));
+  }
+  canSummon() {
+    return this.status === "play" && this.fuel >= this.cost() && this.freeSlots().length > 0;
+  }
+
+  /** A ride at random (80% Xe lăn, 15% Xe đạp, 5% TFX) on a free spot at random. */
+  summon(): number {
+    if (!this.canSummon()) return -1;
+    const free = this.freeSlots();
+    const i = free[Math.floor(this.rng() * free.length)];
+    const c = this.cost();
+    const x = this.rng();
+    const lvl = x < 0.8 ? 1 : x < 0.95 ? 2 : 3;
+    this.fuel -= c;
+    this.calls++;
+    this.bikes[i] = this.newBike(lvl, c);
+    if (lvl === 3) this.say("✨ Gọi được TFX!");
+    this.sound("coin");
+    return i;
+  }
+
+  /** A ride dragged from spot `from` and let go on spot `to`: moved, swapped or merged. */
+  drop(from: number, to: number): "move" | "swap" | "merge" | null {
+    const a = this.bikes[from];
+    if (!a || from === to || this.status !== "play" || to < 0 || to >= this.bikes.length) return null;
+    const b = this.bikes[to];
+    const lock = this.busy ? MOVE_LOCK : 0;
+    if (!b) {
+      this.bikes[to] = { ...a, lock };
+      this.bikes[from] = null;
+      return "move";
+    }
+    if (b.lvl === a.lvl && a.lvl < TOP) {
+      const lvl = a.lvl + 1;
+      this.bikes[to] = { ...this.newBike(lvl, a.spent + b.spent) };
+      // a gift two steps below, where the dragged one was
+      this.bikes[from] = lvl >= 3 ? this.newBike(lvl - 2, 0) : null;
+      const gift = lvl >= 3 ? `\n🎁 Tặng thêm ${RIDES[lvl - 3].name}` : "";
+      this.say(`🏍️ Lên đời ${RIDES[lvl - 1].name}!${gift}`);
+      this.sound(lvl >= 5 ? "up" : "merge");
+      return "merge";
+    }
+    this.bikes[to] = { ...a, lock };
+    this.bikes[from] = { ...b, lock };
+    return "swap";
+  }
+
+  /** Back half of what the ride cost. */
+  sellPrice(i: number) {
+    const b = this.bikes[i];
+    return b ? Math.floor(b.spent / 2) : 0;
+  }
+  sell(i: number) {
+    const b = this.bikes[i];
+    if (!b || this.status !== "play") return 0;
+    const p = this.sellPrice(i);
+    this.fuel += p;
+    this.bikes[i] = null;
+    this.sound("sell");
+    return p;
+  }
+
+  /** A tap on the road: a fuel can there is picked up (sooner than by itself). */
+  tapCan(x: number, y: number): boolean {
+    const c = this.cans.find((c) => Math.hypot(c.x - x, c.y - y) < 30);
+    if (!c) return false;
+    this.pickUp(c);
+    return true;
+  }
+  private pickUp(c: Can) {
+    this.cans = this.cans.filter((o) => o !== c);
+    this.fuel += 15;
+    this.fx.push({ k: "text", x: c.x, y: c.y - 10, text: "+15 ⛽", c: "#facc15", until: this.t + 0.9, from: this.t });
+    this.sound("coin");
+  }
+
+  /** Cut the rest short: the next wave now. */
+  callNow() {
+    if (this.nextAt !== null && !this.foes.length && !this.queue.length) this.nextAt = this.t;
+  }
+
+  /** Run the red light (or stop running it). */
+  toggleRunRed() {
+    this.runRed = !this.runRed;
+    return this.runRed;
+  }
+  /** What the level's kills and waves give. */
+  private gain(n: number) {
+    return Math.round(n * (this.level.fuel ?? 1));
+  }
+
+  /** How many waves (the endless road: no end). */
+  get waves() {
+    return this.level.endless ? Infinity : WAVES;
+  }
+
+  private startWave() {
+    this.wave++;
+    const w = this.wave;
+    for (const s of waveOf(this.level, w)) this.queue.push({ ...s, at: this.t + s.at, w });
+    this.queue.sort((a, b) => a.at - b.at);
+    this.left[w] = this.queue.filter((q) => q.w === w).length;
+    this.leaked[w] = false;
+    this.nextAt = null;
+    this.events.push({ type: "wave", w });
+    const boss = bossOn(this.level, w);
+    this.sound(boss ? "boss" : "wave");
+    if (boss) this.say(`⚠️ Trùm xuất hiện: ${FOES[boss].icon} ${FOES[boss].name}!`);
+  }
+
+  private spawn(kind: FoeKind, w: number, d = 0, hpGiven?: number, mini = false) {
+    const f = FOES[kind];
+    // tougher every level, and every wave
+    // (a level's toughness grows over its waves: every level's first waves are as easy, for everyone starts with nothing)
+    const tough = 1 + (this.level.hp - 1) * ((w - 1) / (WAVES - 1));
+    const hp =
+      hpGiven ??
+      (this.level.endless
+        ? f.hp * (f.boss ? TUNE.boss * 1.5 * ENDLESS_GROW ** (w - 10) : ENDLESS_GROW ** (w - 1))
+        : f.hp * (f.boss ? this.level.hp * TUNE.boss : tough * TUNE.grow ** (w - 1)));
+    const [x, y] = posAt(this.map, d);
+    if (kind === "den") {
+      this.light = "green";
+      this.lightT = 0;
+    }
+    this.foes.push({
+      id: ++this.seq,
+      kind,
+      w,
+      hp,
+      max: hp,
+      d,
+      x,
+      y,
+      stun: 0,
+      slow: 0,
+      slowF: 0,
+      mark: 0,
+      hit: -1,
+      hop: 0,
+      nap: 0,
+      sleep: 0,
+      armourOff: 0,
+      mini,
+      phase: kind === "kimanh" ? 1 : undefined,
+      kaT: 0,
+      punchT: 0,
+    });
+  }
+
+  private done(f: Foe) {
+    f.dead = true;
+    const w = f.w;
+    if (f.kind === "den" && !this.foes.some((o) => o !== f && !o.dead && o.kind === "den")) {
+      this.light = null;
+      this.runRed = false;
+    }
+    this.left[w]--;
+    if (this.left[w] === 0) {
+      // the wave dealt with: its bonus, the wheelchairs' care, and Death's ghosts back to life
+      const bonus = this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10);
+      for (const b of this.bikes) if (b) b.ghost = b.doom = undefined;
+      this.fuel += bonus;
+      const heal = Math.min(3, this.bikes.filter((b) => b?.lvl === 1).length, TENT_HP - this.hp);
+      if (heal > 0) this.hp += heal;
+      const [tx, ty] = this.map.tent;
+      this.fx.push({
+        k: "text",
+        x: tx + 10,
+        y: ty - 26,
+        text: `+${bonus} ⛽${heal > 0 ? ` +${heal}❤️` : ""}`,
+        c: "#facc15",
+        until: this.t + 1.4,
+        from: this.t,
+      });
+    }
+  }
+
+  private kill(f: Foe, mud: boolean) {
+    if (f.dead) return;
+    this.kills++;
+    this.fuel += this.gain(FOES[f.kind].reward);
+    if (FOES[f.kind].boss && !f.mini) this.say(`🎉 Hạ gục ${FOES[f.kind].name}!`);
+    else if (this.rng() < (mud ? 0.08 : 0.04)) this.cans.push({ id: ++this.seq, x: f.x, y: f.y, until: this.t + 4 });
+    this.done(f);
+  }
+
+  private hurt(f: Foe, dmg: number, mud = false) {
+    if (f.dead) return;
+    if (f.sleep > this.t) {
+      if (this.rng() < 0.15) this.fx.push({ k: "text", x: f.x, y: f.y - 24, text: "Zzz", c: "#e0e7ff", until: this.t + 0.6, from: this.t });
+      return;
+    }
+    let d = dmg * (f.mark > this.t ? 1.2 : 1);
+    if (f.kind === "xeben" && f.armourOff <= this.t) d = Math.max(0, d - ARMOUR);
+    // Kim Anh can't be taken down in a blink: at most a little of her health a second
+    if (f.kind === "kimanh" && !f.mini) {
+      d = Math.min(d, f.budget ?? 0);
+      f.budget = (f.budget ?? 0) - d;
+    }
+    f.hp -= d;
+    f.hit = this.t;
+    if (f.hp <= 0) this.kill(f, mud);
+    // Death, at half health: three ghosts out of the cloak
+    else if (f.kind === "chet" && !f.mini && !f.split && f.hp <= f.max / 2) {
+      f.split = true;
+      for (let k = 0; k < 3; k++) this.spawn("ma", f.w, Math.max(0, f.d - 20 - k * 22), f.max * 0.12);
+      this.left[f.w] += 3;
+      this.say("👻 Thần Chết tách ra 3 hồn ma!");
+    }
+  }
+
+  step(dt: number) {
+    if (this.status !== "play") return;
+    this.t += dt;
+    const t = this.t;
+
+    // the waves
+    if (this.nextAt !== null && t >= this.nextAt && this.wave < this.waves) this.startWave();
+    while (this.queue.length && this.queue[0].at <= t) {
+      const q = this.queue.shift()!;
+      this.spawn(q.kind, q.w);
+    }
+
+    // the red light turns; running a red costs fuel by the second
+    if (this.light) {
+      this.lightT += dt;
+      const { green, yellow, red } = LIGHT;
+      const at = this.lightT % (green + yellow + red);
+      const was = this.light;
+      this.light = at < green ? "green" : at < green + yellow ? "yellow" : "red";
+      if (was !== this.light) {
+        this.sound("light");
+        if (this.light === "red") this.say("🔴 Đèn đỏ! Xe dừng bắn");
+        if (this.light === "green") this.say("🟢 Đèn xanh: bắn gấp đôi!");
+      }
+      if (this.light === "red" && this.runRed) {
+        this.fuel -= LIGHT.runCost * dt;
+        if (this.fuel <= 0) {
+          this.fuel = 0;
+          this.runRed = false;
+        }
+      }
+    }
+    // Death marks a ride; one still marked when the time's up turns ghost
+    if (this.foes.some((f) => f.kind === "chet")) {
+      this.doomT += dt;
+      if (this.doomT >= DOOM_EVERY) {
+        const ok = this.bikes.flatMap((b, i) => (b && !b.doom && !b.ghost ? [i] : []));
+        if (ok.length) {
+          this.doomT = 0;
+          const b = this.bikes[ok[Math.floor(this.rng() * ok.length)]]!;
+          b.doom = t + DOOM;
+          this.say(`💀 ${RIDES[b.lvl - 1].name} bị đánh dấu: ghép hoặc bán trong ${DOOM} giây!`);
+          this.sound("doom");
+        }
+      }
+    }
+    for (const b of this.bikes)
+      if (b?.doom && b.doom <= t && !b.ghost) {
+        b.ghost = t;
+        this.say(`👻 ${RIDES[b.lvl - 1].name} hoá ma, đứng im tới hết đợt`);
+      }
+
+    // Kim Anh: helpers, then sulking (hiding, punching), then riding (fast, and milk tea)
+    for (const f of this.foes) {
+      if (f.kind !== "kimanh" || f.mini) continue;
+      const share = f.hp / f.max;
+      const phase = share > 0.7 ? 1 : share > 0.3 ? 2 : 3;
+      if (phase !== f.phase) {
+        f.phase = phase;
+        f.kaT = f.punchT = 0;
+        f.sleep = t + KA.sulk; // (a moment of sulking: she stands still, and takes nothing)
+        this.say(phase === 2 ? "😤 Kim Anh dỗi rồi: seen không rep!" : "🛵 Kim Anh lên xe!");
+        this.sound("boss");
+      }
+      f.budget = Math.min(f.max * KA.perSecond, (f.budget ?? 0) + f.max * KA.perSecond * dt);
+      if (f.stun > t) continue;
+      f.kaT = (f.kaT ?? 0) + dt;
+      if (phase === 1 && f.kaT >= KA.summonEvery) {
+        f.kaT = 0;
+        const kind = (["cat", "den", "chet"] as FoeKind[])[Math.floor(this.rng() * 3)];
+        this.spawn(kind, f.w, Math.max(0, f.d - 30), f.max * 0.06, true);
+        this.left[f.w]++;
+        this.say(`${FOES[kind].icon} Kim Anh gọi ${FOES[kind].name} tới!`);
+      }
+      if (phase === 2) {
+        if (f.kaT >= KA.hideEvery) {
+          f.kaT = 0;
+          f.hide = t + KA.hide;
+        }
+        f.punchT = (f.punchT ?? 0) + dt;
+        if (f.punchT >= KA.punchEvery) {
+          // a punch: the nearest ride, if close
+          const slots = this.map.slots;
+          const i = this.bikes
+            .map((b, i) => (b ? i : -1))
+            .filter((i) => i >= 0)
+            .sort((a, b) => Math.hypot(slots[a].x - f.x, slots[a].y - f.y) - Math.hypot(slots[b].x - f.x, slots[b].y - f.y))[0];
+          if (i !== undefined && Math.hypot(slots[i].x - f.x, slots[i].y - f.y) <= KA.punchR) {
+            f.punchT = 0;
+            this.bikes[i]!.dazed = t + KA.daze;
+            this.fx.push({ k: "text", x: slots[i].x, y: slots[i].y - 20, text: "👊 Bốp!", c: "#fca5a5", until: t + 0.8, from: t });
+            this.sound("stun");
+          }
+        }
+      }
+      // riding: milk tea when nobody's shooting her
+      if (phase === 3 && t - f.hit > KA.teaAfter && f.hp < f.max * 0.3) {
+        f.hp = Math.min(f.max * 0.3, f.hp + f.max * KA.tea * dt);
+        if (f.kaT > 1.5) {
+          f.kaT = 0;
+          this.fx.push({ k: "text", x: f.x + 14, y: f.y - 40, text: "🧋 +máu", c: "#fde68a", until: t + 0.9, from: t });
+        }
+      }
+    }
+
+    // the foes walk
+    const len = this.map.len;
+    const napping = this.foes.filter((f) => f.sleep > t);
+    const winds = this.foes.filter((f) => f.kind === "gio");
+    for (const f of this.foes) {
+      const spec = FOES[f.kind];
+      if (f.kind === "cat" && f.stun <= t) {
+        if (f.sleep <= t) {
+          f.hop += dt;
+          f.nap += dt;
+          if (f.hop >= CAT_HOP) {
+            f.hop = 0;
+            f.d += CAT_HOP_D;
+            this.fx.push({ k: "text", x: f.x, y: f.y - 30, text: "Meo!", c: "#fde68a", until: t + 0.7, from: t });
+          }
+          if (f.nap >= CAT_SLEEP_EVERY) {
+            f.nap = 0;
+            f.sleep = t + CAT_SLEEP;
+          }
+        }
+      }
+      const windy = f.kind !== "gio" && !spec.boss && winds.some((g) => Math.hypot(g.x - f.x, g.y - f.y) < WIND_R);
+      const fast = f.kind === "kimanh" && f.phase === 3 ? KA.rideSpeed : 1;
+      if (f.stun <= t && f.sleep <= t) f.d += spec.speed * (f.slow > t ? 1 - f.slowF : 1) * (windy ? 1.4 : 1) * fast * dt;
+      // a sleeping cat blocks the road: the ones behind pile up
+      for (const n of napping) if (n !== f && f.d < n.d && f.d > n.d - 40) f.d = Math.min(f.d, n.d - 16);
+      [f.x, f.y] = posAt(this.map, f.d);
+      if (f.d >= len) {
+        this.hp -= f.mini ? 3 : spec.leak;
+        this.leaked[f.w] = true;
+        this.sound("leak");
+        this.done(f);
+        if (this.hp <= 0) {
+          this.hp = 0;
+          this.status = "lose";
+          this.events.push({ type: "end", win: false });
+          return;
+        }
+      }
+    }
+    this.foes = this.foes.filter((f) => !f.dead);
+
+    // the rides shoot
+    const slots = this.map.slots;
+    // fog is seen close to a ride, or in a GS's beam
+    const lamps = this.bikes.flatMap((b, i) => (b?.lvl === 11 && !b.ghost ? [slots[i]] : []));
+    const near = (f: Foe, s: Slot, r: number) => (f.x - s.x) ** 2 + (f.y - s.y) ** 2 <= r * r;
+    for (const f of this.foes)
+      if (f.kind === "suong" && (lamps.some((s) => near(f, s, FAR)) || slots.some((s, i) => this.bikes[i] && near(f, s, SEEN_NEAR))))
+        f.seenTill = t + SEEN_FOR;
+    this.seenFog = new Set(this.foes.filter((f) => f.kind === "suong" && (f.seenTill ?? 0) > t));
+    for (const f of this.foes) if ((f.hide ?? 0) > t && lamps.some((s) => near(f, s, FAR))) this.seenFog.add(f);
+    const seen = (f: Foe) => (f.kind !== "suong" && (f.hide ?? 0) <= t) || this.seenFog.has(f);
+    const inRange = (s: Slot, r: number) => this.foes.filter((f) => !f.dead && seen(f) && near(f, s, r));
+    const red = this.light === "red" && !this.runRed;
+    this.bikes.forEach((b, i) => {
+      if (!b) return;
+      const ride = RIDES[b.lvl - 1];
+      const s = slots[i];
+      b.lock = Math.max(0, b.lock - dt);
+      b.sk += dt;
+      // the foe it would shoot (R15: the toughest; the rest: the nearest the tent)
+      const pick = (fs: Foe[]) => (b.lvl === 5 ? fs.reduce((a, f) => (f.hp > a.hp ? f : a)) : fs.reduce((a, f) => (f.d > a.d ? f : a)));
+      // it turns to aim at that foe (and keeps its heading when there's none; a ghost doesn't move)
+      if (!b.ghost) {
+        const seen = inRange(s, ride.range);
+        if (seen.length) {
+          const tg = pick(seen);
+          b.aim = Math.atan2(tg.y - s.y, tg.x - s.x);
+        }
+        const face = b.face ?? UP;
+        const d = turnTo(face, b.aim ?? UP);
+        b.face = face + Math.sign(d) * Math.min(Math.abs(d), TURN * dt);
+      }
+      if (b.lock > 0 || b.ghost || (b.dazed ?? 0) > t || red) return;
+      // the skills on a timer
+      if ((b.lvl === 7 && b.sk >= 6) || (b.lvl === 10 && b.sk >= 5)) {
+        const near = inRange(s, ride.range);
+        if (near.length) {
+          b.sk = 0;
+          for (const f of near) {
+            f.stun = Math.max(f.stun, t + (b.lvl === 10 ? 1.5 : 1));
+            if (b.lvl === 10) f.armourOff = t + 4;
+          }
+          this.fx.push({ k: "ring", x: s.x, y: s.y, r: ride.range, c: "#f472b6", until: t + 0.45, from: t });
+          this.sound("stun");
+        }
+      }
+      if (b.lvl === 13 && b.sk >= 10 && this.foes.length) {
+        b.sk = 0;
+        for (const f of this.foes) {
+          f.d = Math.max(0, f.d - 55);
+          this.hurt(f, damageOf(13));
+        }
+        this.fx.push({ k: "ring", x: s.x, y: s.y, r: 520, c: "#fafafa", until: t + 0.6, from: t });
+        this.say("🚶 Dắt bộ qua đèo!");
+      }
+      // how fast: the TFX's bursts, a Z1000 next door
+      let rate = ride.rate;
+      if (b.lvl === 3 && b.sk % 10 >= 8) rate *= 2;
+      const zNext = this.bikes.some((o, j) => o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1);
+      if (zNext) rate *= 1.25;
+      if (this.light === "green") rate *= 2;
+      b.cd -= dt * rate;
+      if (b.cd > 0) return;
+      const near = inRange(s, ride.range);
+      if (!near.length) {
+        b.cd = 0;
+        return;
+      }
+      const target = pick(near);
+      // (it shoots once it's turned to face it)
+      if (Math.abs(turnTo(b.face ?? UP, Math.atan2(target.y - s.y, target.x - s.x))) > FACING) {
+        b.cd = 0;
+        return;
+      }
+      b.cd += 1;
+      const dmg = damageOf(b.lvl);
+      const face = b.face ?? UP;
+      const shot = (f: Foe, x1 = s.x + Math.cos(face) * 13, y1 = s.y - 3 + Math.sin(face) * 13) =>
+        this.fx.push({
+          k: "bolt",
+          x1,
+          y1,
+          x2: f.x,
+          y2: f.y,
+          c: ride.bg,
+          from: t,
+          until: t + Math.min(0.3, Math.hypot(f.x - x1, f.y - y1) / BOLT_SPEED),
+          r: 1.8 + b.lvl * 0.22,
+        });
+      switch (b.lvl) {
+        case 2:
+          shot(target);
+          this.hurt(target, dmg);
+          if (this.rng() < 0.15) this.hurt(target, dmg);
+          break;
+        case 4:
+          shot(target);
+          target.mark = t + 3;
+          this.hurt(target, dmg);
+          break;
+        case 6:
+        case 8: {
+          shot(target);
+          const slowF = b.lvl === 8 ? 0.4 : 0.3;
+          for (const f of this.foes)
+            if (!f.dead && Math.hypot(f.x - target.x, f.y - target.y) <= 55) {
+              f.slow = t + 2;
+              f.slowF = Math.max(f.slow > t ? f.slowF : 0, slowF);
+              this.hurt(f, dmg, b.lvl === 8);
+            }
+          this.fx.push({ k: "ring", x: target.x, y: target.y, r: 55, c: "#92400e", until: t + 0.25, from: t });
+          break;
+        }
+        case 11: {
+          const line = near.sort((a, c) => c.d - a.d).slice(0, 3);
+          for (const f of line) {
+            shot(f);
+            this.hurt(f, dmg);
+          }
+          break;
+        }
+        case 12: {
+          let from = target;
+          const hit = new Set<Foe>([target]);
+          shot(target);
+          this.hurt(target, dmg);
+          for (let k = 0; k < 3; k++) {
+            const next = this.foes
+              .filter((f) => !hit.has(f) && !f.dead && Math.hypot(f.x - from.x, f.y - from.y) < 90)
+              .sort((a, c) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(c.x - from.x, c.y - from.y))[0];
+            if (!next) break;
+            shot(next, from.x, from.y);
+            this.hurt(next, dmg);
+            hit.add(next);
+            from = next;
+          }
+          break;
+        }
+        default:
+          shot(target);
+          this.hurt(target, dmg);
+      }
+    });
+    this.foes = this.foes.filter((f) => !f.dead);
+
+    // the litter
+    // a can not picked up in time goes in the tank by itself
+    for (const c of this.cans) if (c.until <= t) this.pickUp(c);
+    this.fx = this.fx.filter((f) => f.until > t);
+
+    // the next wave: once the road is clear, after a rest
+    if (this.wave > 0 && this.wave < this.waves && !this.queue.length && !this.foes.length && this.nextAt === null) this.nextAt = t + BREAK;
+    if (this.wave === this.waves && !this.queue.length && !this.foes.length) {
+      this.status = "win";
+      this.events.push({ type: "end", win: true });
+    }
+  }
+}

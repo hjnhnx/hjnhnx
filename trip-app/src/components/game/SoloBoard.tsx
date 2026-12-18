@@ -47,7 +47,9 @@ export default function SoloBoard({
               {variants?.[r.variant] && <span className="block truncate text-xs text-dim">🏍️ {variants[r.variant]}</span>}
               {r.variant === "doan" && <ConvoyReach score={r.best} />}
             </span>
-            <b className={`tabular-nums ${i === 0 ? "text-2xl text-gold" : "text-lg text-gold/90"}`}>{showScore(game, r.best)}</b>
+            <b className={`tabular-nums ${i === 0 ? "text-2xl text-gold" : "text-lg text-gold/90"}`}>
+              {showScore(game, r.best, r.variant)}
+            </b>
           </li>
         );
       })}
@@ -59,6 +61,8 @@ export default function SoloBoard({
 export function MyRank({ game, rows, me }: { game: SoloGameId; rows: SoloScore[]; me: string }) {
   const i = rows.findIndex((r) => r.userId === me);
   const timed = !!SOLO_GAMES[game].timed;
+  // (a count, like waves: no "điểm")
+  const unit = i >= 0 ? SOLO_GAMES[game].units?.[rows[i].variant] : undefined;
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-ember/10 px-4 py-3 ring-1 ring-ember/40">
       <span className="text-2xl">🏍️</span>
@@ -66,15 +70,16 @@ export function MyRank({ game, rows, me }: { game: SoloGameId; rows: SoloScore[]
         <p className="text-sm">Bạn chưa có điểm ở bảng này. Chơi một ván để có tên!</p>
       ) : (
         <p className="text-sm">
-          Bạn đang <b className="text-ember">hạng {i + 1}</b>/{rows.length} với <b className="text-gold">{showScore(game, rows[i].best)}</b>
-          {!timed && " điểm"}
+          Bạn đang <b className="text-ember">hạng {i + 1}</b>/{rows.length} với{" "}
+          <b className="text-gold">{showScore(game, rows[i].best, rows[i].variant)}</b>
+          {!timed && !unit && " điểm"}
           {i > 0 && (
             <span className="text-dim">
               {" "}
               ·{" "}
               {timed
                 ? `cần nhanh hơn ${showScore(game, rows[i].best - rows[i - 1].best + 1)}`
-                : `cần ${rows[i - 1].best - rows[i].best + 1} điểm`}{" "}
+                : `cần ${rows[i - 1].best - rows[i].best + 1} ${unit ?? "điểm"}`}{" "}
               để vượt {i === 1 ? "người dẫn đầu" : "người trên"}
             </span>
           )}

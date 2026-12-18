@@ -1,0 +1,1668 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { submitSoloScore, type SoloResult } from "@/app/actions/games";
+import { thudeoBossReward } from "@/app/actions/moto";
+import { Button } from "@/components/ui";
+import { bikeThumb } from "@/lib/bike-thumb";
+import { drawBike, drawKimAnh } from "@/lib/moto-draw";
+import { drawTopBike } from "@/lib/moto-top";
+import { rankingUrl, showScore, SOLO_GAMES } from "@/lib/solo-games";
+import {
+  ARMOUR,
+  BOSS_REWARD,
+  CHAPTERS,
+  DOOM,
+  type FoeKind,
+  LIGHT,
+  damageOf,
+  FOES,
+  Game,
+  H,
+  LEVELS,
+  levelScore,
+  MAPS,
+  type MapDef,
+  posAt,
+  rangeLabel,
+  RIDES,
+  type Snapshot,
+  type Speaker,
+  starsFor,
+  TENT_HP,
+  UP,
+  W,
+  WAVES,
+} from "@/lib/thu-deo";
+import GuestNote from "./GuestNote";
+import InviteButton from "./InviteButton";
+
+// "Thủ Đèo": the page around the game (the levels, the story, the controls) and its drawing. The rules: @/lib/thu-deo.
+
+const LOCAL = "thudeo-progress";
+const STEP = 1 / 60;
+const PACE = 0.8; // the game runs a little slower than its clock (×1 and ×2 alike)
+const TOTAL_LEVELS = 20;
+
+/**
+ * `endless`: the most waves held on the endless road (`endlessMs`: that run's time); `claimed`: the bosses whose
+ * bá khí this phone already took (the server keeps the real list, and pays each once).
+ */
+type Progress = {
+  stars: number[];
+  scores: number[];
+  ms: number[];
+  endless?: number;
+  endlessMs?: number;
+  claimed?: string[];
+  snap?: Snapshot & { ms: number };
+};
+const STORY = "man"; // the boards: the story's levels, and the endless road
+const ENDLESS_BOARD = "votan";
+type Screen = "menu" | "story" | "play" | "end";
+type Hud = { fuel: number; hp: number; wave: number; cost: number; can: boolean; next: number; light: string | null; run: boolean };
+
+const SPEAKERS: Record<Speaker, { name: string; img?: string }> = {
+  vinh: { name: "Vinh", img: "/game/vinh.jpg" },
+  hjnhnx: { name: "hjnhnx", img: "/game/hjnhnx.jpg" },
+  "bi-an": { name: "???" },
+  kimanh: { name: "Kim Anh", img: "/game/kim-anh.jpg" },
+};
+
+const FOE_INFO: [FoeKind, string][] = [
+  ["ga", "quái thường."],
+  ["cho", "chạy nhanh."],
+  ["muoi", "bay cả đàn 6 con, máu yếu: xe hất bùn (XR190L, CL500) và Exciter dọn nhanh."],
+  ["trau", "máu rất trâu, lọt vào mất 2 máu lều."],
+  ["suong", `tàng hình: chỉ bắn được khi tới gần xe, hoặc khi nằm trong tầm đèn pha của R 1250 GS.`],
+  ["xeben", `có giáp 🛡️: mỗi phát trừ ${ARMOUR} sát thương. Harley 48 nẹt pô phá giáp 4 giây.`],
+  ["gio", "quái ở gần nó chạy nhanh thêm 40%."],
+  ["cat", "trùm màn 5: nhảy cóc, thỉnh thoảng nằm ngủ giữa đường (miễn sát thương, chặn quái phía sau). Bị choáng thì không nhảy được."],
+  [
+    "den",
+    `trùm màn 10: đèn đỏ thì cả bãi xe dừng bắn (bấm Vượt đèn thì vẫn bắn, mất ${LIGHT.runCost} xăng mỗi giây), đèn xanh thì bắn nhanh gấp đôi.`,
+  ],
+  [
+    "chet",
+    `trùm màn 15: đánh dấu 💀 một xe, ${DOOM} giây sau xe đó hoá ma tới hết đợt, trừ khi đem ghép hoặc bán. Còn nửa máu thì tách ra 3 hồn ma 👻.`,
+  ],
+  [
+    "kimanh",
+    "trùm cuối màn 20, ba giai đoạn: gọi mèo, đèn đỏ, thần chết bản nhỏ tới phá; dỗi thì tàng hình (chỉ xe GS soi thấy) và đấm choáng xe gần nhất; lên xe thì chạy nhanh gấp đôi, không bị bắn liên tục là uống trà sữa hồi máu.",
+  ],
+];
+
+const ENDLESS = LEVELS.find((l) => l.endless)!;
+
+const emptyProgress = (): Progress => ({
+  stars: Array(TOTAL_LEVELS).fill(0),
+  scores: Array(TOTAL_LEVELS).fill(0),
+  ms: Array(TOTAL_LEVELS).fill(0),
+});
+const totalOf = (p: Progress) => p.scores.reduce((a, b) => a + b, 0);
+
+function useSounds() {
+  const ctx = useRef<AudioContext | null>(null);
+  const tone = useCallback((freq: number, at: number, ms: number, vol = 0.05, type: OscillatorType = "triangle") => {
+    try {
+      ctx.current ??= new AudioContext();
+      const c = ctx.current;
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, c.currentTime + at);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + at + ms / 1000);
+      o.connect(g).connect(c.destination);
+      o.start(c.currentTime + at);
+      o.stop(c.currentTime + at + ms / 1000 + 0.02);
+    } catch {
+      /* no sound */
+    }
+  }, []);
+  return useCallback(
+    (s: string) => {
+      if (s === "coin") tone(988, 0, 70, 0.04, "square");
+      else if (s === "merge") tone(523, 0, 110);
+      else if (s === "up") [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 160, 0.06));
+      else if (s === "leak") tone(140, 0, 220, 0.08, "sawtooth");
+      else if (s === "wave") [392, 523].forEach((f, i) => tone(f, i * 0.1, 140));
+      else if (s === "boss") [196, 185, 175].forEach((f, i) => tone(f, i * 0.18, 260, 0.08, "sawtooth"));
+      else if (s === "stun") tone(110, 0, 160, 0.06, "square");
+      else if (s === "sell") tone(330, 0, 90);
+      else if (s === "doom") [220, 208, 196].forEach((f, i) => tone(f, i * 0.12, 200, 0.07, "square"));
+      else if (s === "light") tone(880, 0, 60, 0.04, "square");
+      else if (s === "win") [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.09, 220, 0.07));
+      else if (s === "lose") [330, 262, 196].forEach((f, i) => tone(f, i * 0.16, 260, 0.07, "sawtooth"));
+    },
+    [tone],
+  );
+}
+
+// ---------- drawing ----------
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+}
+
+/** Each chapter's land: its colours, and what grows on it. */
+const LANDS: Record<number, { top: string; bottom: string; road: string; deco: "pine" | "terrace" | "rock" }> = {
+  1: { top: "#1e3b2c", bottom: "#2f5a3b", road: "#6b5844", deco: "pine" },
+  2: { top: "#244238", bottom: "#46714a", road: "#74624b", deco: "terrace" },
+  3: { top: "#34393f", bottom: "#4f5a52", road: "#6f6658", deco: "rock" },
+  4: { top: "#3b2f2a", bottom: "#5b4a3a", road: "#6b5844", deco: "pine" },
+};
+
+/** The map, drawn once: the land, the road, the parking spots, the tent. */
+function drawMap(m: MapDef, scale: number, chapter: number): HTMLCanvasElement {
+  const land = LANDS[chapter] ?? LANDS[1];
+  const c = document.createElement("canvas");
+  c.width = W * scale;
+  c.height = H * scale;
+  const ctx = c.getContext("2d")!;
+  ctx.scale(scale, scale);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, land.top);
+  g.addColorStop(1, land.bottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // what grows there, the same every time
+  let seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  if (land.deco === "terrace") {
+    // rice terraces and tea rows: soft curved lines
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 26; i++) {
+      const y = (i / 26) * H + rnd() * 8;
+      ctx.strokeStyle = i % 2 ? "rgba(163,230,53,0.16)" : "rgba(20,83,45,0.35)";
+      ctx.beginPath();
+      ctx.moveTo(-10, y);
+      for (let x = 0; x <= W + 20; x += 40) ctx.quadraticCurveTo(x + 20, y + (rnd() - 0.5) * 16, x + 40, y + (rnd() - 0.5) * 6);
+      ctx.stroke();
+    }
+  }
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    if (land.deco === "rock") {
+      // grey karst peaks
+      const h = 8 + rnd() * 10;
+      ctx.fillStyle = i % 3 ? "rgba(30,33,36,0.7)" : "rgba(120,126,120,0.45)";
+      ctx.beginPath();
+      ctx.moveTo(x, y - h);
+      ctx.quadraticCurveTo(x - 7, y - h / 3, x - 8, y + 3);
+      ctx.lineTo(x + 8, y + 3);
+      ctx.quadraticCurveTo(x + 7, y - h / 3, x, y - h);
+      ctx.fill();
+    } else if (land.deco === "terrace") {
+      if (i % 2) continue;
+      ctx.fillStyle = "rgba(21,128,61,0.55)"; // round tea bushes
+      ctx.beginPath();
+      ctx.arc(x, y, 4 + rnd() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = i % 3 ? "rgba(20,60,35,0.8)" : "rgba(60,110,60,0.55)";
+      ctx.beginPath();
+      ctx.moveTo(x, y - 9);
+      ctx.lineTo(x - 5, y + 3);
+      ctx.lineTo(x + 5, y + 3);
+      ctx.fill();
+    }
+  }
+  // the road
+  const road = (w: number, color: string, dash: number[] = []) => {
+    ctx.beginPath();
+    m.path.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.lineWidth = w;
+    ctx.strokeStyle = color;
+    ctx.setLineDash(dash);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  road(32, "#3f3226");
+  road(27, land.road);
+  road(2, "rgba(250,230,160,0.55)", [8, 9]);
+  // the parking spots
+  for (const s of m.slots) {
+    roundRect(ctx, s.x - 25, s.y - 22, 50, 44, 9);
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.fill();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("P", s.x, s.y);
+  }
+  // the start and the camp
+  const [sx, sy] = posAt(m, 18);
+  ctx.font = "16px sans-serif";
+  ctx.fillText("🚩", sx, sy - 14);
+  const [tx, ty] = m.tent;
+  // a lit clearing round the tent, so it stands out
+  const glow = ctx.createRadialGradient(tx, ty, 4, tx, ty, 34);
+  glow.addColorStop(0, "rgba(253,186,116,0.55)");
+  glow.addColorStop(1, "rgba(253,186,116,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(tx, ty, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = "34px sans-serif";
+  ctx.fillText("⛺", tx, ty - 4);
+  ctx.font = "15px sans-serif";
+  ctx.fillText("🔥", tx + 20, ty + 12);
+  return c;
+}
+
+/** The cat boss: a fat, round, orange cat (asleep: eyes shut). */
+function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, asleep: boolean, flip: boolean, stunned: boolean) {
+  ctx.save();
+  ctx.translate(x, y + 2);
+  if (flip) ctx.scale(-1, 1);
+  const wag = Math.sin(t * 6) * 0.4;
+  // tail
+  ctx.strokeStyle = "#ea8a2e";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(12, 4);
+  ctx.quadraticCurveTo(26, -2 + wag * 10, 22, -16 + wag * 6);
+  ctx.stroke();
+  // body
+  ctx.fillStyle = "#f59e3b";
+  ctx.beginPath();
+  ctx.ellipse(2, 4, 17, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fde7c7";
+  ctx.beginPath();
+  ctx.ellipse(-2, 8, 9, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // head and ears
+  ctx.fillStyle = "#f59e3b";
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-10 + s * 7, -16);
+    ctx.lineTo(-10 + s * 11, -27);
+    ctx.lineTo(-10 + s * 2, -21);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(-10, -12, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f8b4b4";
+  ctx.beginPath();
+  ctx.arc(-17, -9, 2.4, 0, Math.PI * 2);
+  ctx.arc(-3, -9, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  // eyes
+  ctx.strokeStyle = ctx.fillStyle = "#1c1917";
+  ctx.lineWidth = 1.6;
+  if (asleep || stunned) {
+    for (const ex of [-15, -5]) {
+      ctx.beginPath();
+      if (stunned) {
+        ctx.moveTo(ex - 2, -15);
+        ctx.lineTo(ex + 2, -11);
+        ctx.moveTo(ex + 2, -15);
+        ctx.lineTo(ex - 2, -11);
+      } else ctx.arc(ex, -13, 2.2, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+    }
+  } else
+    for (const ex of [-15, -5]) {
+      ctx.beginPath();
+      ctx.arc(ex, -13, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(ex + 0.8, -13.8, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1c1917";
+    }
+  // nose, mouth and whiskers
+  ctx.fillStyle = "#e11d48";
+  ctx.beginPath();
+  ctx.arc(-10, -9.5, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(28,25,23,0.7)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(-10 + s * 5, -8);
+    ctx.lineTo(-10 + s * 13, -10);
+    ctx.moveTo(-10 + s * 5, -7);
+    ctx.lineTo(-10 + s * 13, -5);
+  }
+  ctx.stroke();
+  ctx.restore();
+  if (asleep) {
+    ctx.fillStyle = "#e0e7ff";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText("z", x + 8, y - 26 - ((t * 10) % 6));
+    ctx.fillText("Z", x + 14, y - 34 - ((t * 10) % 6));
+  }
+}
+
+/** The red light: a little walking traffic light, its lit lamp smiling. */
+function drawLight(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, light: string | null, stunned: boolean) {
+  ctx.save();
+  ctx.translate(x, y - 8);
+  // waddling legs
+  const step = Math.sin(t * 8) * 3;
+  ctx.strokeStyle = "#1f2937";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-6, 22);
+  ctx.lineTo(-6 + step, 30);
+  ctx.moveTo(6, 22);
+  ctx.lineTo(6 - step, 30);
+  ctx.stroke();
+  // the body
+  roundRect(ctx, -13, -26, 26, 50, 9);
+  ctx.fillStyle = "#374151";
+  ctx.fill();
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // a visor over each lamp
+  const lamps: [string, string, string][] = [
+    ["red", "#ef4444", "#4b1d1d"],
+    ["yellow", "#facc15", "#4a3b0b"],
+    ["green", "#22c55e", "#0f3a1f"],
+  ];
+  lamps.forEach(([name, on, off], i) => {
+    const ly = -14 + i * 14;
+    const lit = light === name;
+    if (lit) {
+      const glow = ctx.createRadialGradient(0, ly, 2, 0, ly, 16);
+      glow.addColorStop(0, on + "aa");
+      glow.addColorStop(1, on + "00");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, ly, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = lit ? on : off;
+    ctx.beginPath();
+    ctx.arc(0, ly, 5.6, 0, Math.PI * 2);
+    ctx.fill();
+    if (lit) {
+      // a face on the lit lamp
+      ctx.fillStyle = "#1c1917";
+      if (stunned) {
+        ctx.font = "bold 6px sans-serif";
+        ctx.fillText("x x", 0, ly - 1);
+      } else {
+        ctx.beginPath();
+        ctx.arc(-2, ly - 1.2, 0.9, 0, Math.PI * 2);
+        ctx.arc(2, ly - 1.2, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "#1c1917";
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(0, ly + 0.6, 2, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+}
+
+/** Death, the cute way: a hooded robe, a round face, a pink helmet and a toy scythe. */
+function drawDeath(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, flip: boolean, stunned: boolean) {
+  ctx.save();
+  ctx.translate(x, y - 6 + Math.sin(t * 3) * 2.5);
+  if (flip) ctx.scale(-1, 1);
+  // the toy scythe
+  ctx.strokeStyle = "#a16207";
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-15, 20);
+  ctx.lineTo(-15, -26);
+  ctx.stroke();
+  ctx.fillStyle = "#c4b5fd";
+  ctx.beginPath();
+  ctx.moveTo(-15, -26);
+  ctx.quadraticCurveTo(-2, -32, 4, -20);
+  ctx.quadraticCurveTo(-4, -25, -15, -21);
+  ctx.fill();
+  // the robe
+  ctx.fillStyle = "#3b2a5a";
+  ctx.beginPath();
+  ctx.moveTo(0, -24);
+  ctx.quadraticCurveTo(15, -22, 14, 4);
+  ctx.lineTo(16, 22);
+  ctx.lineTo(8, 18);
+  ctx.lineTo(0, 22);
+  ctx.lineTo(-8, 18);
+  ctx.lineTo(-16, 22);
+  ctx.lineTo(-14, 4);
+  ctx.quadraticCurveTo(-15, -22, 0, -24);
+  ctx.fill();
+  // the face
+  ctx.fillStyle = "#f8fafc";
+  ctx.beginPath();
+  ctx.arc(0, -9, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1c1917";
+  if (stunned) {
+    ctx.font = "bold 7px sans-serif";
+    ctx.fillText("x  x", 0, -10);
+  } else
+    for (const ex of [-3.5, 3.5]) {
+      ctx.beginPath();
+      ctx.arc(ex, -10, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(ex + 0.7, -10.7, 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1c1917";
+    }
+  ctx.fillStyle = "#fbcfe8";
+  ctx.beginPath();
+  ctx.arc(-6, -6, 1.8, 0, Math.PI * 2);
+  ctx.arc(6, -6, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  // the pink helmet
+  ctx.fillStyle = "#f472b6";
+  ctx.beginPath();
+  ctx.arc(0, -15, 10.5, Math.PI, 2 * Math.PI);
+  ctx.fill();
+  ctx.fillStyle = "#fdf2f8";
+  ctx.fillRect(-10.5, -16, 21, 2.2);
+  ctx.restore();
+}
+
+/** Kim Anh (her photo for a face): on foot, or (riding) on an Exciter; faint while she hides. */
+function drawBossKA(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  phase: number,
+  visible: boolean,
+  punching: boolean,
+  right: boolean,
+  face: HTMLImageElement | null,
+) {
+  ctx.save();
+  ctx.globalAlpha = visible ? 1 : 0.22;
+  ctx.translate(0, 14);
+  if (phase === 3) {
+    ctx.save();
+    ctx.scale(right ? 0.4 : -0.4, 0.4);
+    drawBike(ctx, "exciter", t * 14, false);
+    ctx.restore();
+    ctx.translate(0, -12);
+  }
+  ctx.scale(0.4, 0.4);
+  drawKimAnh(ctx, punching ? 1 : 0, face);
+  ctx.restore();
+  if (!visible) {
+    ctx.font = "bold 9px sans-serif";
+    ctx.fillStyle = "#e5e7eb";
+    ctx.fillText("Seen ✓✓", 0, -34);
+  }
+}
+
+const BOSS_COLOUR: Record<string, string> = { cat: "#f59e3b", den: "#ef4444", chet: "#a78bfa", kimanh: "#f472b6" };
+const FLIPS = new Set(["ga", "cho", "muoi", "trau", "xeben"]); // the emoji that face left
+
+type Drag = { from: number; x: number; y: number; sx: number; sy: number; moved: boolean; overBin: boolean };
+
+function drawGame(
+  ctx: CanvasRenderingContext2D,
+  g: Game,
+  bg: HTMLCanvasElement,
+  thumbs: (HTMLImageElement | null)[],
+  drag: Drag | null,
+  info: number | null,
+  face: HTMLImageElement | null,
+) {
+  const t = g.t;
+  ctx.drawImage(bg, 0, 0, W, H);
+  const slots = g.map.slots;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // where a dragged ride can go
+  const dragged = drag?.moved ? g.bikes[drag.from] : null;
+  if (dragged)
+    slots.forEach((s, i) => {
+      if (i === drag!.from) return;
+      const b = g.bikes[i];
+      if (b && b.lvl !== dragged.lvl) return;
+      roundRect(ctx, s.x - 25, s.y - 22, 50, 44, 9);
+      ctx.fillStyle = b ? "rgba(74,222,128,0.45)" : "rgba(255,255,255,0.14)";
+      ctx.fill();
+    });
+
+  // the rides
+  g.bikes.forEach((b, i) => {
+    if (!b) return;
+    const s = slots[i];
+    const ride = RIDES[b.lvl - 1];
+    const lifted = dragged && drag!.from === i;
+    const age = t - (b.isNew ?? -9);
+    const k = age < 0.22 ? 0.55 + (age / 0.22) * 0.45 : 1;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.scale(k, k);
+    ctx.globalAlpha = lifted ? 0.35 : 1;
+    // a dark pad ringed in the ride's colour, the ride on it seen from above (turned to its target), its name below
+    roundRect(ctx, -24, -21, 48, 42, 8);
+    ctx.fillStyle = "rgba(15,23,42,0.55)";
+    ctx.fill();
+    ctx.strokeStyle = b.lvl >= 11 ? `rgba(250,204,21,${0.6 + 0.4 * Math.sin(t * 5)})` : ride.bg;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(0, -3);
+    ctx.rotate(b.face ?? UP);
+    ctx.scale(0.86, 0.86);
+    drawTopBike(ctx, ride.bike, t);
+    ctx.restore();
+    roundRect(ctx, -23, 11, 46, 9.5, 4);
+    ctx.fillStyle = ride.bg;
+    ctx.globalAlpha *= 0.92;
+    ctx.fill();
+    ctx.globalAlpha = lifted ? 0.35 : 1;
+    ctx.fillStyle = ride.fg;
+    ctx.font = "bold 7.5px sans-serif";
+    ctx.fillText(ride.name, 0, 16, 44);
+    if (b.ghost) {
+      ctx.fillStyle = "rgba(30,27,75,0.6)";
+      roundRect(ctx, -24, -21, 48, 42, 8);
+      ctx.fill();
+      ctx.font = "20px sans-serif";
+      ctx.fillText("👻", 0, -2 + Math.sin(t * 4) * 2);
+    } else if (b.lock > 0) {
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      roundRect(ctx, -24, -21, 48, 42, 8);
+      ctx.fill();
+      ctx.font = "13px sans-serif";
+      ctx.fillText("🚶", 0, 0);
+    }
+    if ((b.dazed ?? 0) > t && !b.ghost) {
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      roundRect(ctx, -24, -21, 48, 42, 8);
+      ctx.fill();
+      ctx.font = "16px sans-serif";
+      ctx.fillText("💫", 0, -4);
+    }
+    if (b.doom && !b.ghost) {
+      // Death's mark: a red pulse, and the seconds left
+      roundRect(ctx, -25, -22, 50, 44, 9);
+      ctx.strokeStyle = `rgba(239,68,68,${0.55 + 0.45 * Math.sin(t * 12)})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.font = "13px sans-serif";
+      ctx.fillText("💀", -15, -14);
+      ctx.font = "bold 11px sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.8)";
+      const left = String(Math.max(0, Math.ceil(b.doom - t)));
+      ctx.strokeText(left, 16, -14);
+      ctx.fillStyle = "#fecaca";
+      ctx.fillText(left, 16, -14);
+    }
+    ctx.restore();
+  });
+
+  // the range of the ride held or looked at
+  const shown = dragged ? null : info;
+  if (shown !== null && g.bikes[shown]) {
+    const s = slots[shown];
+    const r = RIDES[g.bikes[shown]!.lvl - 1].range;
+    if (r < 2000) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(250,204,21,0.08)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(250,204,21,0.7)";
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // fuel cans
+  for (const c of g.cans) {
+    ctx.font = "19px sans-serif";
+    ctx.fillText("🛢️", c.x, c.y - 4 + Math.sin(t * 6) * 1.5);
+  }
+
+  // the foes
+  let boss = null as (typeof g.foes)[number] | null;
+  // (the boss last, on top of the crowd)
+  for (const f of [...g.foes].sort((a, b) => Number(!!FOES[a.kind].boss) - Number(!!FOES[b.kind].boss))) {
+    const spec = FOES[f.kind];
+    const [ax] = posAt(g.map, f.d + 2);
+    const right = ax > f.x + 0.01;
+    if (spec.boss) {
+      // (Kim Anh's helpers: small, and not the boss on the bar)
+      if (!f.mini) boss = f;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      const k = f.mini ? 0.75 : 1.3;
+      ctx.scale(k, k);
+      if (f.kind === "den") drawLight(ctx, 0, 0, t, g.light, f.stun > t);
+      else if (f.kind === "chet") drawDeath(ctx, 0, 0, t, right, f.stun > t);
+      else if (f.kind === "kimanh")
+        drawBossKA(ctx, t, f.phase ?? 1, (f.hide ?? 0) <= t || g.seenFog.has(f), f.phase === 2 && (f.punchT ?? 9) < 0.3, right, face);
+      else drawCat(ctx, 0, 0, t, f.sleep > t, right, f.stun > t);
+      ctx.restore();
+      if (f.mini && f.hp < f.max) {
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(f.x - 12, f.y - 30, 24, 3.5);
+        ctx.fillStyle = BOSS_COLOUR[f.kind];
+        ctx.fillRect(f.x - 12, f.y - 30, 24 * Math.max(0, f.hp / f.max), 3.5);
+      }
+    } else {
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      if (f.kind === "suong") {
+        // fog: faint till it's seen (then it can be shot)
+        const seen = g.seenFog.has(f);
+        ctx.globalAlpha = seen ? 0.95 : 0.35;
+        if (seen) {
+          ctx.strokeStyle = "rgba(250,204,21,0.8)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      if (f.kind === "suong") {
+        // a little cloud of puffs (the fog emoji draws as a grey square on some phones)
+        ctx.fillStyle = "#e5e7eb";
+        for (const [px, py, pr] of [
+          [-8, 2, 7],
+          [0, -3, 9],
+          [8, 2, 7],
+          [0, 4, 8],
+        ]) {
+          ctx.beginPath();
+          ctx.arc(px + Math.sin(t * 2 + px) * 1.2, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else {
+        if (f.kind === "gio") ctx.rotate(Math.sin(t * 10) * 0.25);
+        if (f.kind === "ma") ctx.translate(0, Math.sin(t * 5 + f.id) * 2);
+        if (right && FLIPS.has(f.kind)) ctx.scale(-1, 1); // (the emoji face left)
+        ctx.font = `${spec.size}px sans-serif`;
+        ctx.fillText(spec.icon, 0, 0);
+        ctx.restore();
+      }
+      if (f.kind === "xeben" && f.armourOff <= t) {
+        ctx.font = "10px sans-serif";
+        ctx.fillText("🛡️", f.x + 11, f.y - 9);
+      }
+      if (f.slow > t) {
+        ctx.fillStyle = "rgba(146,64,14,0.6)";
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y + 8, 9, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // a health bar, once hurt
+      if (f.hp < f.max) {
+        const top = f.y - spec.size * 0.6 - 4;
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(f.x - 11, top, 22, 3.5);
+        ctx.fillStyle = f.hp / f.max > 0.5 ? "#4ade80" : f.hp / f.max > 0.25 ? "#facc15" : "#ef4444";
+        ctx.fillRect(f.x - 11, top, 22 * Math.max(0, f.hp / f.max), 3.5);
+      }
+    }
+    if (f.mark > t) {
+      ctx.strokeStyle = "rgba(239,68,68,0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, spec.size * 0.7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (f.stun > t) {
+      ctx.font = "10px sans-serif";
+      ctx.fillText("💫", f.x, f.y - (spec.boss ? 36 : 17));
+    }
+  }
+
+  // shots, rings, words
+  for (const e of g.fx) {
+    if (e.k === "bolt") {
+      const p = Math.min(1, (t - e.from) / Math.max(0.001, e.until - e.from));
+      const q = Math.max(0, p - 0.3);
+      const x = e.x1 + (e.x2 - e.x1) * p;
+      const y = e.y1 + (e.y2 - e.y1) * p;
+      // a short fading tail, then the bolt
+      ctx.strokeStyle = e.c;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = e.r;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(e.x1 + (e.x2 - e.x1) * q, e.y1 + (e.y2 - e.y1) * q);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, e.r, 0, Math.PI * 2);
+      ctx.fillStyle = e.c;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.55)";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    } else if (e.k === "ring") {
+      const p = (t - e.from) / (e.until - e.from);
+      ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = e.c;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * (0.4 + 0.6 * p), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      const p = (t - e.from) / (e.until - e.from);
+      ctx.globalAlpha = 1 - p * p;
+      ctx.font = "bold 12px sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.7)";
+      ctx.strokeText(e.text, e.x, e.y - p * 14);
+      ctx.fillStyle = e.c;
+      ctx.fillText(e.text, e.x, e.y - p * 14);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // the red light tints the whole road
+  if (g.light === "red" || g.light === "green") {
+    ctx.fillStyle = g.light === "green" ? "rgba(34,197,94,0.07)" : g.runRed ? "rgba(239,68,68,0.06)" : "rgba(239,68,68,0.16)";
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // the boss's health, across the bottom (every road starts at the top, where the boss comes in)
+  if (boss) {
+    const spec = FOES[boss.kind];
+    const by = H - 22;
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    roundRect(ctx, 40, by, W - 80, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = BOSS_COLOUR[boss.kind] ?? "#f59e3b";
+    roundRect(ctx, 42, by + 2, (W - 84) * Math.max(0, boss.hp / boss.max), 12, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 10px sans-serif";
+    const note =
+      boss.sleep > t
+        ? " (đang ngủ, miễn sát thương)"
+        : boss.kind === "den"
+          ? g.light === "red"
+            ? g.runRed
+              ? " · 🚨 đang vượt đèn"
+              : " · 🔴 đỏ: xe dừng bắn"
+            : g.light === "green"
+              ? " · 🟢 xanh: bắn ×2"
+              : " · 🟡 vàng"
+          : boss.kind === "kimanh"
+            ? boss.phase === 3
+              ? " · 🛵 lên xe: bắn dồn!"
+              : boss.phase === 2
+                ? " · 😤 dỗi: tàng hình, đấm xe"
+                : " · gọi đồng bọn"
+            : "";
+    ctx.fillText(`${spec.icon} ${spec.name}${note}`, W / 2, by + 8.5);
+  }
+
+  // the ride being dragged, under the finger
+  if (dragged) {
+    ctx.save();
+    ctx.translate(drag!.x, drag!.y - 18);
+    ctx.globalAlpha = drag!.overBin ? 0.4 : 0.92;
+    roundRect(ctx, -26, -23, 52, 46, 9);
+    ctx.fillStyle = "rgba(15,23,42,0.7)";
+    ctx.fill();
+    ctx.strokeStyle = RIDES[dragged.lvl - 1].bg;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.rotate(dragged.face ?? UP);
+    ctx.scale(0.85, 0.85);
+    drawTopBike(ctx, RIDES[dragged.lvl - 1].bike, t);
+    ctx.restore();
+  }
+}
+
+// ---------- the page ----------
+
+/** `bestStory`, `bestEndless`: my bests on the boards (0 as a guest), to send what was played offline. */
+export default function ThuDeoGame({
+  guest,
+  bestStory = 0,
+  bestEndless = 0,
+}: {
+  guest: boolean;
+  bestStory?: number;
+  bestEndless?: number;
+}) {
+  const sound = useSounds();
+  const [progress, setProgress] = useState<Progress>(emptyProgress);
+  const [screen, setScreen] = useState<Screen>("menu");
+  const [levelN, setLevelN] = useState(1);
+  const [lines, setLines] = useState<{ list: [Speaker, string][]; i: number; then: Screen }>({ list: [], i: 0, then: "play" });
+  const [hud, setHud] = useState<Hud>({ fuel: 0, hp: TENT_HP, wave: 0, cost: 10, can: false, next: 0, light: null, run: false });
+  const [speed, setSpeed] = useState(1);
+  const [paused, setPaused] = useState(false);
+  const [toast, setToast] = useState("");
+  const [info, setInfo] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [overBin, setOverBin] = useState(false);
+  const [end, setEnd] = useState<{ win: boolean; hp: number; wave: number; best: boolean } | null>(null);
+  const [result, setResult] = useState<SoloResult | null>(null);
+  /** Bá khí just paid for a boss (on the end card), or for bosses beaten earlier (on the map). */
+  const [reward, setReward] = useState<{ gained: number; coins: number } | null>(null);
+  const [backPay, setBackPay] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [thumbUrls, setThumbUrls] = useState<string[]>([]);
+
+  const game = useRef<Game | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const bin = useRef<HTMLButtonElement>(null);
+  const thumbs = useRef<(HTMLImageElement | null)[]>([]);
+  const face = useRef<HTMLImageElement | null>(null);
+  const bgs = useRef(new Map<string, HTMLCanvasElement>());
+  const drag = useRef<Drag | null>(null);
+  const infoRef = useRef<number | null>(null);
+  const speedRef = useRef(1);
+  const pausedRef = useRef(false);
+  const playMs = useRef(0);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const progressRef = useRef(progress);
+  useEffect(() => {
+    progressRef.current = progress;
+    infoRef.current = info;
+    speedRef.current = speed;
+    pausedRef.current = paused;
+  });
+
+  // this phone's progress, and the rides' pictures
+  useEffect(() => {
+    let p = emptyProgress();
+    try {
+      const s = JSON.parse(localStorage.getItem(LOCAL) ?? "null") as Progress | null;
+      if (s?.stars?.length === TOTAL_LEVELS) p = s;
+    } catch {
+      /* none */
+    }
+    const urls = RIDES.map((r) => bikeThumb(r.bike));
+    const ka = new Image();
+    ka.src = "/game/kim-anh.jpg";
+    face.current = ka;
+    thumbs.current = urls.map((u) => {
+      const img = new Image();
+      img.src = u;
+      return img;
+    });
+    setTimeout(() => {
+      setProgress(p);
+      progressRef.current = p;
+      setThumbUrls(urls);
+    }, 0);
+    if (guest || !navigator.onLine) return;
+    void (async () => {
+      const total = totalOf(p);
+      if (total > bestStory)
+        await submitSoloScore(
+          "thudeo",
+          total,
+          p.ms.reduce((a, b) => a + b, 0),
+          STORY,
+        ).catch(() => null);
+      if ((p.endless ?? 0) > bestEndless) await submitSoloScore("thudeo", p.endless!, p.endlessMs ?? 0, ENDLESS_BOARD).catch(() => null);
+      let gained = 0;
+      for (const l of LEVELS)
+        if (l.boss && !l.endless && p.stars[l.n - 1] > 0 && !p.claimed?.includes(l.boss)) gained += (await claim(l.boss))?.gained ?? 0;
+      if (gained) setBackPay(gained);
+    })();
+    // (once, on opening)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** A boss's bá khí (once; the server says no again after). */
+  const claim = useCallback(async (boss: string) => {
+    const r = await thudeoBossReward(boss).catch(() => ({ error: "mất mạng" }));
+    if ("error" in r && !/Đã nhận/.test(r.error)) return null;
+    const p = progressRef.current;
+    if (!p.claimed?.includes(boss)) {
+      const next = { ...p, claimed: [...(p.claimed ?? []), boss] };
+      progressRef.current = next;
+      setProgress(next);
+      localStorage.setItem(LOCAL, JSON.stringify(next));
+    }
+    return "error" in r ? null : r;
+  }, []);
+
+  const store = (p: Progress) => {
+    setProgress(p);
+    progressRef.current = p;
+    localStorage.setItem(LOCAL, JSON.stringify(p));
+  };
+
+  const flash = (text: string) => {
+    setToast(text);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(""), 1700);
+  };
+
+  const unlocked = (n: number) => n === 1 || progress.stars[n - 2] > 0;
+
+  /** A level, from its start (or from the wave it was left at). */
+  const open = (n: number, resume?: Snapshot & { ms: number }) => {
+    const lvl = LEVELS[n - 1];
+    game.current = new Game(lvl, Math.random, resume);
+    playMs.current = resume?.ms ?? 0;
+    setLevelN(n);
+    setEnd(null);
+    setResult(null);
+    setReward(null);
+    setInfo(null);
+    setToast("");
+    setPaused(false);
+    drag.current = null;
+    if (resume) {
+      setScreen("play");
+      flash(`▶ Chơi tiếp từ đợt ${resume.wave}`);
+    } else {
+      // a new try wipes the one left half-played
+      if (progressRef.current.snap) store({ ...progressRef.current, snap: undefined });
+      setLines({ list: lvl.intro, i: 0, then: "play" });
+      setScreen("story");
+    }
+  };
+
+  const nextLine = () => {
+    if (lines.i + 1 < lines.list.length) setLines({ ...lines, i: lines.i + 1 });
+    else setScreen(lines.then);
+  };
+
+  const finish = useCallback(
+    (win: boolean) => {
+      const g = game.current!;
+      const n = g.level.n;
+      const p = { ...progressRef.current, snap: undefined };
+      let best = false;
+      if (g.level.endless) {
+        const held = g.wave - 1;
+        best = held > (p.endless ?? 0);
+        if (best) {
+          p.endless = held;
+          p.endlessMs = Math.round(playMs.current);
+        }
+        store(p);
+        setEnd({ win: false, hp: g.hp, wave: g.wave, best });
+        sound("lose");
+        setScreen("end");
+        if (best && held > 0 && !guest) {
+          setSaving(true);
+          submitSoloScore("thudeo", held, Math.round(playMs.current), ENDLESS_BOARD)
+            .then(setResult)
+            .catch((e: unknown) => setResult({ error: `Không lưu được (${e instanceof Error ? e.message : "mất mạng?"})` }))
+            .finally(() => setSaving(false));
+        }
+        return;
+      }
+      if (win) {
+        const sc = levelScore(g.hp);
+        p.stars = p.stars.map((s, i) => (i === n - 1 ? Math.max(s, starsFor(g.hp)) : s));
+        if (sc > p.scores[n - 1]) {
+          best = true;
+          p.scores = p.scores.map((s, i) => (i === n - 1 ? sc : s));
+          p.ms = p.ms.map((s, i) => (i === n - 1 ? Math.round(playMs.current) : s));
+        }
+      }
+      store(p);
+      setEnd({ win, hp: g.hp, wave: g.wave, best });
+      sound(win ? "win" : "lose");
+      if (win) {
+        setLines({ list: g.level.outro, i: 0, then: "end" });
+        setScreen("story");
+      } else setScreen("end");
+      // the total of the best of every level, on the boards; then a boss's first fall pays bá khí
+      const boss = win && !guest ? g.level.boss : undefined;
+      const payBoss = () => {
+        if (boss && !progressRef.current.claimed?.includes(boss)) void claim(boss).then((r) => r && setReward(r));
+      };
+      if (win && best && !guest) {
+        setSaving(true);
+        submitSoloScore(
+          "thudeo",
+          totalOf(p),
+          p.ms.reduce((a, b) => a + b, 0),
+          STORY,
+        )
+          .then((r) => {
+            setResult(r);
+            payBoss();
+          })
+          .catch((e: unknown) => setResult({ error: `Không lưu được (${e instanceof Error ? e.message : "mất mạng?"})` }))
+          .finally(() => setSaving(false));
+      } else payBoss();
+    },
+    [guest, sound, claim],
+  );
+
+  // the loop: the rules at a fixed step (×1 or ×2), drawn every frame
+  useEffect(() => {
+    if (screen === "menu") return;
+    const playing = screen === "play";
+    const cv = canvas.current;
+    const g = game.current;
+    if (!cv || !g) return;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const key = `${g.level.map}-${g.level.chapter}`;
+    if (!bgs.current.has(key)) bgs.current.set(key, drawMap(MAPS[g.level.map], 2, g.level.chapter));
+    const bg = bgs.current.get(key)!;
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    let lastHud = 0;
+    const size = () => {
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const w = cv.clientWidth;
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(((w * H) / W) * dpr);
+    };
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(cv);
+    const frame = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (playing && !pausedRef.current && g.status === "play") {
+        playMs.current += dt * 1000;
+        acc += dt * speedRef.current * PACE;
+        let n = 0;
+        while (acc >= STEP && n++ < 12) {
+          g.step(STEP);
+          acc -= STEP;
+        }
+        for (const e of g.events.splice(0)) {
+          if (e.type === "toast") flash(e.text);
+          else if (e.type === "sound") sound(e.s);
+          else if (e.type === "wave") {
+            // kept at the start of each wave: closing the page goes on from here
+            if (e.w > 1) store({ ...progressRef.current, snap: { ...g.snapshot(), ms: Math.round(playMs.current) } });
+            if (!(g.level.boss && e.w === WAVES)) flash(`Đợt ${e.w}/${WAVES}`);
+          } else if (e.type === "end") {
+            finish(e.win);
+            return;
+          }
+        }
+      }
+      const k = cv.width / W;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      drawGame(ctx, g, bg, thumbs.current, drag.current, infoRef.current, face.current);
+      if (now - lastHud > 120) {
+        lastHud = now;
+        const next = g.nextAt !== null && !g.foes.length && g.wave < WAVES ? Math.max(0, Math.ceil(g.nextAt - g.t)) : 0;
+        const h: Hud = {
+          fuel: Math.floor(g.fuel),
+          hp: g.hp,
+          wave: g.wave,
+          cost: g.cost(),
+          can: g.canSummon(),
+          next,
+          light: g.light,
+          run: g.runRed,
+        };
+        setHud((o) =>
+          o.fuel === h.fuel &&
+          o.hp === h.hp &&
+          o.wave === h.wave &&
+          o.can === h.can &&
+          o.next === h.next &&
+          o.light === h.light &&
+          o.run === h.run
+            ? o
+            : h,
+        );
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    // away from the page: paused
+    const onHide = () => document.hidden && setPaused(true);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [screen, finish, sound]);
+
+  // ---- touch: drag a ride to move, swap, merge or sell it; tap it to see it; tap a fuel can to pick it up
+  const toLogical = (e: React.PointerEvent) => {
+    const r = canvas.current!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+  };
+  const slotAt = (x: number, y: number) => game.current!.map.slots.findIndex((s) => Math.abs(s.x - x) <= 27 && Math.abs(s.y - y) <= 24);
+  const overTheBin = (e: React.PointerEvent) => {
+    const r = bin.current?.getBoundingClientRect();
+    return !!r && e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8;
+  };
+  const onDown = (e: React.PointerEvent) => {
+    const g = game.current;
+    if (!g || paused || g.status !== "play") return;
+    const { x, y } = toLogical(e);
+    if (g.tapCan(x, y)) return;
+    const i = slotAt(x, y);
+    if (i >= 0 && g.bikes[i]) {
+      drag.current = { from: i, x, y, sx: e.clientX, sy: e.clientY, moved: false, overBin: false };
+      canvas.current!.setPointerCapture(e.pointerId);
+    } else setInfo(null);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const { x, y } = toLogical(e);
+    d.x = x;
+    d.y = y;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 8) {
+      d.moved = true;
+      setDragging(true);
+      setInfo(null);
+    }
+    if (d.moved) {
+      const o = overTheBin(e);
+      if (o !== d.overBin) setOverBin((d.overBin = o));
+    }
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    setDragging(false);
+    setOverBin(false);
+    const g = game.current;
+    if (!d || !g) return;
+    if (!d.moved) {
+      setInfo((v) => (v === d.from ? null : d.from));
+      return;
+    }
+    if (overTheBin(e)) {
+      const p = g.sell(d.from);
+      if (p) flash(`💰 Bán được ${p} ⛽`);
+      return;
+    }
+    const { x, y } = toLogical(e);
+    const to = slotAt(x, y);
+    if (to >= 0) g.drop(d.from, to);
+  };
+
+  const summon = () => {
+    const g = game.current;
+    if (!g || paused) return;
+    if (g.summon() < 0) flash(g.freeSlots().length ? "Không đủ xăng ⛽" : "Bãi đã kín chỗ: ghép hoặc bán bớt xe");
+  };
+
+  const sellInfo = () => {
+    const g = game.current;
+    if (!g || info === null) return;
+    const p = g.sell(info);
+    if (p) flash(`💰 Bán được ${p} ⛽`);
+    setInfo(null);
+  };
+
+  const quit = () => {
+    setPaused(false);
+    setScreen("menu");
+    game.current = null;
+  };
+
+  // while a level is on, it takes the whole screen and the page doesn't scroll
+  const full = screen !== "menu";
+  useEffect(() => {
+    if (!full) return;
+    const els = [document.documentElement, document.body];
+    const was = els.map((e) => [e.style.overflow, e.style.overscrollBehavior]);
+    els.forEach((e) => {
+      e.style.overflow = "hidden";
+      e.style.overscrollBehavior = "none";
+    });
+    return () => els.forEach((e, i) => ([e.style.overflow, e.style.overscrollBehavior] = was[i]));
+  }, [full]);
+
+  const level = LEVELS[levelN - 1];
+  const g = game.current;
+  const infoBike = info !== null && g ? g.bikes[info] : null;
+  const total = totalOf(progress);
+  const starsAll = progress.stars.reduce((a, b) => a + b, 0);
+  const width = { maxWidth: `min(28rem, calc((100dvh - 8.5rem) * ${W} / ${H}))` };
+
+  // ---------- the map of levels ----------
+  if (screen === "menu")
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <div className="flex-1">
+            <p className="font-mono text-2xl font-black tabular-nums text-gold">{total.toLocaleString("vi-VN")}</p>
+            <p className="text-xs text-dim">
+              Tổng điểm · ⭐ {starsAll}/{TOTAL_LEVELS * 3}
+            </p>
+          </div>
+          {thumbUrls[0] && (
+            <span className="block h-10 w-12 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${thumbUrls[12]})` }} />
+          )}
+        </div>
+
+        {backPay > 0 && (
+          <p className="rounded-2xl bg-gold/15 px-3 py-2.5 text-center text-sm font-bold text-gold ring-1 ring-gold/40">
+            🎁 Nhận {backPay.toLocaleString("vi-VN")} bá khí thưởng hạ trùm!
+          </p>
+        )}
+
+        {progress.snap && LEVELS[progress.snap.level - 1] && (
+          <Button className="w-full" onClick={() => open(progress.snap!.level, progress.snap)}>
+            ▶ Chơi tiếp {LEVELS[progress.snap.level - 1].endless ? "Đèo vô tận" : `màn ${progress.snap.level}`} · đợt {progress.snap.wave}
+            {LEVELS[progress.snap.level - 1].endless ? "" : `/${WAVES}`}
+          </Button>
+        )}
+
+        {CHAPTERS.map((ch) => {
+          const levels = LEVELS.filter((l) => l.chapter === ch.n && !l.endless);
+          return (
+            <section key={ch.n} className={`space-y-2 rounded-2xl bg-surface p-3 ring-1 ring-line ${levels.length ? "" : "opacity-55"}`}>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gold">
+                  Chương {ch.n}: {ch.name}
+                </p>
+                <p className="text-xs text-dim">{ch.where}</p>
+              </div>
+              {levels.length ? (
+                <div className="grid grid-cols-5 gap-1.5">
+                  {levels.map((l) => {
+                    const ok = unlocked(l.n);
+                    const st = progress.stars[l.n - 1];
+                    return (
+                      <button
+                        key={l.n}
+                        disabled={!ok || !thumbUrls.length}
+                        onClick={() => open(l.n)}
+                        className={`flex aspect-square flex-col items-center justify-center rounded-xl text-center ring-1 ${
+                          ok ? "bg-bg ring-gold/40 active:scale-95" : "bg-bg/40 ring-line"
+                        }`}
+                      >
+                        <span className="text-lg font-black leading-none text-ink">{ok ? l.n : "🔒"}</span>
+                        <span className="text-[9px] leading-tight text-dim">{l.boss ? `${FOES[l.boss].icon} Trùm` : ""}</span>
+                        <span className="text-[10px] leading-none">{ok ? "⭐".repeat(st) + "☆".repeat(3 - st) : ""}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-dim">🔒 Sắp ra mắt</p>
+              )}
+            </section>
+          );
+        })}
+
+        <button
+          disabled={!unlocked(ENDLESS.n) || !thumbUrls.length}
+          onClick={() => open(ENDLESS.n)}
+          className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-gold/40 disabled:opacity-55 disabled:ring-line"
+        >
+          <span className="text-3xl">{unlocked(ENDLESS.n) ? "♾️" : "🔒"}</span>
+          <span className="flex-1">
+            <span className="block text-sm font-bold text-gold">Đèo vô tận</span>
+            <span className="block text-xs text-dim">
+              {unlocked(ENDLESS.n)
+                ? `Quái tới mãi, cứ 10 đợt một trùm. Kỷ lục: ${progress.endless ? `${progress.endless} đợt` : "chưa có"}`
+                : "Mở sau khi qua màn 20"}
+            </span>
+          </span>
+        </button>
+
+        <details className="rounded-2xl bg-surface p-3 ring-1 ring-line">
+          <summary className="cursor-pointer text-sm font-semibold text-gold">📖 Cách chơi</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink/85">
+            <li>
+              Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí, dùng ở cửa hàng Bốc Đầu: Mèo {BOSS_REWARD.cat?.toLocaleString("vi-VN")}
+              , Đèn Đỏ {BOSS_REWARD.den?.toLocaleString("vi-VN")}, Thần Chết {BOSS_REWARD.chet?.toLocaleString("vi-VN")}, trùm cuối{" "}
+              {BOSS_REWARD.kimanh?.toLocaleString("vi-VN")}.
+            </li>
+            <li>Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu.</li>
+            <li>
+              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX.
+            </li>
+            <li>
+              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Kéo vào ô trống để dời chỗ, vào xe
+              khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+            </li>
+            <li>
+              Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
+              bình.
+            </li>
+            <li>
+              Mỗi màn 10 đợt. Dọn sạch một đợt thì được nghỉ 5 giây để ghép xe (bấm ⏩ Vào luôn nếu không cần). Lều còn từ 18 máu: ⭐⭐⭐,
+              từ 10 máu: ⭐⭐.
+            </li>
+          </ul>
+        </details>
+
+        <details className="rounded-2xl bg-surface p-3 ring-1 ring-line">
+          <summary className="cursor-pointer text-sm font-semibold text-gold">👾 Quái và trùm</summary>
+          <ul className="mt-2 space-y-1 text-sm text-ink/85">
+            {FOE_INFO.map(([k, text]) => (
+              <li key={k}>
+                {/* (the last boss stays a secret till she's beaten) */}
+                {FOES[k].icon} <b>{k === "kimanh" && !progress.stars[19] ? "???" : FOES[k].name}:</b> {text}
+              </li>
+            ))}
+          </ul>
+        </details>
+
+        <details className="rounded-2xl bg-surface p-3 ring-1 ring-line">
+          <summary className="cursor-pointer text-sm font-semibold text-gold">🪜 13 xe và skill</summary>
+          <ol className="mt-2 space-y-1.5">
+            {RIDES.map((r, i) => (
+              <li key={r.bike} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: r.bg, color: r.fg }}>
+                {thumbUrls[i] && (
+                  <span
+                    className="block h-8 w-10 shrink-0 bg-contain bg-center bg-no-repeat"
+                    style={{ backgroundImage: `url(${thumbUrls[i]})` }}
+                  />
+                )}
+                <div className="min-w-0 text-xs leading-snug">
+                  <p className="font-bold">
+                    {i + 1}. {r.name} · {damageOf(i + 1)} sát thương · tầm {rangeLabel(r.range)}
+                  </p>
+                  <p>
+                    <b>{r.skill}:</b> {r.info}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      </div>
+    );
+
+  // ---------- a level: the story, the game, the end ----------
+  const line = lines.list[lines.i];
+  const who = line ? SPEAKERS[line[0]] : null;
+  return (
+    <div className="fixed inset-0 z-[60] flex touch-none select-none flex-col items-center justify-center gap-2 bg-bg px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="flex w-full items-center gap-2 text-sm" style={width}>
+        <p className="flex-1 truncate font-semibold text-ink">{level.endless ? `♾️ ${level.name}` : `Màn ${level.n}: ${level.name}`}</p>
+        {screen === "play" && (
+          <>
+            <span className="font-bold tabular-nums text-ember">❤️ {hud.hp}</span>
+            <span className="tabular-nums text-dim">
+              Đợt {Math.max(1, hud.wave)}
+              {level.endless ? "" : `/${WAVES}`}
+            </span>
+            <button onClick={() => setPaused(true)} className="rounded-lg px-2 py-1 ring-1 ring-line" aria-label="Tạm dừng">
+              ⏸
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="relative w-full" style={width}>
+        <canvas
+          ref={canvas}
+          className="block w-full touch-none rounded-2xl ring-1 ring-line"
+          style={{ aspectRatio: `${W} / ${H}`, background: "#1e3b2c" }}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={() => {
+            drag.current = null;
+            setDragging(false);
+          }}
+        />
+
+        {toast && screen === "play" && (
+          <p className="pointer-events-none absolute inset-x-0 top-[38%] z-10 whitespace-pre-line text-center text-lg font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
+            {toast}
+          </p>
+        )}
+        {screen === "play" && hud.next > 0 && !paused && (
+          <button
+            onClick={() => game.current?.callNow()}
+            className="absolute left-1/2 top-2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/65 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/20"
+          >
+            ☕ Nghỉ {hud.next}s rồi tới đợt {hud.wave + 1} · <span className="text-gold">⏩ Vào luôn</span>
+          </button>
+        )}
+
+        {/* a ride looked at */}
+        {infoBike && screen === "play" && !paused && (
+          <div
+            className={`absolute inset-x-2 z-10 flex items-center gap-2 rounded-xl bg-surface/95 p-2 ring-1 ring-line ${
+              g && info !== null && g.map.slots[info].y > H / 2 ? "top-2" : "bottom-2"
+            }`}
+          >
+            {thumbUrls[infoBike.lvl - 1] && (
+              <span
+                className="block h-10 w-12 shrink-0 rounded-md bg-contain bg-center bg-no-repeat"
+                style={{ backgroundImage: `url(${thumbUrls[infoBike.lvl - 1]})` }}
+              />
+            )}
+            <div className="min-w-0 flex-1 text-xs leading-snug">
+              <p className="font-bold text-ink">
+                {RIDES[infoBike.lvl - 1].name} · bậc {infoBike.lvl}
+              </p>
+              <p className="text-dim">
+                {damageOf(infoBike.lvl)} sát thương · {RIDES[infoBike.lvl - 1].rate} phát/giây · tầm{" "}
+                {rangeLabel(RIDES[infoBike.lvl - 1].range)}
+              </p>
+              <p className="text-ink/85">
+                <b>{RIDES[infoBike.lvl - 1].skill}:</b> {RIDES[infoBike.lvl - 1].info}
+              </p>
+            </div>
+            <button onClick={sellInfo} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-gold ring-1 ring-gold/40">
+              Bán
+              <br />+{g?.sellPrice(info!) ?? 0}⛽
+            </button>
+          </div>
+        )}
+
+        {/* the story */}
+        {screen === "story" && line && who && (
+          <div className="absolute inset-0 z-20 flex flex-col justify-end rounded-2xl bg-black/55 p-3" onClick={nextLine}>
+            <div className="space-y-2 rounded-2xl bg-surface/95 p-4 ring-1 ring-line">
+              <div className="flex items-center gap-3">
+                {who.img ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={who.img} alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-gold/60" />
+                ) : (
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black text-xl font-black text-white/70 ring-2 ring-white/20">
+                    ?
+                  </span>
+                )}
+                <p className="font-bold text-gold">{who.name}</p>
+              </div>
+              <p className="min-h-12 text-sm text-ink">{line[1]}</p>
+              <div className="flex items-center gap-2">
+                <button
+                  className="text-xs text-dim"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setScreen(lines.then);
+                  }}
+                >
+                  Bỏ qua ⏭
+                </button>
+                <span className="flex-1 text-center text-[10px] text-dim">
+                  {lines.i + 1}/{lines.list.length}
+                </span>
+                <Button className="px-4 py-1.5 text-sm">Tiếp ›</Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* paused */}
+        {paused && screen === "play" && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/60 p-6">
+            <div className="w-full space-y-2 rounded-2xl bg-surface p-5 text-center ring-1 ring-line">
+              <p className="text-xl font-black text-gold">⏸ Tạm dừng</p>
+              <Button className="w-full" onClick={() => setPaused(false)}>
+                ▶ Chơi tiếp
+              </Button>
+              <Button variant="secondary" className="w-full" onClick={() => open(levelN)}>
+                🔁 Chơi lại màn
+              </Button>
+              <Button variant="secondary" className="w-full" onClick={quit}>
+                🗺️ Về bản đồ {hud.wave > 1 ? `(lưu ở đầu đợt ${hud.wave})` : ""}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* the end */}
+        {screen === "end" && end && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-black/60 p-4">
+            <div className="w-full space-y-3 rounded-2xl bg-surface p-5 text-center ring-1 ring-line">
+              {level.endless ? (
+                <>
+                  <p className="text-3xl">♾️⛺</p>
+                  <p className="text-xl font-black text-gold">Trụ được {Math.max(0, end.wave - 1)} đợt</p>
+                  <p className="text-sm text-dim">
+                    {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${progress.endless ?? 0} đợt`}
+                    {guest && " (lưu trên máy này)"}
+                  </p>
+                </>
+              ) : end.win ? (
+                <>
+                  <p className="text-sm font-semibold uppercase tracking-wider text-dim">Qua màn {level.n}!</p>
+                  <p className="text-4xl">{"⭐".repeat(starsFor(end.hp)) + "☆".repeat(3 - starsFor(end.hp))}</p>
+                  <p className="text-sm text-dim">
+                    Lều còn <b className="text-ink">{end.hp}</b>/{TENT_HP} máu ·{" "}
+                    <b className="text-gold">{levelScore(end.hp).toLocaleString("vi-VN")}</b> điểm{end.best && " (kỷ lục màn!)"}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-3xl">💥⛺</p>
+                  <p className="text-xl font-black text-danger">Lều sập rồi!</p>
+                  <p className="text-sm text-dim">
+                    Trụ được tới đợt {end.wave}/{WAVES}. Thử ghép xe sớm hơn và đặt xe ở khúc cua nhé.
+                  </p>
+                </>
+              )}
+              {!level.endless && (
+                <p className="text-sm text-dim">
+                  Tổng điểm: <b className="text-ink">{total.toLocaleString("vi-VN")}</b> · ⭐ {starsAll}
+                </p>
+              )}
+              {saving ? (
+                <p className="text-sm text-dim">Đang lưu…</p>
+              ) : result && "error" in result ? (
+                <p className="text-sm text-danger">{result.error}</p>
+              ) : result ? (
+                <p className="text-sm text-dim">
+                  {result.record && <b className="text-ember">🎉 Kỷ lục mới! </b>}
+                  Tuần này:{" "}
+                  <b className="text-ink">
+                    {level.endless ? showScore("thudeo", result.weekBest, ENDLESS_BOARD) : result.weekBest.toLocaleString("vi-VN")}
+                  </b>
+                  {result.rank && <> · hạng {result.rank}</>}
+                </p>
+              ) : null}
+              {reward ? (
+                <p className="rounded-xl bg-gold/15 px-3 py-2 text-sm font-bold text-gold ring-1 ring-gold/40">
+                  🎁 +{reward.gained.toLocaleString("vi-VN")} bá khí vì lần đầu hạ {level.boss && FOES[level.boss].name}! (ví:{" "}
+                  {reward.coins.toLocaleString("vi-VN")})
+                </p>
+              ) : (
+                end.win &&
+                level.boss &&
+                guest && (
+                  <p className="text-sm text-gold">
+                    🔑 Đăng nhập để nhận {BOSS_REWARD[level.boss]?.toLocaleString("vi-VN")} bá khí khi lần đầu hạ trùm này.
+                  </p>
+                )
+              )}
+              {end.win && level.boss === "kimanh" && (
+                <p className="text-sm font-semibold text-gold">🏁 Hoàn thành hành trình! Cả đoàn dắt bộ về đích. Đã mở ♾️ Đèo vô tận.</p>
+              )}
+              {end.win && !LEVELS[level.n]?.endless && LEVELS[level.n]?.chapter !== level.chapter && (
+                <p className="text-sm font-semibold text-gold">
+                  🏁 Hết chương {level.chapter}!{LEVELS[level.n] ? ` Mở chương ${level.chapter + 1}.` : " Chương tiếp theo sắp ra mắt."}
+                </p>
+              )}
+              <div className="flex flex-col gap-2">
+                {end.win && LEVELS[level.n] && (
+                  <Button onClick={() => open(level.n + 1)}>{LEVELS[level.n].endless ? "♾️ Đèo vô tận ›" : `Màn ${level.n + 1} ›`}</Button>
+                )}
+                <Button variant={end.win ? "secondary" : "primary"} onClick={() => open(level.n)}>
+                  🔁 {end.win ? "Chơi lại lấy thêm sao" : level.endless ? "Chơi lại" : "Thử lại"}
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="secondary" className="flex-1" onClick={quit}>
+                    🗺️ Bản đồ
+                  </Button>
+                  {!guest && (
+                    <Link
+                      href={level.endless ? `${rankingUrl("thudeo")}?xe=${ENDLESS_BOARD}` : rankingUrl("thudeo")}
+                      className="flex-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-gold ring-1 ring-gold/40"
+                    >
+                      🏆 Xếp hạng
+                    </Link>
+                  )}
+                </div>
+              </div>
+              {end.win && total > 0 && <InviteButton game="thudeo" score={total} className="w-full" />}
+              {guest && <GuestNote url={SOLO_GAMES.thudeo.url} />}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* the controls */}
+      {screen === "play" && (
+        <div className="flex w-full items-center gap-2" style={width}>
+          <p className="w-20 font-mono text-lg font-black tabular-nums text-gold">⛽ {hud.fuel}</p>
+          {dragging ? (
+            <button
+              ref={bin}
+              className={`flex-1 rounded-xl py-3 text-sm font-bold ring-2 transition ${overBin ? "bg-danger text-white ring-danger" : "bg-surface text-danger ring-danger/50"}`}
+            >
+              🗑️ Thả vào đây để bán
+            </button>
+          ) : (
+            <Button className="h-12 flex-1" onClick={summon} disabled={!hud.can || paused}>
+              🏍️ Gọi xe · {hud.cost}⛽
+            </Button>
+          )}
+          {hud.light && (
+            <button
+              onClick={() => game.current?.toggleRunRed()}
+              aria-label="Vượt đèn đỏ"
+              className={`h-12 w-[4.6rem] shrink-0 rounded-xl text-[10px] font-bold leading-tight ring-2 ${hud.run ? "bg-danger text-white ring-danger" : "text-danger ring-danger/50"}`}
+            >
+              🚨 {hud.run ? "Đang vượt" : "Vượt đèn"}
+              <br />-{LIGHT.runCost}⛽/giây
+            </button>
+          )}
+          <button
+            onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
+            className={`w-12 rounded-xl py-3 text-sm font-bold ring-1 ${speed === 2 ? "bg-gold text-bg ring-gold" : "text-ink ring-line"}`}
+          >
+            ×{speed}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
