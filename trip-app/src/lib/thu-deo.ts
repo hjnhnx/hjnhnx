@@ -16,6 +16,8 @@ export const UP = -Math.PI / 2; // a new ride faces up the screen
 /** The turn from a to b, the short way round (−π…π). */
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
+/** "Ghép hết": costs fuel, and waits between goes (19.2 s of the clock: 30 s at ×1, the game running at 0.64). */
+export const MERGE_ALL = { cost: 20, every: 19.2 };
 /** The difficulty knobs (tuned with a bot that plays every level). */
 export const TUNE = { grow: 1.72, boss: 1.3, gap: 0.65 };
 // s (game time) of rest between a cleared wave and the next: 5 real seconds at ×1 (the page runs the game at 0.64)
@@ -165,6 +167,10 @@ export const RIDES: Ride[] = [
 export const TOP = RIDES.length;
 // (many small shots, not a few big ones: half the damage a shot, twice the shots; the same harm a second)
 export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
+/** What a ride is worth to a 2 cẳng that eats it, in Xe lăn (two of a bậc make one of the next): a 2 cẳng with its stars and what it ate. */
+export const worthOf = (b: { lvl: number; star?: number; exp?: number }) => 2 ** (b.lvl - 1 + (b.star ?? 0)) + (b.exp ?? 0);
+/** What a 2 cẳng of `star` stars must eat for one more: another one like it. */
+export const starNeed = (star: number) => 2 ** (TOP - 1 + star);
 /** The harm a shot of this ride does: a 2 cẳng ×2 for each star. */
 export const bikeDamage = (b: { lvl: number; star?: number }) => damageOf(b.lvl) * 2 ** (b.star ?? 0);
 export const rangeLabel = (r: number) => (r >= ALL ? "cả bản đồ" : r >= FAR ? "xa" : r >= MID ? "vừa" : "ngắn");
@@ -733,6 +739,8 @@ export type Bike = {
   lvl: number;
   /** Stars of a 2 cẳng (two of the same stars make one more): each star doubles its harm. */
   star?: number;
+  /** What a 2 cẳng has eaten (in Xe lăn: a ride of bậc L is 2^(L-1)), towards its next star. */
+  exp?: number;
   spent: number;
   cd: number;
   lock: number;
@@ -796,7 +804,7 @@ export type Snapshot = {
   fuel: number;
   hp: number;
   calls: number;
-  bikes: ([number, number] | [number, number, number] | null)[];
+  bikes: ([number, number] | [number, number, number] | [number, number, number, number] | null)[];
   /** The endless road's points so far. */
   score?: number;
 };
@@ -851,12 +859,12 @@ export class Game {
       this.hp = snap.hp;
       this.score = snap.score ?? 0;
       this.calls = snap.calls;
-      snap.bikes.forEach((b, i) => (this.bikes[i] = b ? this.newBike(b[0], b[1], b[2] ?? 0) : null));
+      snap.bikes.forEach((b, i) => (this.bikes[i] = b ? this.newBike(b[0], b[1], b[2] ?? 0, b[3] ?? 0) : null));
     }
   }
 
-  private newBike(lvl: number, spent: number, star = 0): Bike {
-    return { id: ++this.seq, lvl, star, spent, cd: 0, lock: 0, sk: 0, isNew: this.t };
+  private newBike(lvl: number, spent: number, star = 0, exp = 0): Bike {
+    return { id: ++this.seq, lvl, star, exp, spent, cd: 0, lock: 0, sk: 0, isNew: this.t };
   }
   /** Merging all at once: no toast or sound for each merge. */
   private quiet = false;
@@ -878,7 +886,7 @@ export class Game {
       hp: this.hp,
       calls: this.calls,
       score: this.score,
-      bikes: this.bikes.map((b) => (b ? (b.star ? [b.lvl, b.spent, b.star] : [b.lvl, b.spent]) : null)),
+      bikes: this.bikes.map((b) => (b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null)),
     };
   }
 
@@ -934,16 +942,39 @@ export class Game {
     }
     if (b.lvl === TOP && a.lvl === TOP && (a.star ?? 0) === (b.star ?? 0)) {
       // two 2 cẳng of the same stars: one more star (twice the harm), and a gift two steps below
-      const star = (a.star ?? 0) + 1;
-      this.bikes[to] = this.newBike(TOP, a.spent + b.spent, star);
+      const nb = this.newBike(TOP, a.spent + b.spent, (a.star ?? 0) + 1, (a.exp ?? 0) + (b.exp ?? 0));
+      this.starUp(nb);
+      this.bikes[to] = nb;
       this.bikes[from] = this.newBike(TOP - 2, 0);
-      this.say(`⭐ ${RIDES[TOP - 1].name} ${star} sao!\n🎁 Tặng thêm ${RIDES[TOP - 3].name}`);
+      this.say(`⭐ ${RIDES[TOP - 1].name} ${nb.star} sao!\n🎁 Tặng thêm ${RIDES[TOP - 3].name}`);
       this.sound("up");
+      return "merge";
+    }
+    if (b.lvl === TOP) {
+      // any other ride let go on a 2 cẳng: eaten (its spot freed), its worth towards the next star
+      const before = b.star ?? 0;
+      b.exp = (b.exp ?? 0) + worthOf(a);
+      b.spent += a.spent;
+      this.bikes[from] = null;
+      this.starUp(b);
+      const s = this.map.slots[to];
+      const pct = Math.floor(((b.exp ?? 0) / starNeed(b.star ?? 0)) * 100);
+      this.fx.push({ k: "text", x: s.x, y: s.y - 24, text: `🍽️ ${pct}%`, c: "#fde68a", until: this.t + 0.9, from: this.t });
+      if ((b.star ?? 0) > before) this.say(`⭐ ${RIDES[TOP - 1].name} ăn no, lên ${b.star} sao!`);
+      this.sound((b.star ?? 0) > before ? "up" : "merge");
       return "merge";
     }
     this.bikes[to] = { ...a, lock };
     this.bikes[from] = { ...b, lock };
     return "swap";
+  }
+
+  /** A 2 cẳng that has eaten enough: a star (or more). */
+  private starUp(b: Bike) {
+    while ((b.exp ?? 0) >= starNeed(b.star ?? 0)) {
+      b.exp = (b.exp ?? 0) - starNeed(b.star ?? 0);
+      b.star = (b.star ?? 0) + 1;
+    }
   }
 
   /** How near each spot is to the road (the nearest point of it), worked out once. */
@@ -969,12 +1000,20 @@ export class Game {
       .slice(0, 2);
     return [b, a];
   }
-  canMergeAll() {
+  /** When "Ghép hết" can be used again (the clock). */
+  mergeAllAt = 0;
+  /** Is there a pair? (the button lights up only then; the wait and the fuel are said on it) */
+  hasPair() {
     return this.status === "play" && this.pair() !== null;
+  }
+  canMergeAll() {
+    return this.hasPair() && this.t >= this.mergeAllAt && this.fuel >= MERGE_ALL.cost;
   }
   /** Every pair merged, again and again (the gifts too), till none is left: one toast for it all. */
   mergeAll(): number {
-    if (this.status !== "play") return 0;
+    if (!this.canMergeAll()) return 0;
+    this.fuel -= MERGE_ALL.cost;
+    this.mergeAllAt = this.t + MERGE_ALL.every;
     let n = 0;
     this.quiet = true;
     for (let p = this.pair(); p && n < 200; p = this.pair()) {

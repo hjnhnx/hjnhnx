@@ -17,8 +17,10 @@ import {
   DOOM,
   type FoeKind,
   LIGHT,
+  MERGE_ALL,
   damageOf,
   bikeDamage,
+  starNeed,
   FOES,
   Game,
   H,
@@ -74,6 +76,8 @@ type Hud = {
   cost: number;
   can: boolean;
   merge: boolean;
+  /** Real seconds till "Ghép hết" can be used again. */
+  mergeWait: number;
   score: number;
   next: number;
   light: string | null;
@@ -804,7 +808,7 @@ function drawGame(
     slots.forEach((s, i) => {
       if (i === drag!.from) return;
       const b = g.bikes[i];
-      if (b && (b.lvl !== dragged.lvl || (b.lvl === TOP && (b.star ?? 0) !== (dragged.star ?? 0)))) return;
+      if (b && b.lvl !== TOP && b.lvl !== dragged.lvl) return; // (a 2 cẳng eats any ride)
       roundRect(ctx, s.x - 25, s.y - 22, 50, 44, 9);
       ctx.fillStyle = b ? "rgba(74,222,128,0.45)" : "rgba(255,255,255,0.14)";
       ctx.fill();
@@ -843,6 +847,18 @@ function drawGame(
     ctx.fillStyle = ride.fg;
     ctx.font = "bold 7.5px sans-serif";
     ctx.fillText(b.star ? `${ride.name} ★${b.star}` : ride.name, 0, 16, 44);
+    if (b.lvl === TOP) {
+      // what it has eaten towards its next star: a thin bar along the top
+      const k = Math.min(1, (b.exp ?? 0) / starNeed(b.star ?? 0));
+      roundRect(ctx, -20, -19, 40, 3, 1.5);
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fill();
+      if (k > 0) {
+        roundRect(ctx, -20, -19, Math.max(3, 40 * k), 3, 1.5);
+        ctx.fillStyle = "#facc15";
+        ctx.fill();
+      }
+    }
     if (b.star) {
       // a gold star badge on the corner, the count in it
       ctx.fillStyle = "#facc15";
@@ -1156,6 +1172,7 @@ export default function ThuDeoGame({
     cost: 10,
     can: false,
     merge: false,
+    mergeWait: 0,
     score: 0,
     next: 0,
     light: null,
@@ -1440,6 +1457,7 @@ export default function ThuDeoGame({
           cost: g.cost(),
           can: g.canSummon(),
           merge: g.canMergeAll(),
+          mergeWait: Math.max(0, Math.ceil((g.mergeAllAt - g.t) / (PACE * speedRef.current))),
           score: g.score,
           next,
           light: g.light,
@@ -1451,6 +1469,7 @@ export default function ThuDeoGame({
           o.wave === h.wave &&
           o.can === h.can &&
           o.merge === h.merge &&
+          o.mergeWait === h.mergeWait &&
           o.score === h.score &&
           o.next === h.next &&
           o.light === h.light &&
@@ -1539,7 +1558,10 @@ export default function ThuDeoGame({
   const mergeAll = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (g.mergeAll()) setInfo(null);
+    if (!g.hasPair()) return;
+    if (g.t < g.mergeAllAt) flash("⏳ Ghép hết đang hồi, chờ chút");
+    else if (g.fuel < MERGE_ALL.cost) flash(`Không đủ xăng ⛽ (cần ${MERGE_ALL.cost})`);
+    else if (g.mergeAll()) setInfo(null);
   };
 
   const sellInfo = () => {
@@ -1680,9 +1702,10 @@ export default function ThuDeoGame({
               <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX.
             </li>
             <li>
-              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> để ghép dồn
-              mọi cặp một lượt (xe mới đứng ô gần đường hơn); hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sức mạnh). Kéo vào ô trống
-              để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> (tốn{" "}
+              {MERGE_ALL.cost}⛽, 30 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường hơn); hai 2 cẳng cùng số
+              sao ghép thêm 1 sao ⭐ (gấp đôi sức mạnh); kéo xe khác thả lên 2 cẳng thì 2 cẳng ăn xe đó (ô được trống), ăn đủ thì lên sao.
+              Kéo vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -1801,6 +1824,7 @@ export default function ThuDeoGame({
               <p className="font-bold text-ink">
                 {RIDES[infoBike.lvl - 1].name} · bậc {infoBike.lvl}
                 {infoBike.star ? ` · ${infoBike.star} sao` : ""}
+                {infoBike.lvl === TOP && ` · no ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}% tới sao tiếp`}
               </p>
               <p className="text-dim">
                 {bikeDamage(infoBike).toLocaleString("vi-VN")} sát thương/phát · {RIDES[infoBike.lvl - 1].rate.toLocaleString("vi-VN")}{" "}
@@ -2003,7 +2027,7 @@ export default function ThuDeoGame({
               aria-label="Ghép hết"
               className="h-12 w-14 shrink-0 rounded-xl text-[11px] font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40"
             >
-              ⏫
+              {hud.mergeWait > 0 ? `⏳ ${hud.mergeWait}s` : `⏫ ${MERGE_ALL.cost}⛽`}
               <br />
               Ghép hết
             </button>
