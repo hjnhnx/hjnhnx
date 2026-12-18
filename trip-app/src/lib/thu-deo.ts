@@ -15,6 +15,8 @@ const FACING = 0.5; // rad: it shoots once it faces its target this nearly
 export const UP = -Math.PI / 2; // a new ride faces up the screen
 /** The turn from a to b, the short way round (−π…π). */
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+/** The bench under the controls: where a new ride waits (it doesn't fight there) till it's dragged onto the field. */
+export const BENCH = 5;
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
 /** "Ghép hết": costs fuel, and waits between goes (19.2 s of the clock: 30 s at ×1, the game running at 0.64). */
 export const MERGE_ALL = { cost: 20, every: 19.2 };
@@ -826,6 +828,8 @@ export class Game {
   calls = 0;
   wave = 0; // started
   bikes: (Bike | null)[];
+  /** The bench (see BENCH): rides waiting, not fighting. */
+  bench: (Bike | null)[];
   foes: Foe[] = [];
   cans: Can[] = [];
   fx: Fx[] = [];
@@ -853,13 +857,14 @@ export class Game {
     this.hp = this.maxHp = level.tent ?? TENT_HP;
     this.rng = rng;
     this.bikes = Array(this.map.slots.length).fill(null);
+    this.bench = Array(BENCH).fill(null);
     if (snap) {
       this.wave = snap.wave - 1;
       this.fuel = snap.fuel;
       this.hp = snap.hp;
       this.score = snap.score ?? 0;
       this.calls = snap.calls;
-      snap.bikes.forEach((b, i) => (this.bikes[i] = b ? this.newBike(b[0], b[1], b[2] ?? 0, b[3] ?? 0) : null));
+      snap.bikes.forEach((b, i) => i < this.size && this.put(i, b ? this.newBike(b[0], b[1], b[2] ?? 0, b[3] ?? 0) : null));
     }
   }
 
@@ -886,7 +891,9 @@ export class Game {
       hp: this.hp,
       calls: this.calls,
       score: this.score,
-      bikes: this.bikes.map((b) => (b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null)),
+      bikes: [...this.bikes, ...this.bench].map((b) =>
+        b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null,
+      ),
     };
   }
 
@@ -896,24 +903,45 @@ export class Game {
   cost() {
     return Math.min(30, 10 + this.calls);
   }
+  /**
+   * The spots: 0… the field's, then the bench's (from `bikes.length`). `at`/`put` read and write either.
+   */
+  get size() {
+    return this.bikes.length + this.bench.length;
+  }
+  onBench(i: number) {
+    return i >= this.bikes.length;
+  }
+  at(i: number): Bike | null {
+    return (this.onBench(i) ? this.bench[i - this.bikes.length] : this.bikes[i]) ?? null;
+  }
+  private put(i: number, b: Bike | null) {
+    if (this.onBench(i)) this.bench[i - this.bikes.length] = b;
+    else this.bikes[i] = b;
+  }
+  /** The field's free spots. */
   freeSlots() {
     return this.bikes.flatMap((b, i) => (b ? [] : [i]));
   }
+  /** The bench's free spots (as spots: from `bikes.length`). */
+  freeBench() {
+    return this.bench.flatMap((b, k) => (b ? [] : [this.bikes.length + k]));
+  }
   canSummon() {
-    return this.status === "play" && this.fuel >= this.cost() && this.freeSlots().length > 0;
+    return this.status === "play" && this.fuel >= this.cost() && (this.freeBench().length > 0 || this.freeSlots().length > 0);
   }
 
-  /** A ride at random (80% Xe lăn, 15% Xe đạp, 5% TFX) on a free spot at random. */
+  /** A ride at random (80% Xe lăn, 15% Xe đạp, 5% TFX): to the bench's first free spot (the field's, at random, if it's full). */
   summon(): number {
     if (!this.canSummon()) return -1;
     const free = this.freeSlots();
-    const i = free[Math.floor(this.rng() * free.length)];
+    const i = this.freeBench()[0] ?? free[Math.floor(this.rng() * free.length)];
     const c = this.cost();
     const x = this.rng();
     const lvl = x < 0.8 ? 1 : x < 0.95 ? 2 : 3;
     this.fuel -= c;
     this.calls++;
-    this.bikes[i] = this.newBike(lvl, c);
+    this.put(i, this.newBike(lvl, c));
     if (lvl === 3) this.say("✨ Gọi được TFX!");
     this.sound("coin");
     return i;
@@ -921,20 +949,20 @@ export class Game {
 
   /** A ride dragged from spot `from` and let go on spot `to`: moved, swapped or merged. */
   drop(from: number, to: number): "move" | "swap" | "merge" | null {
-    const a = this.bikes[from];
-    if (!a || from === to || this.status !== "play" || to < 0 || to >= this.bikes.length) return null;
-    const b = this.bikes[to];
+    const a = this.at(from);
+    if (!a || from === to || this.status !== "play" || to < 0 || to >= this.size) return null;
+    const b = this.at(to);
     const lock = this.busy ? MOVE_LOCK : 0;
     if (!b) {
-      this.bikes[to] = { ...a, lock };
-      this.bikes[from] = null;
+      this.put(to, { ...a, lock });
+      this.put(from, null);
       return "move";
     }
     if (b.lvl === a.lvl && a.lvl < TOP) {
       const lvl = a.lvl + 1;
-      this.bikes[to] = { ...this.newBike(lvl, a.spent + b.spent) };
+      this.put(to, { ...this.newBike(lvl, a.spent + b.spent) });
       // a gift two steps below, where the dragged one was
-      this.bikes[from] = lvl >= 3 ? this.newBike(lvl - 2, 0) : null;
+      this.put(from, lvl >= 3 ? this.newBike(lvl - 2, 0) : null);
       const gift = lvl >= 3 ? `\n🎁 Tặng thêm ${RIDES[lvl - 3].name}` : "";
       this.say(`🏍️ Lên đời ${RIDES[lvl - 1].name}!${gift}`);
       this.sound(lvl >= 5 ? "up" : "merge");
@@ -944,8 +972,8 @@ export class Game {
       // two 2 cẳng of the same stars: one more star (twice the harm), and a gift two steps below
       const nb = this.newBike(TOP, a.spent + b.spent, (a.star ?? 0) + 1, (a.exp ?? 0) + (b.exp ?? 0));
       this.starUp(nb);
-      this.bikes[to] = nb;
-      this.bikes[from] = this.newBike(TOP - 2, 0);
+      this.put(to, nb);
+      this.put(from, this.newBike(TOP - 2, 0));
       this.say(`⭐ ${RIDES[TOP - 1].name} ${nb.star} sao!\n🎁 Tặng thêm ${RIDES[TOP - 3].name}`);
       this.sound("up");
       return "merge";
@@ -955,17 +983,17 @@ export class Game {
       const before = b.star ?? 0;
       b.exp = (b.exp ?? 0) + worthOf(a);
       b.spent += a.spent;
-      this.bikes[from] = null;
+      this.put(from, null);
       this.starUp(b);
       const s = this.map.slots[to];
       const pct = Math.floor(((b.exp ?? 0) / starNeed(b.star ?? 0)) * 100);
-      this.fx.push({ k: "text", x: s.x, y: s.y - 24, text: `🍽️ ${pct}%`, c: "#fde68a", until: this.t + 0.9, from: this.t });
+      if (s) this.fx.push({ k: "text", x: s.x, y: s.y - 24, text: `🍽️ ${pct}%`, c: "#fde68a", until: this.t + 0.9, from: this.t });
       if ((b.star ?? 0) > before) this.say(`⭐ ${RIDES[TOP - 1].name} ăn no, lên ${b.star} sao!`);
       this.sound((b.star ?? 0) > before ? "up" : "merge");
       return "merge";
     }
-    this.bikes[to] = { ...a, lock };
-    this.bikes[from] = { ...b, lock };
+    this.put(to, { ...a, lock });
+    this.put(from, { ...b, lock });
     return "swap";
   }
 
@@ -980,6 +1008,7 @@ export class Game {
   /** How near each spot is to the road (the nearest point of it), worked out once. */
   private roadNear?: number[];
   private nearRoad(i: number) {
+    if (this.onBench(i)) return Infinity; // (a merge on the field over one on the bench)
     if (!this.roadNear) {
       const pts: Pt[] = [];
       for (let d = 0; d <= this.map.len; d += 6) pts.push(posAt(this.map, d));
@@ -991,7 +1020,10 @@ export class Game {
   private pair(): [number, number] | null {
     const key = (b: Bike) => (b.lvl === TOP ? TOP + (b.star ?? 0) : b.lvl);
     const by = new Map<number, number[]>();
-    this.bikes.forEach((b, i) => b && by.set(key(b), [...(by.get(key(b)) ?? []), i]));
+    for (let i = 0; i < this.size; i++) {
+      const b = this.at(i);
+      if (b) by.set(key(b), [...(by.get(key(b)) ?? []), i]);
+    }
     const k = [...by.keys()].filter((k) => by.get(k)!.length >= 2).sort((a, b) => a - b)[0];
     if (k === undefined) return null;
     const [a, b] = by
@@ -1022,7 +1054,7 @@ export class Game {
     }
     this.quiet = false;
     if (!n) return 0;
-    const top = this.bikes.reduce<Bike | null>(
+    const top = [...this.bikes, ...this.bench].reduce<Bike | null>(
       (m, b) => (b && (!m || b.lvl > m.lvl || (b.lvl === m.lvl && (b.star ?? 0) > (m.star ?? 0))) ? b : m),
       null,
     )!;
@@ -1034,15 +1066,15 @@ export class Game {
 
   /** Back half of what the ride cost. */
   sellPrice(i: number) {
-    const b = this.bikes[i];
+    const b = this.at(i);
     return b ? Math.floor(b.spent / 2) : 0;
   }
   sell(i: number) {
-    const b = this.bikes[i];
+    const b = this.at(i);
     if (!b || this.status !== "play") return 0;
     const p = this.sellPrice(i);
     this.fuel += p;
-    this.bikes[i] = null;
+    this.put(i, null);
     this.sound("sell");
     return p;
   }
@@ -1146,7 +1178,7 @@ export class Game {
     if (this.left[w] === 0) {
       // the wave dealt with: its bonus, the wheelchairs' care, and Death's ghosts back to life
       const bonus = this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10);
-      for (const b of this.bikes) if (b) b.ghost = b.doom = undefined;
+      for (const b of [...this.bikes, ...this.bench]) if (b) b.ghost = b.doom = undefined;
       this.fuel += bonus;
       const heal = Math.min(3, this.bikes.filter((b) => b?.lvl === 1).length, this.maxHp - this.hp);
       if (heal > 0) this.hp += heal;
@@ -1253,7 +1285,8 @@ export class Game {
         }
       }
     }
-    for (const b of this.bikes)
+    for (const b of [...this.bikes, ...this.bench])
+      // (one marked turns ghost on the bench too)
       if (b?.doom && b.doom <= t && !b.ghost) {
         b.ghost = t;
         this.say(`👻 ${RIDES[b.lvl - 1].name} hoá ma, đứng im tới hết đợt`);

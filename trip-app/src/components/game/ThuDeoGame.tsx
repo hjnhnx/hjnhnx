@@ -76,6 +76,8 @@ type Hud = {
   cost: number;
   can: boolean;
   merge: boolean;
+  /** The bench, as a key (to draw it again when it changes). */
+  bench: string;
   /** Real seconds till "Ghép hết" can be used again. */
   mergeWait: number;
   score: number;
@@ -803,7 +805,7 @@ function drawGame(
   ctx.textBaseline = "middle";
 
   // where a dragged ride can go
-  const dragged = drag?.moved ? g.bikes[drag.from] : null;
+  const dragged = drag?.moved ? g.at(drag.from) : null;
   if (dragged)
     slots.forEach((s, i) => {
       if (i === drag!.from) return;
@@ -1172,6 +1174,7 @@ export default function ThuDeoGame({
     cost: 10,
     can: false,
     merge: false,
+    bench: "",
     mergeWait: 0,
     score: 0,
     next: 0,
@@ -1199,6 +1202,9 @@ export default function ThuDeoGame({
   const face = useRef<HTMLImageElement | null>(null);
   const bgs = useRef(new Map<string, HTMLCanvasElement>());
   const drag = useRef<Drag | null>(null);
+  const ghost = useRef<HTMLDivElement>(null);
+  const benchCells = useRef<(HTMLDivElement | null)[]>([]);
+  const [ghostLvl, setGhostLvl] = useState(0);
   const infoRef = useRef<number | null>(null);
   const speedRef = useRef(1);
   const pausedRef = useRef(false);
@@ -1457,6 +1463,7 @@ export default function ThuDeoGame({
           cost: g.cost(),
           can: g.canSummon(),
           merge: g.canMergeAll(),
+          bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(","),
           mergeWait: Math.max(0, Math.ceil((g.mergeAllAt - g.t) / (PACE * speedRef.current))),
           score: g.score,
           next,
@@ -1469,6 +1476,7 @@ export default function ThuDeoGame({
           o.wave === h.wave &&
           o.can === h.can &&
           o.merge === h.merge &&
+          o.bench === h.bench &&
           o.mergeWait === h.mergeWait &&
           o.score === h.score &&
           o.next === h.next &&
@@ -1501,16 +1509,48 @@ export default function ThuDeoGame({
     const r = bin.current?.getBoundingClientRect();
     return !!r && e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8;
   };
+  /** The spot under a point on the screen: the field's (on the map) or the bench's, or -1. */
+  const spotAt = (cx: number, cy: number) => {
+    const g = game.current!;
+    const r = canvas.current!.getBoundingClientRect();
+    if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom)
+      return slotAt(((cx - r.left) / r.width) * W, ((cy - r.top) / r.height) * H);
+    const k = benchCells.current.findIndex((el) => {
+      const b = el?.getBoundingClientRect();
+      return !!b && cx >= b.left - 4 && cx <= b.right + 4 && cy >= b.top - 6 && cy <= b.bottom + 6;
+    });
+    return k >= 0 ? g.bikes.length + k : -1;
+  };
+  /** The ride under the finger, when off the map (on the map it is drawn there). */
+  const moveGhost = (d: Drag, cx: number, cy: number) => {
+    const el = ghost.current;
+    const r = canvas.current?.getBoundingClientRect();
+    if (!el || !r) return;
+    const off = !d.moved || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom;
+    el.style.display = d.moved && off ? "block" : "none";
+    el.style.transform = `translate(${cx - 26}px, ${cy - 46}px)`;
+  };
+  // (on the whole screen: a drag may start on the bench and end on the map, or the other way)
   const onDown = (e: React.PointerEvent) => {
     const g = game.current;
     if (!g || paused || g.status !== "play") return;
+    const el = e.target as HTMLElement;
+    let i = -1;
+    if (el === canvas.current) {
+      const { x, y } = toLogical(e);
+      if (g.tapCan(x, y)) return;
+      i = slotAt(x, y);
+      if (i < 0 || !g.at(i)) return setInfo(null);
+    } else {
+      const cell = el.closest<HTMLElement>("[data-bench]");
+      if (!cell) return;
+      i = g.bikes.length + Number(cell.dataset.bench);
+      if (!g.at(i)) return setInfo(null);
+    }
     const { x, y } = toLogical(e);
-    if (g.tapCan(x, y)) return;
-    const i = slotAt(x, y);
-    if (i >= 0 && g.bikes[i]) {
-      drag.current = { from: i, x, y, sx: e.clientX, sy: e.clientY, moved: false, overBin: false };
-      canvas.current!.setPointerCapture(e.pointerId);
-    } else setInfo(null);
+    drag.current = { from: i, x, y, sx: e.clientX, sy: e.clientY, moved: false, overBin: false };
+    setGhostLvl(g.at(i)!.lvl);
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -1523,16 +1563,21 @@ export default function ThuDeoGame({
       setDragging(true);
       setInfo(null);
     }
+    moveGhost(d, e.clientX, e.clientY);
     if (d.moved) {
       const o = overTheBin(e);
       if (o !== d.overBin) setOverBin((d.overBin = o));
     }
   };
-  const onUp = (e: React.PointerEvent) => {
-    const d = drag.current;
+  const endDrag = () => {
     drag.current = null;
     setDragging(false);
     setOverBin(false);
+    if (ghost.current) ghost.current.style.display = "none";
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    endDrag();
     const g = game.current;
     if (!d || !g) return;
     if (!d.moved) {
@@ -1544,15 +1589,15 @@ export default function ThuDeoGame({
       if (p) flash(`💰 Bán được ${p} ⛽`);
       return;
     }
-    const { x, y } = toLogical(e);
-    const to = slotAt(x, y);
+    const to = spotAt(e.clientX, e.clientY);
     if (to >= 0) g.drop(d.from, to);
   };
 
   const summon = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (g.summon() < 0) flash(g.freeSlots().length ? "Không đủ xăng ⛽" : "Bãi đã kín chỗ: ghép hoặc bán bớt xe");
+    if (g.summon() < 0)
+      flash(g.freeSlots().length || g.freeBench().length ? "Không đủ xăng ⛽" : "Bãi và hàng chờ đã kín: ghép hoặc bán bớt xe");
   };
 
   const mergeAll = () => {
@@ -1595,10 +1640,10 @@ export default function ThuDeoGame({
   const maxSpeed = level.endless ? 3 : 2; // (the endless road may run ×3)
   const shownSpeed = Math.min(speed, maxSpeed);
   const g = game.current;
-  const infoBike = info !== null && g ? g.bikes[info] : null;
+  const infoBike = info !== null && g ? g.at(info) : null;
   const total = totalOf(progress);
   const starsAll = progress.stars.reduce((a, b) => a + b, 0);
-  const width = { maxWidth: `min(28rem, calc((100dvh - 8.5rem) * ${W} / ${H}))` };
+  const width = { maxWidth: `min(28rem, calc((100dvh - 12.5rem) * ${W} / ${H}))` };
 
   // ---------- the map of levels ----------
   if (screen === "menu")
@@ -1699,7 +1744,8 @@ export default function ThuDeoGame({
               Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
             </li>
             <li>
-              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX.
+              <b>Gọi xe</b> tốn xăng (10, mỗi lần sau đắt thêm 1, tối đa 30): ra ngẫu nhiên 80% xe lăn, 15% xe đạp, 5% TFX. Xe mới vào{" "}
+              <b>hàng chờ</b> 5 ô dưới nút (hàng chờ đầy thì ra thẳng bãi); xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Bấm <b>⏫ Ghép hết</b> (tốn{" "}
@@ -1761,7 +1807,25 @@ export default function ThuDeoGame({
   const line = lines.list[lines.i];
   const who = line ? SPEAKERS[line[0]] : null;
   return (
-    <div className="fixed inset-0 z-[60] flex touch-none select-none flex-col items-center justify-center gap-2 bg-bg px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <div
+      className="fixed inset-0 z-[60] flex touch-none select-none flex-col items-center justify-center gap-2 bg-bg px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]"
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={endDrag}
+    >
+      {/* the ride under the finger, off the map */}
+      <div
+        ref={ghost}
+        className="pointer-events-none fixed left-0 top-0 z-30 hidden h-11 w-[52px] rounded-xl bg-surface/90 ring-2 ring-gold"
+      >
+        {ghostLvl > 0 && thumbUrls[ghostLvl - 1] && (
+          <span
+            className="block h-full w-full bg-contain bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${thumbUrls[ghostLvl - 1]})` }}
+          />
+        )}
+      </div>
       <div className="flex w-full items-center gap-2 text-sm" style={width}>
         <p className="flex-1 truncate font-semibold text-ink">{level.endless ? `♾️ ${level.name}` : `Màn ${level.n}: ${level.name}`}</p>
         {screen === "play" && (
@@ -1784,13 +1848,6 @@ export default function ThuDeoGame({
           ref={canvas}
           className="block w-full touch-none rounded-2xl ring-1 ring-line"
           style={{ aspectRatio: `${W} / ${H}`, background: "#1e3b2c" }}
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={() => {
-            drag.current = null;
-            setDragging(false);
-          }}
         />
 
         {toast && screen === "play" && (
@@ -1811,7 +1868,7 @@ export default function ThuDeoGame({
         {infoBike && screen === "play" && !paused && (
           <div
             className={`absolute inset-x-2 z-10 flex items-center gap-2 rounded-xl bg-surface/95 p-2 ring-1 ring-line ${
-              g && info !== null && g.map.slots[info].y > H / 2 ? "top-2" : "bottom-2"
+              g && info !== null && (g.onBench(info) || g.map.slots[info].y > H / 2) ? "top-2" : "bottom-2"
             }`}
           >
             {thumbUrls[infoBike.lvl - 1] && (
@@ -1823,6 +1880,7 @@ export default function ThuDeoGame({
             <div className="min-w-0 flex-1 text-xs leading-snug">
               <p className="font-bold text-ink">
                 {RIDES[infoBike.lvl - 1].name} · bậc {infoBike.lvl}
+                {info !== null && g?.onBench(info) && <span className="font-normal text-gold"> · đang chờ, chưa đánh</span>}
                 {infoBike.star ? ` · ${infoBike.star} sao` : ""}
                 {infoBike.lvl === TOP && ` · no ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}% tới sao tiếp`}
               </p>
@@ -2048,6 +2106,48 @@ export default function ThuDeoGame({
           >
             ×{shownSpeed}
           </button>
+        </div>
+      )}
+      {screen === "play" && g && (
+        <div className="grid w-full grid-cols-5 gap-1.5" style={width} aria-label="Hàng chờ">
+          {g.bench.map((b, k) => {
+            const lifted = dragging && drag.current?.from === g.bikes.length + k;
+            return (
+              <div
+                key={k}
+                data-bench={k}
+                ref={(el) => {
+                  benchCells.current[k] = el;
+                }}
+                className={`relative flex h-14 flex-col items-center justify-end overflow-hidden rounded-xl pb-0.5 ring-1 ${
+                  info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : "ring-line"
+                } ${b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
+              >
+                {b ? (
+                  <>
+                    {thumbUrls[b.lvl - 1] && (
+                      <span
+                        className="pointer-events-none absolute inset-x-1 top-0.5 bottom-3.5 bg-contain bg-center bg-no-repeat"
+                        style={{ backgroundImage: `url(${thumbUrls[b.lvl - 1]})` }}
+                      />
+                    )}
+                    <span
+                      className="pointer-events-none relative w-full truncate px-0.5 text-center text-[9px] font-bold leading-tight"
+                      style={{ color: RIDES[b.lvl - 1].fg, background: RIDES[b.lvl - 1].bg }}
+                    >
+                      {RIDES[b.lvl - 1].name}
+                      {b.star ? ` ★${b.star}` : ""}
+                    </span>
+                    {(b.doom || b.ghost) && (
+                      <span className="pointer-events-none absolute right-0.5 top-0 text-xs">{b.ghost ? "👻" : "💀"}</span>
+                    )}
+                  </>
+                ) : (
+                  <span className="pointer-events-none mb-4 text-[10px] text-dim">chờ</span>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
