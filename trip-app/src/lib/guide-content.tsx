@@ -518,21 +518,23 @@ export const MEMBER: Section[] = [
             ⏩ Vào luôn để bỏ qua); lều còn từ 18 máu được 3 sao, từ 10 máu 2 sao. Trùm cuối màn 20 giữ bí mật tới khi gặp, có 3 giai đoạn
             (gọi đồng bọn, dỗi thì tàng hình và đấm choáng xe, lên xe thì chạy nhanh và uống trà sữa hồi máu). Qua màn 20 mở Đèo vô tận{" "}
             <B>🛒 Chợ xe</B>: quái tới mãi, cứ 10 đợt một trùm, lều chỉ 1 máu (lọt 1 con là thua), được tua nhanh ×3, ×4; bảng xếp hạng của
-            Thủ Đèo tính theo kill ở đây (mỗi quái 1, mỗi trùm 10). Qua đợt 100 thì phi đội 5 máy bay bay hình chữ V tới ném bom nổ tung mọi
-            xe trên bãi lẫn hàng chờ, mỗi xe được cộng kill bằng giá trị của nó (giá × số chiếc), rồi ván kết thúc. Ở Chợ xe không gọi xe,
-            không kéo ghép; chợ có 5 thẻ xe, roll 2 xăng, giá xe 1–5 xăng theo bậc (xe càng mạnh càng hiếm, chợ càng cấp cao càng dễ ra).
-            Mua đủ 3 chiếc giống nhau là tự lên 1 sao (kể cả xe đang trên bãi, đang đánh cũng được), tối đa 3 sao (xe đã 3 sao thì chợ ra ít
-            đi một nửa; thẻ là chiếc thứ 9, mua vào thành 3 sao, sẽ nhấp nháy để khỏi bỏ lỡ). Tầm bắn theo sao: 1 sao chỉ tới con đường sát
-            ô, 2 sao bắn qua 2 con đường, 3 sao cả bản đồ (Exciter và 2 cẳng luôn bắn cả bản đồ; mỗi cú nảy của Exciter có 20% làm quái
-            choáng 0,8 giây). Xe 5 xăng lên sao mạnh vọt: 2 sao gánh đội tới khoảng đợt 50, 3 sao tới khoảng đợt 80. Chợ cấp 7 mới bắt đầu
-            ra xe 5 xăng (1%), cấp 8 là 2%, cấp 9 là 4%. Kho chỉ có 8 chiếc 2 cẳng: ghép được Exciter 3 sao thì được tặng thêm 1 mảnh 2 cẳng
-            (ngoài kho), nên muốn có Máy cày phải có Exciter 3 sao trước; 2 cẳng 3 sao hoá Máy cày (thành tựu nông dân), bom của nó không nổ
-            xe mình. Bấm nâng chợ là lên 1 cấp (4, 6, 10, 16, 48, 90, 160, 250 xăng): tỉ lệ ra xe xịn cao hơn và bãi chứa thêm xe (3 xe ở
-            cấp 1, 15 xe ở cấp 9). Xăng chỉ có khi qua đợt (6, tăng dần tới 15), hạ trùm (+5) và can xăng (+1); bán xe hoàn đủ tiền. Thần
-            Chết chỉ đánh dấu 1 lần (1 xe từ Rebel 300 trở xuống). Hàng chờ 7 ô, lều 1 máu. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng
-            bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau
-            chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau
-            đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
+            Thủ Đèo tính theo điểm ở đây (muỗi 25, gà 50, chó 75, sương mù 200, gió lốc và hồn ma 250, trâu 300, xe ben 400, trùm con của
+            Kim Anh 500; trùm Mèo 10.000, Đèn Đỏ và Thần Chết 15.000, Kim Anh 30.000; đi hết 100 đợt được chừng 800–950 nghìn điểm). Qua đợt
+            100 thì phi đội 5 máy bay bay hình chữ V tới ném bom nổ tung mọi xe trên bãi lẫn hàng chờ, mỗi xe được cộng điểm bằng giá trị
+            của nó (giá × số chiếc) × 300, rồi ván kết thúc. Ở Chợ xe không gọi xe, không kéo ghép; chợ có 5 thẻ xe, roll 2 xăng, giá xe 1–5
+            xăng theo bậc (xe càng mạnh càng hiếm, chợ càng cấp cao càng dễ ra). Mua đủ 3 chiếc giống nhau là tự lên 1 sao (kể cả xe đang
+            trên bãi, đang đánh cũng được), tối đa 3 sao (xe đã 3 sao thì chợ ra ít đi một nửa; thẻ là chiếc thứ 9, mua vào thành 3 sao, sẽ
+            nhấp nháy để khỏi bỏ lỡ). Tầm bắn theo sao: 1 sao chỉ tới con đường sát ô, 2 sao bắn qua 2 con đường, 3 sao cả bản đồ (Exciter
+            và 2 cẳng luôn bắn cả bản đồ; mỗi cú nảy của Exciter có 20% làm quái choáng 0,8 giây; Z1000 tăng tốc bắn cho các ô liền kề 20%,
+            25%, 30% theo 1, 2, 3 sao). Xe 5 xăng lên sao mạnh vọt: 2 sao gánh đội tới khoảng đợt 50, 3 sao tới khoảng đợt 80. Chợ cấp 7 mới
+            bắt đầu ra xe 5 xăng (1%), cấp 8 là 2%, cấp 9 là 4%. Kho chỉ có 8 chiếc 2 cẳng: ghép được Exciter 3 sao thì được tặng thêm 1
+            mảnh 2 cẳng (ngoài kho), nên muốn có Máy cày phải có Exciter 3 sao trước; 2 cẳng 3 sao hoá Máy cày (thành tựu nông dân), bom của
+            nó không nổ xe mình. Bấm nâng chợ là lên 1 cấp (4, 6, 10, 16, 48, 90, 160, 250 xăng): tỉ lệ ra xe xịn cao hơn và bãi chứa thêm
+            xe (3 xe ở cấp 1, 15 xe ở cấp 9). Xăng chỉ có khi qua đợt (6, tăng dần tới 15, cộng lãi: mỗi 20 xăng đang giữ được thêm 1), hạ
+            trùm (+5) và can xăng (+1); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 lần (1 xe từ Rebel 300 trở xuống). Hàng chờ 7 ô, lều 1
+            máu. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000,
+            trùm cuối 5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở
+            màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua

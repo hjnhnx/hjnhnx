@@ -22,6 +22,7 @@ import {
   SHOP,
   SHOP_ODDS,
   SHOP_TIER,
+  POINTS_MAX,
   ENDLESS_END,
   damageOf,
   BENCH,
@@ -1450,6 +1451,28 @@ function drawGame(
       ctx.fill();
     });
 
+  // the Z1000's neighbours (they shoot 25% faster): lit, round each one on the field, and round where one being dragged would go
+  const lit = new Set<number>();
+  const around = (k: number) =>
+    slots.forEach((o, j) => j !== k && Math.abs(o.r - slots[k].r) + Math.abs(o.c - slots[k].c) === 1 && lit.add(j));
+  g.bikes.forEach((b, i) => b?.lvl === 9 && !b.ghost && !(dragged && drag!.from === i) && around(i));
+  if (dragged?.lvl === 9) {
+    const near = slots.reduce(
+      (m, o, j) => (Math.hypot(o.x - drag!.x, o.y - drag!.y) < Math.hypot(slots[m].x - drag!.x, slots[m].y - drag!.y) ? j : m),
+      0,
+    );
+    if (Math.hypot(slots[near].x - drag!.x, slots[near].y - drag!.y) < 45) around(near);
+  }
+  for (const j of lit) {
+    const o = slots[j];
+    roundRect(ctx, o.x - 26, o.y - 23, 52, 46, 10);
+    ctx.fillStyle = "rgba(134,239,172,0.22)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(134,239,172,0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
   // the rides
   g.bikes.forEach((b, i) => {
     if (!b) return;
@@ -2110,7 +2133,7 @@ export default function ThuDeoGame({
       const p = { ...progressRef.current, snap: undefined };
       let best = false;
       if (g.level.endless) {
-        const held = g.score;
+        const held = Math.min(POINTS_MAX, g.score);
         best = held > (p.killsCho ?? 0);
         if (best) {
           p.killsCho = held;
@@ -2118,7 +2141,7 @@ export default function ThuDeoGame({
         }
         store(p);
         keepBk();
-        setEnd({ win, hp: g.hp, wave: g.wave, best, score: g.score, bk: g.bk, raid: win ? g.raidBonus : undefined, farmer: g.farmer });
+        setEnd({ win, hp: g.hp, wave: g.wave, best, score: held, bk: g.bk, raid: win ? g.raidBonus : undefined, farmer: g.farmer });
         sound(win ? "win" : "lose");
         setScreen("end");
         if (best && held > 0 && !guest) {
@@ -2578,7 +2601,7 @@ export default function ThuDeoGame({
             <span className="block text-sm font-bold text-gold">♾️ Đèo vô tận: Chợ xe</span>
             <span className="block text-xs text-dim">
               {unlocked(SHOP_LEVEL.n)
-                ? `Mua xe ở chợ, 3 chiếc giống nhau lên 1 sao. Lều 1 máu. Kỷ lục: ${progress.killsCho ? `${progress.killsCho.toLocaleString("vi-VN")} kill` : "chưa có"}`
+                ? `Mua xe ở chợ, 3 chiếc giống nhau lên 1 sao. Lều 1 máu, hạ quái tính điểm. Kỷ lục: ${progress.killsCho ? `${progress.killsCho.toLocaleString("vi-VN")} điểm` : "chưa có"}`
                 : "Mở sau khi qua màn 20"}
             </span>
           </span>
@@ -2601,16 +2624,18 @@ export default function ThuDeoGame({
               {SHOP.cards} thẻ xe, roll {SHOP.roll}⛽; giá xe 1–5⛽ theo bậc chợ (xe càng mạnh càng hiếm). Mua đủ 3 chiếc giống nhau là tự
               lên 1 sao (cả xe đang trên bãi), tối đa ★3 (9 chiếc; xe đã ★3 thì chợ ra ít đi một nửa; thẻ là chiếc thứ 9 sẽ nhấp nháy ★3!).
               Tầm bắn theo sao: ★1 chỉ tới đường sát ô, ★2 bắn qua 2 đường, ★3 cả bản đồ (Exciter và 2 cẳng luôn cả bản đồ; mỗi cú nảy của
-              Exciter có 20% làm choáng 0,8 giây); xe 5⛽ lên sao mạnh vọt (★2 gánh tới khoảng đợt 50, ★3 tới khoảng đợt 80). 2 cẳng ★3 hoá
-              Máy cày (🏆 Thành tựu nông dân, bom không nổ xe mình); kho chỉ có 8 chiếc 2 cẳng, chiếc thứ 9 là quà khi ghép được Exciter ★3.
-              Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 15 xe). Xăng chỉ có khi
-              qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
+              Exciter có 20% làm choáng 0,8 giây; Z1000 tăng tốc bắn ô liền kề 20% / 25% / 30% theo ★1 / ★2 / ★3, các ô đó sáng xanh); xe
+              5⛽ lên sao mạnh vọt (★2 gánh tới khoảng đợt 50, ★3 tới khoảng đợt 80). 2 cẳng ★3 hoá Máy cày (🏆 Thành tựu nông dân, bom
+              không nổ xe mình); kho chỉ có 8 chiếc 2 cẳng, chiếc thứ 9 là quà khi ghép được Exciter ★3. Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra
+              xe cấp cao hơn và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 15 xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽,
+              cộng lãi: mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽), hạ trùm (+
               {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 xe (1 lần). Hàng chờ {SHOP.bench} ô,
-              lều 1 máu; bảng xếp hạng Thủ Đèo tính theo kill ở đây (quái 1, trùm 10).
+              lều 1 máu; bảng xếp hạng Thủ Đèo tính theo điểm ở đây: muỗi 25, gà 50, chó 75, sương mù 200, gió lốc và hồn ma 250, trâu 300,
+              xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Đèn Đỏ và Thần Chết 15.000, Kim Anh 30.000.
             </li>
             <li>
-              Chợ xe qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng kill bằng giá trị
-              của nó (giá × số chiếc), rồi kết thúc.
+              Chợ xe qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng điểm bằng giá trị
+              của nó (giá × số chiếc) × 300, rồi kết thúc.
             </li>
             <li>
               <b>Triệu hồi</b>: mỗi lần bấm gọi kín các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau
@@ -2707,7 +2732,7 @@ export default function ThuDeoGame({
         {screen === "play" && (
           <>
             <span className="font-bold tabular-nums text-ember">❤️ {hud.hp}</span>
-            {level.endless && <span className="font-bold tabular-nums text-gold">💀 {hud.score}</span>}
+            {level.endless && <span className="font-bold tabular-nums text-gold">🏆 {hud.score.toLocaleString("vi-VN")}</span>}
             <span className="tabular-nums text-dim">
               Đợt {Math.max(1, hud.wave)}
               {level.endless ? "" : `/${WAVES}`}
@@ -2817,6 +2842,7 @@ export default function ThuDeoGame({
               <p className="text-ink/85">
                 <b>{rideOf(infoBike).skill}:</b> {rideOf(infoBike).info}
                 {infoBike.shop && infoBike.lvl === TOP - 1 && " Mỗi cú nảy có 20% làm choáng 0,8 giây."}
+                {infoBike.shop && infoBike.lvl === 9 && ` Ở Chợ xe: +${[20, 25, 30][infoBike.star ?? 0]}% (★1 20%, ★2 25%, ★3 30%).`}
               </p>
             </div>
             {info !== null && !level.shop && (
@@ -2900,7 +2926,7 @@ export default function ThuDeoGame({
               </Button>
               {level.endless && (
                 <Button variant="secondary" className="w-full" onClick={stopRun}>
-                  🏁 Dừng và lưu kết quả ({hud.score.toLocaleString("vi-VN")} kill)
+                  🏁 Dừng và lưu kết quả ({hud.score.toLocaleString("vi-VN")} điểm)
                 </Button>
               )}
             </div>
@@ -2928,7 +2954,7 @@ export default function ThuDeoGame({
                   ) : (
                     <p className="text-3xl">♾️⛺</p>
                   )}
-                  <p className="text-xl font-black text-gold">{(end.score ?? 0).toLocaleString("vi-VN")} kill</p>
+                  <p className="text-xl font-black text-gold">{(end.score ?? 0).toLocaleString("vi-VN")} điểm</p>
                   {end.raid !== undefined && (
                     <p className="text-sm text-dim">
                       Đánh quái {((end.score ?? 0) - end.raid).toLocaleString("vi-VN")} · ✈️ bom nổ xe +{end.raid.toLocaleString("vi-VN")}
@@ -2938,7 +2964,7 @@ export default function ThuDeoGame({
                     {end.raid !== undefined ? `🏁 Vượt qua cả ${ENDLESS_END} đợt!` : `Tới đợt ${end.wave}`}
                   </p>
                   <p className="text-sm text-dim">
-                    {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${(progress.killsCho ?? 0).toLocaleString("vi-VN")} kill`}
+                    {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${(progress.killsCho ?? 0).toLocaleString("vi-VN")} điểm`}
                     {guest && " (lưu trên máy này)"}
                   </p>
                 </>
@@ -3136,12 +3162,18 @@ export default function ThuDeoGame({
               const have = mine.filter((b) => !b!.star).length;
               // the 9th: bought, it makes a ★3 (two ★2 and two ★1 already) — it flashes, not to be missed
               const ninth = have >= 2 && mine.filter((b) => b!.star === 1).length >= 2;
+              // the third: bought, it makes a ★2 — a softer hint, the same way
+              const third = !ninth && have >= 2;
               return (
                 <button
                   key={k}
                   onClick={() => buyCard(k)}
                   className={`relative flex h-[4.25rem] flex-1 flex-col items-center justify-end overflow-hidden rounded-lg ring-2 ${
-                    ninth ? "animate-pulse bg-gold/35 shadow-[0_0_14px_rgba(250,204,21,0.9)]" : "bg-surface"
+                    ninth
+                      ? "animate-pulse bg-gold/35 shadow-[0_0_14px_rgba(250,204,21,0.9)]"
+                      : third
+                        ? "bg-gold/15 shadow-[0_0_6px_rgba(250,204,21,0.45)]"
+                        : "bg-surface"
                   } ${g.fuel < tier && !ninth ? "opacity-45" : ""}`}
                   style={{ ["--tw-ring-color" as string]: TIER_COLOUR[tier - 1] }}
                 >
@@ -3153,6 +3185,8 @@ export default function ThuDeoGame({
                   )}
                   {ninth ? (
                     <span className="absolute inset-x-0 top-0 bg-gold text-center text-[8px] font-black text-bg">★3!</span>
+                  ) : third ? (
+                    <span className="absolute inset-x-0 top-0 bg-gold/40 text-center text-[8px] font-bold text-ink">★2</span>
                   ) : (
                     have > 0 && (
                       <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[8px] font-bold text-gold">{have}/3</span>

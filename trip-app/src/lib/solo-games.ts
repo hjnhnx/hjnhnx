@@ -101,13 +101,13 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     icon: "🏕️",
     url: "/game/thu-deo",
     pitch: "Thủ thành 20 màn có cốt truyện: gọi xe, ghép lên đời, giữ lều trại qua đêm trên đèo. Trùm cuối là… bí mật!",
-    maxPerSecond: 60, // (the endless road's kills: under it)
+    maxPerSecond: 1500, // (the endless road's points: a whole run at ×4 makes about 500 a second)
     slack: 3500,
     variants: { cho: "🛒 Chợ xe", votan: "♾️ Đèo vô tận (cũ)", man: "Tiến độ 20 màn" },
     apart: ["man", "votan"], // (the old endless road's records: kept, not shown)
     hidden: ["man", "votan"],
     modes: "🛒 Chợ xe",
-    units: { "": "kill", cho: "kill", votan: "kill" },
+    units: { "": "điểm", cho: "điểm", votan: "kill" },
   },
 };
 

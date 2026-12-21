@@ -208,8 +208,11 @@ export const SHOP_ODDS = [
 export const SHOP_UP = [4, 6, 10, 16, 48, 90, 160, 250];
 /** How many rides may be on the field, by the shop's level. */
 export const SHOP_CAP = [3, 5, 6, 8, 9, 11, 12, 14, 15];
-/** `roll`: a new shop; `cards`: in it; `bench`: its spots; `start`: the fuel to start with; `boss`: a boss taken down pays; `can`: a fuel can holds. */
-export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1 };
+/**
+ * `roll`: a new shop; `cards`: in it; `bench`: its spots; `start`: the fuel to start with; `boss`: a boss taken down pays;
+ * `can`: a fuel can holds; `interestPer`: a wave dealt with pays 1 more for each this much fuel kept (`interestMax` at most).
+ */
+export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1, interestPer: 20, interestMax: Infinity };
 /** A wave dealt with pays this (it grows a little, then stops). */
 export const SHOP_INCOME = { base: 6, every: 4, cap: 15 };
 export const shopIncome = (w: number) => Math.min(SHOP_INCOME.cap, SHOP_INCOME.base + Math.floor(w / SHOP_INCOME.every));
@@ -239,6 +242,31 @@ const SHOP_DPS = [1, 1.1, 1.2, 1.8, 2, 2, 3.2, 2.6, 3.6, 5, 2.4, 5.5, 6.5];
  * whole map. The Exciter and the 2 cẳng (and the tractor) reach the whole map at any star.
  */
 export const SHOP_RANGE = [70, 170, ALL];
+/**
+ * The endless road's points: a foe's by its kind (tougher, more), Kim Anh's helpers SHOP_POINTS_MINI; the bombers past
+ * wave 100 pay SHOP_POINTS_RIDE a ride's worth (its price × its copies). All 100 waves come to about 820 000, the bombs
+ * to 130 000 at most: under a million (the boards' cap).
+ */
+export const SHOP_POINTS: Record<FoeKind, number> = {
+  muoi: 25,
+  ga: 50,
+  cho: 75,
+  suong: 200,
+  gio: 250,
+  ma: 250,
+  trau: 300,
+  xeben: 400,
+  cat: 10000,
+  den: 15000,
+  chet: 15000,
+  kimanh: 30000,
+};
+export const SHOP_POINTS_MINI = 500;
+export const SHOP_POINTS_RIDE = 300;
+/** The most points a run can send (the boards' cap). */
+export const POINTS_MAX = 1_000_000;
+/** A Z1000's neighbours shoot this much faster, by its stars (the shop road's). */
+export const Z_BOOST = [1.2, 1.25, 1.3];
 /** How far a ride shoots (the shop road's: by its stars). */
 export const rangeOf = (b: { lvl: number; star?: number; shop?: boolean }) =>
   !b.shop ? RIDES[b.lvl - 1].range : b.lvl >= TOP - 1 ? ALL : SHOP_RANGE[b.star ?? 0];
@@ -975,7 +1003,7 @@ export class Game {
   /** Bá khí the 2 cẳng picked up this run (only when `lootBk`: a logged-in player's). */
   bk = 0;
   lootBk = false;
-  /** The endless road's points: 1 a foe, 10 a boss. */
+  /** The endless road's points (see SHOP_POINTS). */
   score = 0;
   calls = 0;
   wave = 0; // started
@@ -1536,7 +1564,7 @@ export class Game {
         for (let i = 0; i < this.size; i++) {
           const b = this.at(i);
           if (!b) continue;
-          bonus += rankOf(b);
+          bonus += rankOf(b) * (b.shop ? SHOP_POINTS_RIDE : 1);
           this.put(i, null);
           const sl = this.map.slots[i];
           if (sl) this.fx.push({ k: "text", x: sl.x, y: sl.y, text: "💥", c: "#f97316", until: now + 1.2, from: now });
@@ -1645,7 +1673,9 @@ export class Game {
     this.left[w]--;
     if (this.left[w] === 0) {
       // the wave dealt with: its bonus, the wheelchairs' care, and Death's ghosts back to life
-      const bonus = this.level.shop ? shopIncome(w) : this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10);
+      // (the shop road: and interest, on the fuel kept)
+      const interest = this.level.shop ? Math.min(SHOP.interestMax, Math.floor(this.fuel / SHOP.interestPer)) : 0;
+      const bonus = (this.level.shop ? shopIncome(w) : this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10)) + interest;
       // (the shop road: a new shop on the house, unless it's kept)
       if (this.level.shop && !this.shopLocked && this.raid === null) this.refill();
       for (const b of [...this.bikes, ...this.bench]) if (b) b.ghost = b.doom = undefined;
@@ -1657,7 +1687,7 @@ export class Game {
         k: "text",
         x: tx + 10,
         y: ty - 26,
-        text: `+${bonus} ⛽${heal > 0 ? ` +${heal}❤️` : ""}`,
+        text: `+${bonus} ⛽${interest ? ` (lãi ${interest})` : ""}${heal > 0 ? ` +${heal}❤️` : ""}`,
         c: "#facc15",
         until: this.t + 1.4,
         from: this.t,
@@ -1668,7 +1698,7 @@ export class Game {
   private kill(f: Foe, mud: boolean) {
     if (f.dead) return;
     this.kills++;
-    this.score += FOES[f.kind].boss && !f.mini ? 10 : 1;
+    this.score += this.level.shop ? (f.mini ? SHOP_POINTS_MINI : SHOP_POINTS[f.kind]) : FOES[f.kind].boss && !f.mini ? 10 : 1;
     if (this.level.shop) {
       if (FOES[f.kind].boss && !f.mini) this.fuel += SHOP.boss;
     } else this.fuel += this.gain(FOES[f.kind].reward);
@@ -2022,8 +2052,13 @@ export class Game {
       // how fast: the TFX's bursts, a Z1000 next door
       let rate = bikeRate(b);
       if (b.lvl === 3 && b.sk % 10 >= 8) rate *= 2;
-      const zNext = this.bikes.some((o, j) => o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1);
-      if (zNext) rate *= 1.25;
+      // (a Z1000 next door: 25% faster; on the shop road by its stars, the best of them if more than one)
+      let zBoost = 1;
+      this.bikes.forEach((o, j) => {
+        if (o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1)
+          zBoost = Math.max(zBoost, o.shop ? Z_BOOST[o.star ?? 0] : 1.25);
+      });
+      rate *= zBoost;
       if (this.light === "green") rate *= 2;
       b.cd -= dt * rate;
       if (b.cd > 0) return;
