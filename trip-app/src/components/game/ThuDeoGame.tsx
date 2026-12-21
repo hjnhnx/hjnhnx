@@ -998,12 +998,33 @@ function drawFog(ctx: CanvasRenderingContext2D, t: number, id: number) {
 }
 
 /** A level's foes, all its waves together: how many of each, and its boss. */
+/** The endless road's bosses, in turn (one every 10 waves). */
+const ENDLESS_BOSSES: FoeKind[] = ["cat", "den", "chet", "kimanh"];
+const armies = new Map<number, { rows: (readonly [FoeKind, number])[]; boss?: FoeKind }>();
+/**
+ * A level's army, worked out once: how many of each kind over its waves (the endless road: its kinds only, as many as
+ * it has no end; its waves are as full past wave 14, only tougher), and its boss.
+ */
 function armyOf(level: LevelDef) {
+  const had = armies.get(level.n);
+  if (had) return had;
   const count = new Map<FoeKind, number>();
-  for (let w = 1; w <= WAVES; w++)
+  for (let w = 1; w <= (level.endless ? 20 : WAVES); w++)
     for (const sp of waveOf(level, w)) if (!FOES[sp.kind].boss) count.set(sp.kind, (count.get(sp.kind) ?? 0) + 1);
   const order: FoeKind[] = ["ga", "cho", "muoi", "trau", "suong", "xeben", "gio"];
-  return { rows: order.filter((k) => count.has(k)).map((k) => [k, count.get(k)!] as const), boss: level.endless ? undefined : level.boss };
+  const army = {
+    rows: order.filter((k) => count.has(k)).map((k) => [k, count.get(k)!] as const),
+    boss: level.endless ? undefined : level.boss,
+  };
+  armies.set(level.n, army);
+  return army;
+}
+/** A boss, standing (the army's). */
+function drawBossAt(ctx: CanvasRenderingContext2D, boss: FoeKind, t: number, face: HTMLImageElement | null) {
+  if (boss === "den") drawLight(ctx, 0, 0, t, ["green", "yellow", "red"][Math.floor(t / 1.2) % 3], false);
+  else if (boss === "chet") drawDeath(ctx, 0, 0, t, false, false);
+  else if (boss === "kimanh") drawBossKA(ctx, t, 1, true, false, false, face);
+  else drawCat(ctx, 0, 0, t, false, false, false);
 }
 
 /**
@@ -1021,10 +1042,14 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
   ctx.fillText(level.endless ? "♾️ Đèo vô tận: quái tới mãi" : `Màn ${level.n}: ${level.name}`, W / 2, 24);
   ctx.fillStyle = "#e5e7eb";
   ctx.font = "11px sans-serif";
-  ctx.fillText(level.endless ? "Cứ 10 đợt một trùm" : `Đội quân ${WAVES} đợt sắp kéo tới lều`, W / 2, 42);
+  ctx.fillText(
+    level.endless ? `${ENDLESS_END} đợt, quái mỗi đợt một trâu hơn, cứ 10 đợt một trùm` : `Đội quân ${WAVES} đợt sắp kéo tới lều`,
+    W / 2,
+    42,
+  );
   const { rows, boss } = armyOf(level);
   const top = 72;
-  const step = Math.min(46, (boss ? 268 : 370) / Math.max(1, rows.length)); // (the bottom: the boss, then the button)
+  const step = Math.min(46, (boss || level.endless ? 268 : 370) / Math.max(1, rows.length)); // (the bottom: the boss, then the button)
   rows.forEach(([kind, n], r) => {
     const y = top + r * step + step / 2;
     const shown = Math.min(n, kind === "muoi" ? 10 : 8);
@@ -1043,7 +1068,7 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
     ctx.textAlign = "right";
     ctx.fillStyle = "#fff";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(`${spec.name} ×${n}`, W - 10, y - 9);
+    ctx.fillText(level.endless ? spec.name : `${spec.name} ×${n}`, W - 10, y - 9);
     ctx.textAlign = "center";
   });
   if (boss) {
@@ -1056,14 +1081,29 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
     ctx.save();
     ctx.translate(W / 2, by);
     ctx.scale(1.7, 1.7);
-    if (boss === "den") drawLight(ctx, 0, 0, t, ["green", "yellow", "red"][Math.floor(t / 1.2) % 3], false);
-    else if (boss === "chet") drawDeath(ctx, 0, 0, t, false, false);
-    else if (boss === "kimanh") drawBossKA(ctx, t, 1, true, false, false, face);
-    else drawCat(ctx, 0, 0, t, false, false, false);
+    drawBossAt(ctx, boss, t, face);
     ctx.restore();
     ctx.fillStyle = "#fecaca";
     ctx.font = "bold 13px sans-serif";
     ctx.fillText(`⚠️ Trùm: ${FOES[boss].name}`, W / 2, H - 80);
+  }
+  // the endless road: its four bosses, in turn
+  if (level.endless) {
+    const by = H - 122;
+    ENDLESS_BOSSES.forEach((k, i) => {
+      const x = W / 2 + (i - 1.5) * 82;
+      ctx.save();
+      ctx.translate(x, by);
+      ctx.scale(k === "kimanh" ? 1.7 : 0.95, k === "kimanh" ? 1.7 : 0.95); // (she is drawn small: a rider)
+      drawBossAt(ctx, k, t, face);
+      ctx.restore();
+      ctx.fillStyle = "#fecaca";
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillText(FOES[k].name, x, by + 42);
+      ctx.fillStyle = "#e5e7eb";
+      ctx.font = "9px sans-serif";
+      ctx.fillText(`đợt ${(i + 1) * 10}, ${(i + 5) * 10}…`, x, by + 55);
+    });
   }
 }
 
@@ -2430,7 +2470,8 @@ export default function ThuDeoGame({
                 {g.at(ask.from)!.star ? ` ★${g.at(ask.from)!.star}` : ""} → 2 cẳng{g.at(ask.to)!.star ? ` ★${g.at(ask.to)!.star}` : ""}
               </p>
               <Button className="w-full" onClick={() => answer(true)}>
-                🍽️ Thôn phệ · +{Math.max(1, Math.round((worthOf(g.at(ask.from)!) / starNeed(g.at(ask.to)!.star ?? 0)) * 100))}% độ no
+                🍽️ Thôn phệ · +{Math.max(1, Math.round((worthOf(g.at(ask.from)!) / starNeed(g.at(ask.to)!.star ?? 0)) * 100))}% tiến độ nâng
+                cấp
               </Button>
               <Button variant="secondary" className="w-full" onClick={() => answer(false)}>
                 🔄 Đổi chỗ
@@ -2476,7 +2517,7 @@ export default function ThuDeoGame({
                 {infoBike.lvl === TOP &&
                   ((infoBike.star ?? 0) >= STAR_MAX
                     ? " · tối đa"
-                    : ` · độ no ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}%`)}
+                    : ` · tiến độ nâng cấp ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}%`)}
               </p>
               {/* (the top 2 cẳng: its power said in place of the shots; the tractor's is its skill below) */}
               {infoBike.lvl === TOP && (infoBike.star ?? 0) >= SNIPE_STAR ? (

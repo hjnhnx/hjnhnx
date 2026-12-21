@@ -1073,7 +1073,16 @@ export class Game {
       this.maybeTractor(b, before);
       const s = this.map.slots[to];
       const pct = Math.floor(((b.exp ?? 0) / starNeed(b.star ?? 0)) * 100);
-      if (s) this.fx.push({ k: "text", x: s.x, y: s.y - 24, text: `🍽️ độ no ${pct}%`, c: "#fde68a", until: this.t + 0.9, from: this.t });
+      if (s)
+        this.fx.push({
+          k: "text",
+          x: s.x,
+          y: s.y - 24,
+          text: `🍽️ tiến độ nâng cấp ${pct}%`,
+          c: "#fde68a",
+          until: this.t + 0.9,
+          from: this.t,
+        });
       if ((b.star ?? 0) > before) this.say(`⭐ ${RIDES[TOP - 1].name} ăn no, lên ${b.star} sao!`);
       this.sound((b.star ?? 0) > before ? "up" : "merge");
       return "merge";
