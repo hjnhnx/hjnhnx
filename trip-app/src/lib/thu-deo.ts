@@ -18,7 +18,7 @@ const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b 
 /** The bench under the controls: rides put by (they don't fight there), and new ones when the field is full. */
 export const BENCH = 6;
 /** The endless road: the bench's spots open at the start (the rest, BENCH_UNLOCK fuel each). */
-export const BENCH_START = 1;
+export const BENCH_START = 2;
 export const BENCH_UNLOCK = 100;
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
 /** "Ghép hết": costs fuel, and waits between goes (12.1 s of the clock: about 19 s at ×1, the game running at 0.64). */
@@ -1188,19 +1188,6 @@ export class Game {
   /** Is there a pair? (the button lights up only then) */
   hasPair() {
     return this.status === "play" && this.raid === null && this.pair() !== null;
-  }
-  /** The strongest rides (field and bench), all of them when as strong: "Ghép hết" is on their cards. */
-  strongest(): number[] {
-    let top = 0;
-    const out: number[] = [];
-    for (let i = 0; i < this.size; i++) {
-      const b = this.at(i);
-      if (!b) continue;
-      const r = rankOf(b);
-      if (r > top) [top, out.length] = [r, 0];
-      if (r === top) out.push(i);
-    }
-    return out;
   }
   /** Every pair merged, again and again (the gifts too), till none is left: one toast for it all. */
   mergeAll(): number {

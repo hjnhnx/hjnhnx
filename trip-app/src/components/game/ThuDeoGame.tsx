@@ -88,7 +88,7 @@ type Hud = {
   wave: number;
   cost: number;
   can: boolean;
-  /** Is there a pair to merge ("Ghép hết", on the strongest rides' cards)? */
+  /** Is there a pair to merge ("Ghép hết", on every ride's card)? */
   merge: boolean;
   /** The bench, as a key (to draw it again when it changes). */
   bench: string;
@@ -2365,7 +2365,7 @@ export default function ThuDeoGame({
               vào ô khóa để mở). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
-              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Chạm vào xe mạnh nhất (bãi hoặc hàng
+              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Chạm vào xe bất kỳ (bãi hoặc hàng
               chờ) có nút <b>⏫ Ghép hết</b> (miễn phí, không phải chờ) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường hơn); đạn 2
               cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 2 bá khí (đã đăng nhập), 2 cẳng ★1–★8 hạ gục còn 2% rơi ra 1 xe Exciter;
               hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả
@@ -2549,7 +2549,7 @@ export default function ThuDeoGame({
                 <b>{rideOf(infoBike).skill}:</b> {rideOf(infoBike).info}
               </p>
             </div>
-            {info !== null && g?.strongest().includes(info) && (
+            {info !== null && (
               <button
                 onClick={mergeAll}
                 disabled={!hud.merge}

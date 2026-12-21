@@ -495,7 +495,7 @@ export const MEMBER: Section[] = [
             đèo tới lều; lọt 1 con mất 1 máu lều (trâu, xe ben mất 2, trùm mất nhiều hơn), lều có 20 máu. Bấm <B>Triệu hồi</B> để gọi kín
             các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau đắt thêm 1, tối đa 30) và ra ngẫu nhiên:
             75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào hàng chờ 6 ô dưới nút (kéo xe từ bãi xuống hàng chờ để
-            cất cũng được; Đèo vô tận chỉ mở sẵn 1 ô, mỗi ô sau tốn 100 xăng, chạm vào ô khóa để mở). Ở hàng chờ xe không đánh, kéo lên bãi
+            cất cũng được; Đèo vô tận chỉ mở sẵn 2 ô, mỗi ô sau tốn 100 xăng, chạm vào ô khóa để mở). Ở hàng chờ xe không đánh, kéo lên bãi
             để chiến đấu hoặc ghép. Kéo 2 xe giống nhau chồng lên nhau để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc (ra TFX tặng xe lăn,
             ra Z1000 tặng Rebel 300…). Hai 2 cẳng cùng số sao ghép thành 2 cẳng thêm 1 sao ⭐ (mỗi sao gấp đôi sát thương, bắn nhanh hơn 15%
             và ra chiêu sớm hơn nửa giây, tặng thêm 1 GS; đạn 2 cẳng hạ gục quái thì 65% nhặt được 15 xăng và luôn được 2 bá khí khi đã đăng
@@ -506,24 +506,23 @@ export const MEMBER: Section[] = [
             quái bị hạ có 5% rơi ra 1 xe 2 cẳng 0 sao; 10 sao hoá Máy cày: cứ 7 giây phóng 1 tên lửa bom nguyên tử, mọi quái mất 35% máu,
             trùm mất 20% (còn dưới 35% thì chết ngay, kể cả trùm; quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng 0 sao; bãi và hàng chờ kín thì xe
             rơi ra thay chỗ 1 xe lăn ngẫu nhiên); bom cũng nổ tung mọi xe từ Harley 48 trở xuống, cả trên bãi lẫn hàng chờ; không đẩy lùi,
-            không lên thêm sao. Chạm xem thông tin xe mạnh nhất (bãi hoặc hàng chờ; nhiều xe mạnh bằng nhau thì xe nào cũng có) sẽ thấy nút{" "}
-            <B>⏫ Ghép hết</B>: ghép dồn mọi cặp xe một lượt (cả xe quà), miễn phí, không phải chờ; xe mới đứng ở ô gần đường hơn. Kéo xe
-            vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
-            Chạm vào xe để xem tầm bắn và skill; mỗi xe trong 13 bậc có một skill riêng (xe lăn hồi máu lều, Rebel và Harley làm choáng,
-            XR190L và CL500 hất bùn, GS soi sương mù…). Xăng có được khi hạ quái, qua đợt, và can 🛢️ rơi trên đường (chạm để nhặt ngay,
-            không thì tự vào bình). Quái: gà, chó, muỗi (cả đàn), trâu (máu trâu), sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi),
-            xe ben (có giáp, Harley phá giáp), gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo (màn 5) nhảy cóc và ngủ giữa đường; Đèn Đỏ
-            (màn 10) bật đỏ thì xe dừng bắn, trừ khi bấm Vượt đèn (mất 3 xăng mỗi giây), bật xanh thì xe bắn gấp đôi; Thần Chết (màn 15)
-            đánh dấu 💀 một xe từ Rebel 300 trở xuống, 5 giây sau xe hoá ma tới hết đợt nếu không đem ghép hoặc bán. Mỗi màn 10 đợt, dọn
-            sạch một đợt thì được nghỉ 5 giây (bấm ⏩ Vào luôn để bỏ qua); lều còn từ 18 máu được 3 sao, từ 10 máu 2 sao. Trùm cuối màn 20
-            giữ bí mật tới khi gặp, có 3 giai đoạn (gọi đồng bọn, dỗi thì tàng hình và đấm choáng xe, lên xe thì chạy nhanh và uống trà sữa
-            hồi máu). Qua màn 20 mở Đèo vô tận: quái tới mãi, cứ 10 đợt một trùm, lều chỉ 1 máu (lọt 1 con là thua), được tua nhanh ×3, ×4,
-            bảng xếp hạng của Thủ Đèo chỉ tính Đèo vô tận, theo kill (mỗi quái 1, mỗi trùm 10). Qua đợt 100 thì phi đội 5 máy bay bay hình
-            chữ V tới ném bom nổ tung mọi xe trên bãi lẫn hàng chờ, mỗi xe được cộng kill theo bậc (xe lăn 1, mỗi bậc thêm 1, mỗi sao của 2
-            cẳng thêm 1, máy cày 23), rồi Đèo vô tận kết thúc. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc
-            Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở.
-            Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và
-            kỷ lục tự gửi lên.
+            không lên thêm sao. Chạm xem thông tin xe bất kỳ (bãi hoặc hàng chờ) sẽ thấy nút <B>⏫ Ghép hết</B>: ghép dồn mọi cặp xe một
+            lượt (cả xe quà), miễn phí, không phải chờ; xe mới đứng ở ô gần đường hơn. Kéo xe vào ô trống để dời chỗ (đang có quái thì xe
+            phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng. Chạm vào xe để xem tầm bắn và skill; mỗi xe
+            trong 13 bậc có một skill riêng (xe lăn hồi máu lều, Rebel và Harley làm choáng, XR190L và CL500 hất bùn, GS soi sương mù…).
+            Xăng có được khi hạ quái, qua đợt, và can 🛢️ rơi trên đường (chạm để nhặt ngay, không thì tự vào bình). Quái: gà, chó, muỗi (cả
+            đàn), trâu (máu trâu), sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley phá giáp), gió lốc (quái
+            quanh nó chạy nhanh hơn). Trùm: Mèo (màn 5) nhảy cóc và ngủ giữa đường; Đèn Đỏ (màn 10) bật đỏ thì xe dừng bắn, trừ khi bấm Vượt
+            đèn (mất 3 xăng mỗi giây), bật xanh thì xe bắn gấp đôi; Thần Chết (màn 15) đánh dấu 💀 một xe từ Rebel 300 trở xuống, 5 giây sau
+            xe hoá ma tới hết đợt nếu không đem ghép hoặc bán. Mỗi màn 10 đợt, dọn sạch một đợt thì được nghỉ 5 giây (bấm ⏩ Vào luôn để bỏ
+            qua); lều còn từ 18 máu được 3 sao, từ 10 máu 2 sao. Trùm cuối màn 20 giữ bí mật tới khi gặp, có 3 giai đoạn (gọi đồng bọn, dỗi
+            thì tàng hình và đấm choáng xe, lên xe thì chạy nhanh và uống trà sữa hồi máu). Qua màn 20 mở Đèo vô tận: quái tới mãi, cứ 10
+            đợt một trùm, lều chỉ 1 máu (lọt 1 con là thua), được tua nhanh ×3, ×4, bảng xếp hạng của Thủ Đèo chỉ tính Đèo vô tận, theo kill
+            (mỗi quái 1, mỗi trùm 10). Qua đợt 100 thì phi đội 5 máy bay bay hình chữ V tới ném bom nổ tung mọi xe trên bãi lẫn hàng chờ,
+            mỗi xe được cộng kill theo bậc (xe lăn 1, mỗi bậc thêm 1, mỗi sao của 2 cẳng thêm 1, máy cày 23), rồi Đèo vô tận kết thúc. Lần
+            đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối
+            5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ
+            đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
