@@ -520,10 +520,16 @@ export const MEMBER: Section[] = [
             choáng xe, lên xe thì chạy nhanh và uống trà sữa hồi máu). Qua màn 20 mở Đèo vô tận: quái tới mãi, cứ 10 đợt một trùm, lều chỉ 1
             máu (lọt 1 con là thua), được tua nhanh ×3, ×4, bảng xếp hạng của Thủ Đèo chỉ tính Đèo vô tận, theo kill (mỗi quái 1, mỗi trùm
             10). Qua đợt 100 thì phi đội 5 máy bay bay hình chữ V tới ném bom nổ tung mọi xe trên bãi lẫn hàng chờ, mỗi xe được cộng kill
-            theo bậc (xe lăn 1, mỗi bậc thêm 1, mỗi sao của 2 cẳng thêm 1, máy cày 23), rồi Đèo vô tận kết thúc. Lần đầu hạ mỗi trùm (đã
-            đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà
-            đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc
-            offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
+            theo bậc (xe lăn 1, mỗi bậc thêm 1, mỗi sao của 2 cẳng thêm 1, máy cày 23), rồi Đèo vô tận kết thúc. Chế độ <B>🛒 Chợ xe</B>{" "}
+            (Đèo vô tận kiểu mới, bảng xếp hạng riêng): không gọi xe, không kéo ghép; chợ có 5 thẻ xe, roll 2 xăng, giá xe 1–5 xăng theo bậc
+            (xe càng mạnh càng hiếm, chợ càng cấp cao càng dễ ra). Mua đủ 3 chiếc giống nhau là tự lên 1 sao (kể cả xe đang trên bãi, đang
+            đánh cũng được), tối đa 3 sao; 2 cẳng 3 sao hoá Máy cày (thành tựu nông dân), bom của nó không nổ xe mình. Bấm nâng chợ là lên 1
+            cấp (4, 6, 10, 16, 24, 34, 46, 60 xăng): tỉ lệ ra xe xịn cao hơn và bãi chứa thêm xe (3 xe ở cấp 1, 18 xe ở cấp 9). Xăng chỉ có
+            khi qua đợt (6, tăng dần tới 15), hạ trùm (+5) và can xăng (+1); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 lần (1 xe từ
+            Rebel 300 trở xuống). Hàng chờ 7 ô, lều 1 máu. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu:
+            Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên
+            bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục
+            tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua

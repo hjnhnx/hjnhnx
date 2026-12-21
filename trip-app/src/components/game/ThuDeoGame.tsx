@@ -19,6 +19,9 @@ import {
   DOOM,
   type FoeKind,
   LIGHT,
+  SHOP,
+  SHOP_ODDS,
+  SHOP_TIER,
   ENDLESS_END,
   damageOf,
   BENCH,
@@ -75,6 +78,9 @@ type Progress = {
   /** The endless road's best (1 a foe, 10 a boss; the waves it once kept are left behind). */
   kills?: number;
   killsMs?: number;
+  /** …the shop road's (Chợ xe). */
+  killsCho?: number;
+  killsChoMs?: number;
   claimed?: string[];
   snap?: Snapshot & { ms: number };
   /** Bá khí the 2 cẳng picked up, not yet in the wallet (and the play time it took, for the server's cap). */
@@ -97,6 +103,8 @@ type Hud = {
   /** The bench, as a key (to draw it again when it changes). */
   bench: string;
   score: number;
+  /** The shop road's shop, as a key (to draw it again when it changes). */
+  shop: string;
   next: number;
   light: string | null;
   run: boolean;
@@ -132,7 +140,12 @@ const FOE_INFO: [FoeKind, string][] = [
   ],
 ];
 
-const ENDLESS = LEVELS.find((l) => l.endless)!;
+const ENDLESS = LEVELS.find((l) => l.endless && !l.shop)!;
+/** The shop road (Chợ xe), and its board. */
+const SHOP_LEVEL = LEVELS.find((l) => l.shop)!;
+const SHOP_BOARD = "cho";
+/** The shop's tiers, their colours (grey, green, blue, purple, gold). */
+const TIER_COLOUR = ["#9ca3af", "#22c55e", "#3b82f6", "#a855f7", "#facc15"];
 
 const emptyProgress = (): Progress => ({
   stars: Array(TOTAL_LEVELS).fill(0),
@@ -140,7 +153,7 @@ const emptyProgress = (): Progress => ({
   ms: Array(TOTAL_LEVELS).fill(0),
 });
 /** A ride's picture among the thumbnails (the rides', then the tractor's). */
-const thumbIx = (b: { lvl: number; star?: number }) => (rideOf(b) === TRACTOR ? RIDES.length : b.lvl - 1);
+const thumbIx = (b: { lvl: number; star?: number; shop?: boolean }) => (rideOf(b) === TRACTOR ? RIDES.length : b.lvl - 1);
 const totalOf = (p: Progress) => p.scores.reduce((a, b) => a + b, 0);
 /** How many of the story's levels are won (they open one after another). */
 const wonOf = (p: Progress) => p.stars.slice(0, TOTAL_LEVELS).filter((s) => s > 0).length;
@@ -374,6 +387,22 @@ const LANDS: Record<number, { top: string; bottom: string; road: string; deco: "
 };
 /** The endless road's own land: a forest, thick with trees (it is looked at for a long time). */
 const FOREST = { top: "#1f3527", bottom: "#355a35", road: "#6b5844", deco: "forest" as const };
+
+/** A small gold star (centred at x, y), outlined. */
+function starShape(ctx: CanvasRenderingContext2D, x: number, y: number, R: number, r: number) {
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI) / 5;
+    const rr = k % 2 ? r : R;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#facc15";
+  ctx.fill();
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+}
 
 /** A plane or a bird crossing the map, seen from above (Bốc Đầu's: the white plane with its red stripe, the dark bird). */
 type Flyer = { k: "plane" | "bird"; x: number; y: number; vx: number; vy: number; ph: number };
@@ -1045,7 +1074,11 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#fde68a";
   ctx.font = "bold 15px sans-serif";
-  ctx.fillText(level.endless ? "♾️ Đèo vô tận: quái tới mãi" : `Màn ${level.n}: ${level.name}`, W / 2, 24);
+  ctx.fillText(
+    level.shop ? "🛒 Chợ xe: quái tới mãi" : level.endless ? "♾️ Đèo vô tận: quái tới mãi" : `Màn ${level.n}: ${level.name}`,
+    W / 2,
+    24,
+  );
   ctx.fillStyle = "#e5e7eb";
   ctx.font = "11px sans-serif";
   ctx.fillText(
@@ -1293,7 +1326,7 @@ function drawGame(
     slots.forEach((s, i) => {
       if (i === drag!.from) return;
       const b = g.bikes[i];
-      if (b && (b.lvl === TOP ? (b.star ?? 0) >= STAR_MAX : b.lvl !== dragged.lvl)) return; // (a 2 cẳng eats any ride, till it's full)
+      if (b && !g.level.shop && (b.lvl === TOP ? (b.star ?? 0) >= STAR_MAX : b.lvl !== dragged.lvl)) return; // (a 2 cẳng eats any ride, till it's full)
       roundRect(ctx, s.x - 25, s.y - 22, 50, 44, 9);
       ctx.fillStyle = b ? "rgba(74,222,128,0.45)" : "rgba(255,255,255,0.14)";
       ctx.fill();
@@ -1331,8 +1364,13 @@ function drawGame(
     ctx.globalAlpha = lifted ? 0.35 : 1;
     ctx.fillStyle = ride.fg;
     ctx.font = "bold 7.5px sans-serif";
-    ctx.fillText(b.star && ride !== TRACTOR ? `${ride.name} ★${b.star}` : ride.name, 0, 16, 44);
-    if (b.lvl === TOP) {
+    ctx.fillText(!b.shop && b.star && ride !== TRACTOR ? `${ride.name} ★${b.star}` : ride.name, 0, 16, 44);
+    if (b.shop && ride !== TRACTOR) {
+      // the shop road: its stars (1–3), small, along the top
+      const n = (b.star ?? 0) + 1;
+      for (let k = 0; k < n; k++) starShape(ctx, (k - (n - 1) / 2) * 10, -18, 4.6, 2);
+    }
+    if (b.lvl === TOP && !b.shop) {
       // what it has eaten towards its next star: a thin bar along the top
       const k = (b.star ?? 0) >= STAR_MAX ? 1 : Math.min(1, (b.exp ?? 0) / starNeed(b.star ?? 0));
       roundRect(ctx, -20, -19, 40, 3, 1.5);
@@ -1344,7 +1382,7 @@ function drawGame(
         ctx.fill();
       }
     }
-    if (b.star) {
+    if (b.star && !b.shop) {
       // a gold star badge on the corner, the count in it
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
@@ -1686,12 +1724,14 @@ export default function ThuDeoGame({
   guest,
   bestStory = 0,
   bestEndless = 0,
+  bestCho = 0,
   climbers = [],
   me,
 }: {
   guest: boolean;
   bestStory?: number;
   bestEndless?: number;
+  bestCho?: number;
   climbers?: Climber[];
   me?: string;
 }) {
@@ -1710,6 +1750,7 @@ export default function ThuDeoGame({
     merge: false,
     bench: "",
     score: 0,
+    shop: "",
     next: 0,
     light: null,
     run: false,
@@ -1718,6 +1759,10 @@ export default function ThuDeoGame({
   const [paused, setPaused] = useState(false);
   const [toast, setToast] = useState("");
   const [info, setInfo] = useState<number | null>(null);
+  /** "Thành tựu nông dân" on the screen (a tractor just made, on the shop road). */
+  const [farmer, setFarmer] = useState(false);
+  /** The shop's odds shown (tapped on its level). */
+  const [odds, setOdds] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [overBin, setOverBin] = useState(false);
   /** `raid`: the endless road done (past its last wave): the kills the bombed rides paid. */
@@ -1729,6 +1774,8 @@ export default function ThuDeoGame({
     score?: number;
     bk?: number;
     raid?: number;
+    /** The shop road: a tractor made ("Thành tựu nông dân"). */
+    farmer?: boolean;
   } | null>(null);
   const [result, setResult] = useState<SoloResult | null>(null);
   /** Bá khí just paid for a boss (on the end card), or for bosses beaten earlier (on the map). */
@@ -1809,6 +1856,7 @@ export default function ThuDeoGame({
         if (r && !("error" in r)) sentStory.current = won;
       }
       if ((p.kills ?? 0) > bestEndless) await submitSoloScore("thudeo", p.kills!, p.killsMs ?? 0, ENDLESS_BOARD).catch(() => null);
+      if ((p.killsCho ?? 0) > bestCho) await submitSoloScore("thudeo", p.killsCho!, p.killsChoMs ?? 0, SHOP_BOARD).catch(() => null);
       let gained = 0;
       for (const l of LEVELS)
         if (l.boss && !l.endless && p.stars[l.n - 1] > 0 && !p.claimed?.includes(l.boss)) gained += (await claim(l.boss))?.gained ?? 0;
@@ -1933,19 +1981,23 @@ export default function ThuDeoGame({
       let best = false;
       if (g.level.endless) {
         const held = g.score;
-        best = held > (p.kills ?? 0);
-        if (best) {
+        const shop = !!g.level.shop;
+        best = held > ((shop ? p.killsCho : p.kills) ?? 0);
+        if (best && shop) {
+          p.killsCho = held;
+          p.killsChoMs = Math.round(playMs.current);
+        } else if (best) {
           p.kills = held;
           p.killsMs = Math.round(playMs.current);
         }
         store(p);
         keepBk();
-        setEnd({ win, hp: g.hp, wave: g.wave, best, score: g.score, bk: g.bk, raid: win ? g.raidBonus : undefined });
+        setEnd({ win, hp: g.hp, wave: g.wave, best, score: g.score, bk: g.bk, raid: win ? g.raidBonus : undefined, farmer: g.farmer });
         sound(win ? "win" : "lose");
         setScreen("end");
         if (best && held > 0 && !guest) {
           setSaving(true);
-          submitSoloScore("thudeo", held, Math.round(playMs.current), ENDLESS_BOARD)
+          submitSoloScore("thudeo", held, Math.round(playMs.current), shop ? SHOP_BOARD : ENDLESS_BOARD)
             .then(setResult)
             .catch((e: unknown) => setResult({ error: `Không lưu được (${e instanceof Error ? e.message : "mất mạng?"})` }))
             .finally(() => setSaving(false));
@@ -2039,6 +2091,9 @@ export default function ThuDeoGame({
             if (e.w > 1) store({ ...progressRef.current, snap: { ...g.snapshot(), ms: Math.round(playMs.current) } });
             keepBk();
             if (!(g.level.boss && e.w === WAVES)) flash(g.level.endless ? `Đợt ${e.w}/${ENDLESS_END}` : `Đợt ${e.w}/${WAVES}`);
+          } else if (e.type === "farmer") {
+            setFarmer(true);
+            setTimeout(() => setFarmer(false), 3200);
           } else if (e.type === "end") {
             finish(e.win);
             return;
@@ -2070,6 +2125,7 @@ export default function ThuDeoGame({
           merge: g.hasPair(),
           bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(",") + `|${g.benchOpen}`,
           score: g.score,
+          shop: g.level.shop ? `${g.cards.join(",")}|${g.shopLv}|${g.shopLocked}|${g.fieldCount()}` : "",
           next,
           light: g.light,
           run: g.runRed,
@@ -2082,6 +2138,7 @@ export default function ThuDeoGame({
           o.merge === h.merge &&
           o.bench === h.bench &&
           o.score === h.score &&
+          o.shop === h.shop &&
           o.next === h.next &&
           o.light === h.light &&
           o.run === h.run
@@ -2209,6 +2266,26 @@ export default function ThuDeoGame({
     while (g.summon() >= 0) n++;
     if (!n) flash(g.freeSlots().length || g.freeBench().length ? "Không đủ xăng ⛽" : "Bãi và hàng chờ đã kín: ghép hoặc bán bớt xe");
     else if (n > 1) flash(`🏍️ Triệu hồi ${n} xe`);
+  };
+
+  // the shop (the shop road)
+  const rollShop = () => {
+    const g = game.current;
+    if (!g || paused) return;
+    if (!g.roll()) flash(`Không đủ xăng ⛽ (cần ${SHOP.roll})`);
+  };
+  const upShop = () => {
+    const g = game.current;
+    if (!g || paused) return;
+    const c = g.upCost();
+    if (c !== null && !g.shopUp()) flash(`Không đủ xăng ⛽ (cần ${c})`);
+  };
+  const buyCard = (k: number) => {
+    const g = game.current;
+    const c = g?.cards[k];
+    if (!g || !c || paused) return;
+    if (g.fuel < SHOP_TIER[c - 1]) return flash(`Không đủ xăng ⛽ (cần ${SHOP_TIER[c - 1]})`);
+    if (!g.buy(k)) flash("Bãi và hàng chờ đã kín: bán bớt hoặc nâng chợ");
   };
 
   /** A locked bench spot tapped: opened, for fuel. */
@@ -2393,6 +2470,22 @@ export default function ThuDeoGame({
           </span>
         </button>
 
+        <button
+          disabled={!unlocked(ENDLESS.n) || !thumbUrls.length}
+          onClick={() => open(SHOP_LEVEL.n)}
+          className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-gold/40 disabled:opacity-55 disabled:ring-line"
+        >
+          <span className="text-3xl">{unlocked(ENDLESS.n) ? "🛒" : "🔒"}</span>
+          <span className="flex-1">
+            <span className="block text-sm font-bold text-gold">Chợ xe (Đèo vô tận)</span>
+            <span className="block text-xs text-dim">
+              {unlocked(ENDLESS.n)
+                ? `Mua xe ở chợ, 3 chiếc giống nhau lên 1 sao. Lều 1 máu. Kỷ lục: ${progress.killsCho ? `${progress.killsCho.toLocaleString("vi-VN")} kill` : "chưa có"}`
+                : "Mở sau khi qua màn 20"}
+            </span>
+          </span>
+        </button>
+
         <details className="rounded-2xl bg-surface p-3 ring-1 ring-line">
           <summary className="cursor-pointer text-sm font-semibold text-gold">📖 Cách chơi</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink/85">
@@ -2404,6 +2497,14 @@ export default function ThuDeoGame({
             <li>
               Quái đi theo đường đèo tới lều ⛺. Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây (vòng khiên xanh). Lọt 1 con mất 1 máu
               lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
+            </li>
+            <li>
+              <b>🛒 Chợ xe</b> (Đèo vô tận kiểu mới): không Triệu hồi, không kéo ghép. Chợ có {SHOP.cards} thẻ xe, roll {SHOP.roll}⛽; giá
+              xe 1–5⛽ theo bậc chợ (xe càng mạnh càng hiếm). Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 (9
+              chiếc); 2 cẳng ★3 hoá Máy cày (🏆 Thành tựu nông dân, bom không nổ xe mình). Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn
+              và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 18 xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
+              {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 xe (1 lần). Hàng chờ {SHOP.bench} ô,
+              lều 1 máu, bảng xếp hạng riêng.
             </li>
             <li>
               Đèo vô tận qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng kill theo bậc
@@ -2558,6 +2659,14 @@ export default function ThuDeoGame({
           </button>
         )}
 
+        {farmer && (
+          <div className="pointer-events-none absolute inset-x-4 top-1/3 z-20 animate-bounce rounded-2xl bg-gold/95 p-4 text-center shadow-xl ring-2 ring-white/70">
+            <p className="text-3xl">🏆🚜</p>
+            <p className="text-lg font-black text-bg">Thành tựu nông dân!</p>
+            <p className="text-xs font-semibold text-bg/80">2 cẳng ★3 hoá Máy cày</p>
+          </div>
+        )}
+
         {/* a ride looked at */}
         {infoBike && screen === "play" && !paused && (
           <div
@@ -2573,16 +2682,20 @@ export default function ThuDeoGame({
             )}
             <div className="min-w-0 flex-1 text-xs leading-snug">
               <p className="font-bold text-ink">
-                {rideOf(infoBike).name} · bậc {infoBike.lvl}
+                {rideOf(infoBike).name}
+                {infoBike.shop
+                  ? `${rideOf(infoBike) !== TRACTOR ? ` ${"★".repeat((infoBike.star ?? 0) + 1)}` : ""} · ${SHOP_TIER[infoBike.lvl - 1]}⛽`
+                  : ` · bậc ${infoBike.lvl}`}
                 {info !== null && g?.onBench(info) && <span className="font-normal text-gold"> · đang chờ, chưa đánh</span>}
-                {infoBike.star ? ` · ${infoBike.star} sao` : ""}
-                {infoBike.lvl === TOP &&
+                {!infoBike.shop && infoBike.star ? ` · ${infoBike.star} sao` : ""}
+                {!infoBike.shop &&
+                  infoBike.lvl === TOP &&
                   ((infoBike.star ?? 0) >= STAR_MAX
                     ? " · tối đa"
                     : ` · tiến độ nâng cấp ${Math.floor(((infoBike.exp ?? 0) / starNeed(infoBike.star ?? 0)) * 100)}%`)}
               </p>
               {/* (the top 2 cẳng: its power said in place of the shots; the tractor's is its skill below) */}
-              {infoBike.lvl === TOP && (infoBike.star ?? 0) >= SNIPE_STAR ? (
+              {!infoBike.shop && infoBike.lvl === TOP && (infoBike.star ?? 0) >= SNIPE_STAR ? (
                 (infoBike.star ?? 0) < STAR_MAX && (
                   <p className="font-semibold text-gold">
                     🎯 Mỗi {SNIPE_EVERY.toLocaleString("vi-VN")} giây 1 phát hạ gục ngay (trùm 18 phát) · tầm cả bản đồ · quái bị hạ 5% rơi
@@ -2600,7 +2713,7 @@ export default function ThuDeoGame({
                 <b>{rideOf(infoBike).skill}:</b> {rideOf(infoBike).info}
               </p>
             </div>
-            {info !== null && (
+            {info !== null && !level.shop && (
               <button
                 onClick={mergeAll}
                 disabled={!hud.merge}
@@ -2719,7 +2832,9 @@ export default function ThuDeoGame({
                     {end.raid !== undefined ? `🏁 Vượt qua cả ${ENDLESS_END} đợt!` : `Tới đợt ${end.wave}`}
                   </p>
                   <p className="text-sm text-dim">
-                    {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${(progress.kills ?? 0).toLocaleString("vi-VN")} kill`}
+                    {end.best
+                      ? "🎉 Kỷ lục mới của bạn!"
+                      : `Kỷ lục: ${((level.shop ? progress.killsCho : progress.kills) ?? 0).toLocaleString("vi-VN")} kill`}
                     {guest && " (lưu trên máy này)"}
                   </p>
                 </>
@@ -2755,11 +2870,14 @@ export default function ThuDeoGame({
                   {result.record && <b className="text-ember">🎉 Kỷ lục mới! </b>}
                   Tuần này:{" "}
                   <b className="text-ink">
-                    {level.endless ? showScore("thudeo", result.weekBest, ENDLESS_BOARD) : result.weekBest.toLocaleString("vi-VN")}
+                    {level.endless
+                      ? showScore("thudeo", result.weekBest, level.shop ? SHOP_BOARD : ENDLESS_BOARD)
+                      : result.weekBest.toLocaleString("vi-VN")}
                   </b>
                   {result.rank && <> · hạng {result.rank}</>}
                 </p>
               ) : null}
+              {end.farmer && <p className="text-sm font-bold text-gold">🏆 Thành tựu nông dân: lên được Máy cày!</p>}
               {!!end.bk && (
                 <p className="text-sm text-gold">🚶 2 cẳng nhặt được +{end.bk.toLocaleString("vi-VN")} bá khí (vào ví Bốc Đầu)</p>
               )}
@@ -2786,7 +2904,7 @@ export default function ThuDeoGame({
                 </p>
               )}
               <div className="flex flex-col gap-2">
-                {end.win && LEVELS[level.n] && (
+                {end.win && !level.endless && LEVELS[level.n] && (
                   <Button onClick={() => open(level.n + 1)}>{LEVELS[level.n].endless ? "♾️ Đèo vô tận ›" : `Màn ${level.n + 1} ›`}</Button>
                 )}
                 <Button variant={end.win ? "secondary" : "primary"} onClick={() => open(level.n)}>
@@ -2824,6 +2942,31 @@ export default function ThuDeoGame({
             >
               🗑️ Thả vào đây để bán
             </button>
+          ) : level.shop && g ? (
+            <>
+              <Button className="h-12 flex-1 whitespace-nowrap px-2 text-sm" onClick={rollShop} disabled={paused || g.fuel < SHOP.roll}>
+                🎲 Roll {SHOP.roll}⛽
+              </Button>
+              <button
+                onClick={upShop}
+                disabled={paused || g.upCost() === null || g.fuel < (g.upCost() ?? 0)}
+                className="h-12 w-[4.6rem] shrink-0 rounded-xl text-[11px] font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40"
+              >
+                ⏫ Chợ {g.shopLv + (g.upCost() === null ? 0 : 1)}
+                <br />
+                {g.upCost() === null ? "tối đa" : `${g.upCost()}⛽`}
+              </button>
+              <button
+                onClick={() => {
+                  game.current?.toggleLock();
+                  setHud((o) => ({ ...o, shop: `${o.shop}!` }));
+                }}
+                aria-label={g.shopLocked ? "Mở khoá chợ" : "Khoá chợ"}
+                className={`h-12 w-10 shrink-0 rounded-xl text-lg ring-1 ${g.shopLocked ? "bg-gold/25 ring-gold" : "ring-line"}`}
+              >
+                {g.shopLocked ? "🔒" : "🔓"}
+              </button>
+            </>
           ) : (
             <Button className="h-12 flex-1" onClick={summon} disabled={!hud.can || paused}>
               🏍️ Triệu hồi · {hud.cost}⛽
@@ -2845,6 +2988,78 @@ export default function ThuDeoGame({
           >
             ×{shownSpeed}
           </button>
+        </div>
+      )}
+      {/* the shop: its level (tap: the odds), the rides on the field, its five cards */}
+      {screen === "play" && g && level.shop && (
+        <div className="w-full space-y-1.5" style={width}>
+          <button onClick={() => setOdds((v) => !v)} className="flex w-full items-center justify-between px-1 text-xs text-dim">
+            <span>
+              🛒 Chợ cấp <b className="text-gold">{g.shopLv}</b> · tỉ lệ{" "}
+              {SHOP_ODDS[g.shopLv - 1]
+                .map((o, t) => [o, t] as const)
+                .filter(([o]) => o > 0)
+                .map(([o, t]) => (
+                  <span key={t} style={{ color: TIER_COLOUR[t] }}>
+                    {" "}
+                    {o}%
+                  </span>
+                ))}
+            </span>
+            <span>
+              🏍️ Bãi <b className={g.fieldCount() >= g.cap() ? "text-gold" : "text-ink"}>{g.fieldCount()}</b>/{g.cap()}
+            </span>
+          </button>
+          {odds && (
+            <div className="rounded-lg bg-surface p-2 text-[10px] leading-snug text-dim ring-1 ring-line">
+              {SHOP_ODDS.map((row, i) => (
+                <p key={i} className={i + 1 === g.shopLv ? "font-bold text-ink" : ""}>
+                  Cấp {i + 1}:{" "}
+                  {row.map((o, t) => (
+                    <span key={t} style={{ color: TIER_COLOUR[t] }}>
+                      {o}%{t < 4 ? " · " : ""}
+                    </span>
+                  ))}
+                </p>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-1.5">
+            {g.cards.map((c, k) => {
+              if (!c) return <div key={k} className="h-[4.25rem] flex-1 rounded-lg bg-black/25 ring-1 ring-line" aria-hidden />;
+              const tier = SHOP_TIER[c - 1];
+              const have = [...g.bikes, ...g.bench].filter((b) => b && b.lvl === c && !b.star && rideOf(b) !== TRACTOR).length;
+              return (
+                <button
+                  key={k}
+                  onClick={() => buyCard(k)}
+                  className={`relative flex h-[4.25rem] flex-1 flex-col items-center justify-end overflow-hidden rounded-lg bg-surface ring-2 ${
+                    g.fuel < tier ? "opacity-45" : ""
+                  }`}
+                  style={{ ["--tw-ring-color" as string]: TIER_COLOUR[tier - 1] }}
+                >
+                  {thumbUrls[c - 1] && (
+                    <span
+                      className="pointer-events-none absolute inset-x-1 top-1 bottom-5 bg-contain bg-center bg-no-repeat"
+                      style={{ backgroundImage: `url(${thumbUrls[c - 1]})` }}
+                    />
+                  )}
+                  {have > 0 && (
+                    <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[8px] font-bold text-gold">{have}/3</span>
+                  )}
+                  <span className="relative w-full truncate px-0.5 text-center text-[9px] font-bold leading-tight text-ink">
+                    {RIDES[c - 1].name}
+                  </span>
+                  <span
+                    className="relative w-full text-center text-[9px] font-black leading-tight"
+                    style={{ color: TIER_COLOUR[tier - 1] }}
+                  >
+                    {tier}⛽
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
       {screen === "play" && g && (
@@ -2873,7 +3088,7 @@ export default function ThuDeoGame({
                 ref={(el) => {
                   benchCells.current[k] = el;
                 }}
-                className={`relative flex h-11 w-12 flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
+                className={`relative flex h-11 ${g.bench.length > 6 ? "w-11" : "w-12"} flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
                   info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : "ring-line"
                 } ${b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
               >
@@ -2890,7 +3105,13 @@ export default function ThuDeoGame({
                       style={{ color: rideOf(b).fg, background: rideOf(b).bg }}
                     >
                       {rideOf(b).name}
-                      {b.star && rideOf(b) !== TRACTOR ? ` ★${b.star}` : ""}
+                      {b.shop
+                        ? rideOf(b) !== TRACTOR
+                          ? ` ${"★".repeat((b.star ?? 0) + 1)}`
+                          : ""
+                        : b.star && rideOf(b) !== TRACTOR
+                          ? ` ★${b.star}`
+                          : ""}
                     </span>
                     {(b.doom || b.ghost) && (
                       <span className="pointer-events-none absolute right-0.5 top-0 text-xs">{b.ghost ? "👻" : "💀"}</span>

@@ -181,9 +181,47 @@ export const TRACTOR: Ride = {
   fg: "#fde047",
 };
 /** How a ride looks and is called: a 2 cẳng of STAR_MAX stars is a tractor. */
-export const rideOf = (b: { lvl: number; star?: number }) => (b.lvl === TOP && (b.star ?? 0) >= STAR_MAX ? TRACTOR : RIDES[b.lvl - 1]);
+export const rideOf = (b: { lvl: number; star?: number; shop?: boolean }) => (isTractor(b) ? TRACTOR : RIDES[b.lvl - 1]);
 // (many small shots, not a few big ones: half the damage a shot, twice the shots; the same harm a second)
 export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
+
+// ---------- Chợ xe: the shop road (rides bought, three of a kind one star up) ----------
+/** A ride's tier in the shop (its price, in fuel), by bậc. */
+export const SHOP_TIER = [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5];
+/** The copies of each ride of a tier there are, all told (bought ones are out of the shop till sold). */
+export const SHOP_POOL = [22, 18, 15, 12, 9];
+/** By the shop's level: how likely each card is of tier 1…5 (%). */
+export const SHOP_ODDS = [
+  [100, 0, 0, 0, 0],
+  [75, 25, 0, 0, 0],
+  [55, 30, 15, 0, 0],
+  [40, 35, 22, 3, 0],
+  [28, 38, 27, 7, 0],
+  [22, 32, 30, 14, 2],
+  [16, 26, 33, 20, 5],
+  [12, 18, 32, 28, 10],
+  [8, 14, 28, 32, 18],
+];
+/** What the next level of the shop costs (from level 1: one press, one level). */
+export const SHOP_UP = [4, 6, 10, 16, 24, 34, 46, 60];
+/** How many rides may be on the field, by the shop's level. */
+export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
+/** `roll`: a new shop; `cards`: in it; `bench`: its spots; `start`: the fuel to start with; `boss`: a boss taken down pays; `can`: a fuel can holds. */
+export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1 };
+/** A wave dealt with pays this (it grows a little, then stops). */
+export const shopIncome = (w: number) => Math.min(15, 6 + Math.floor(w / 4));
+/** Three copies make one star more; a ride has 0 (★1) to SHOP_STAR_MAX (★3) stars, a 2 cẳng at ★3 a tractor. */
+export const SHOP_STAR_MAX = 2;
+const SHOP_STAR = { dmg: [1, 1.8, 3.2], rate: [1, 1.1, 1.25] };
+/** The shop road's knobs (tuned with a bot): the rides' harm, × ; the foes' health, × this a wave. */
+export const SHOP_TUNE = { power: 30, grow: 1.25 };
+/** The harm a second, as a Xe lăn's (★1) — per foe hit: the mud, the GS's three shots and the Exciter's hops hit more. */
+const SHOP_DPS = [1, 1.1, 1.2, 1.8, 2, 2, 3.2, 2.6, 3.6, 5, 2.4, 3.6, 8];
+/** How many copies a ride is made of (★1 one, ★2 three, ★3 nine). */
+export const copiesOf = (star: number) => 3 ** star;
+/** Is it a tractor (a 2 cẳng at the top: STAR_MAX stars; on the shop road, ★3)? */
+export const isTractor = (b: { lvl: number; star?: number; shop?: boolean }) =>
+  b.lvl === TOP && (b.star ?? 0) >= (b.shop ? SHOP_STAR_MAX : STAR_MAX);
 /** What a ride is worth to a 2 cẳng that eats it, in Xe lăn (two of a bậc make one of the next): a 2 cẳng with its stars and what it ate. */
 export const worthOf = (b: { lvl: number; star?: number; exp?: number }) => 2 ** (b.lvl - 1 + (b.star ?? 0)) + (b.exp ?? 0);
 /** What a 2 cẳng of `star` stars must eat for one more: another one like it. */
@@ -191,9 +229,13 @@ export const starNeed = (star: number) => 2 ** (TOP - 1 + star);
 /** How often a 2 cẳng sweeps the road ("Dắt bộ qua đèo"): every 10 s, half a second sooner for each star (1 s at least). */
 export const sweepEvery = (b: { star?: number }) => Math.max(1, 10 - 0.5 * (b.star ?? 0));
 /** A ride's shots a second: a 2 cẳng +15% for each star. */
-export const bikeRate = (b: { lvl: number; star?: number }) => RIDES[b.lvl - 1].rate * 1.15 ** (b.star ?? 0);
+export const bikeRate = (b: { lvl: number; star?: number; shop?: boolean }) =>
+  RIDES[b.lvl - 1].rate * (b.shop ? SHOP_STAR.rate[b.star ?? 0] : 1.15 ** (b.star ?? 0));
 /** The harm a shot of this ride does: a 2 cẳng ×2 for each star. */
-export const bikeDamage = (b: { lvl: number; star?: number }) => damageOf(b.lvl) * 2 ** (b.star ?? 0);
+export const bikeDamage = (b: { lvl: number; star?: number; shop?: boolean }) =>
+  b.shop
+    ? ((SHOP_DPS[b.lvl - 1] * SHOP_TUNE.power) / RIDES[b.lvl - 1].rate) * SHOP_STAR.dmg[b.star ?? 0]
+    : damageOf(b.lvl) * 2 ** (b.star ?? 0);
 export const rangeLabel = (r: number) => (r >= ALL ? "cả bản đồ" : r >= FAR ? "xa" : r >= MID ? "vừa" : "ngắn");
 
 // ---------- the foes ----------
@@ -284,7 +326,8 @@ export const ENDLESS_END = 100;
 /** The bombers, in game s: across the map in `fly`, the bombs land at `drop`, the run over at `end`. */
 const RAID = { fly: 3, drop: 1.6, end: 4.2 };
 /** A ride's rank, from Xe lăn (1) up: a 2 cẳng's stars count on (the tractor, the top: TOP + STAR_MAX). */
-export const rankOf = (b: { lvl: number; star?: number }) => b.lvl + (b.lvl === TOP ? (b.star ?? 0) : 0);
+export const rankOf = (b: { lvl: number; star?: number; shop?: boolean }) =>
+  b.shop ? SHOP_TIER[b.lvl - 1] * copiesOf(b.star ?? 0) : b.lvl + (b.lvl === TOP ? (b.star ?? 0) : 0);
 /** Who comes as the boss on a wave (the endless road: one every 10 waves, in turn). */
 export function bossOn(level: LevelDef, w: number): FoeKind | undefined {
   if (level.endless) return w % 10 === 0 ? (["cat", "den", "chet", "kimanh"] as FoeKind[])[(w / 10 - 1) % 4] : undefined;
@@ -381,6 +424,8 @@ export type LevelDef = {
   boss?: FoeKind;
   /** The endless road: waves without end, a boss every 10. */
   endless?: boolean;
+  /** …the shop road (Chợ xe): rides bought from a shop, three of a kind one star up. */
+  shop?: boolean;
   /** The tent's health (20 if not said). */
   tent?: number;
   intro: Line[];
@@ -732,6 +777,23 @@ export const LEVELS: LevelDef[] = [
     ],
     outro: [],
   },
+  // ---- …and its other way: the shop
+  {
+    n: 22,
+    chapter: 4,
+    name: "Chợ xe",
+    map: "C",
+    hp: 1,
+    kinds: ["muoi", "trau", "suong", "xeben", "gio"],
+    endless: true,
+    shop: true,
+    tent: 1,
+    intro: [
+      ["vinh", "Chợ xe: không gọi xe nữa, ra chợ mà mua! Roll 2 xăng, mua đủ 3 chiếc giống nhau là tự lên sao, tối đa 3 sao."],
+      ["hjnhnx", "Nghe đồn gom đủ 9 chiếc 2 cẳng thì thành… máy cày? Lều vẫn chỉ 1 máu nhé!"],
+    ],
+    outro: [],
+  },
 ];
 
 type Spawn = { at: number; kind: FoeKind };
@@ -798,6 +860,8 @@ function withBoss(level: LevelDef, w: number, out: Spawn[]) {
 export type Bike = {
   id: number;
   lvl: number;
+  /** Bought at the shop (its stars, the shop's: see SHOP_STAR_MAX). */
+  shop?: boolean;
   /** Stars of a 2 cẳng (two of the same stars make one more): each star doubles its harm. */
   star?: number;
   /** What a 2 cẳng has eaten (in Xe lăn: a ride of bậc L is 2^(L-1)), towards its next star. */
@@ -827,6 +891,8 @@ export type Foe = {
   stun: number;
   slow: number;
   slowF: number;
+  /** Death: it has marked a ride (on the shop road it marks just the once). */
+  marked?: boolean;
   /** Till when it can't be hurt (just come down the pass: see SPAWN_SAFE). */
   safe?: number;
   /** When a 2 cẳng's sweep last pushed it back. */
@@ -866,7 +932,9 @@ export type GameEvent =
   | { type: "toast"; text: string }
   | { type: "sound"; s: "shot" | "merge" | "up" | "coin" | "leak" | "wave" | "boss" | "sell" | "stun" | "doom" | "light" }
   | { type: "wave"; w: number }
-  | { type: "end"; win: boolean };
+  | { type: "end"; win: boolean }
+  /** A tractor made on the shop road ("Thành tựu nông dân"). */
+  | { type: "farmer" };
 
 /** What's kept at the start of a wave, to go on after the page is closed. */
 export type Snapshot = {
@@ -880,6 +948,8 @@ export type Snapshot = {
   score?: number;
   /** The bench's spots open (the endless road; else all). */
   benchOpen?: number;
+  /** The shop road's shop: its level, its cards (bậc; null: bought), locked or not, and whether a tractor was made. */
+  shop?: { lv: number; cards: (number | null)[]; locked: boolean; farmer?: boolean };
 };
 
 export const starsFor = (hp: number) => (hp >= 18 ? 3 : hp >= 10 ? 2 : 1);
@@ -906,6 +976,13 @@ export class Game {
   bench: (Bike | null)[];
   /** The bench's spots open: the first ones (the endless road starts with BENCH_START; the rest are bought). */
   benchOpen = BENCH;
+  /** The shop road: the shop's level, its cards (bậc; null: bought), whether it's kept as it is, the copies left of each ride. */
+  shopLv = 1;
+  cards: (number | null)[] = [];
+  shopLocked = false;
+  pool: number[] = [];
+  /** A tractor made this run (the shop road's "Thành tựu nông dân"). */
+  farmer = false;
   foes: Foe[] = [];
   /** When the bombers came (past the endless road's last wave; null: not yet), and the kills the rides they blew up paid. */
   raid: number | null = null;
@@ -938,8 +1015,10 @@ export class Game {
     this.hp = this.maxHp = level.tent ?? TENT_HP;
     this.rng = rng;
     this.bikes = Array(this.map.slots.length).fill(null);
-    this.bench = Array(BENCH).fill(null);
-    if (level.endless) this.benchOpen = snap?.benchOpen ?? BENCH_START;
+    this.bench = Array(level.shop ? SHOP.bench : BENCH).fill(null);
+    if (level.shop) this.benchOpen = SHOP.bench;
+    else if (level.endless) this.benchOpen = snap?.benchOpen ?? BENCH_START;
+    if (level.shop && !snap) this.fuel = SHOP.start;
     if (snap) {
       this.wave = snap.wave - 1;
       this.fuel = snap.fuel;
@@ -950,10 +1029,177 @@ export class Game {
       // (one kept before the bench had locks: its rides keep their spots open)
       this.bench.forEach((b, k) => b && (this.benchOpen = Math.max(this.benchOpen, k + 1)));
     }
+    if (level.shop) {
+      // the copies left: all, less the ones owned and the ones on show
+      this.pool = SHOP_TIER.map((tier) => SHOP_POOL[tier - 1]);
+      for (const b of [...this.bikes, ...this.bench]) if (b) this.pool[b.lvl - 1] -= copiesOf(b.star ?? 0);
+      if (snap?.shop) {
+        this.shopLv = snap.shop.lv;
+        this.shopLocked = snap.shop.locked;
+        this.farmer = !!snap.shop.farmer;
+        this.cards = snap.shop.cards.map((c) => (c && this.pool[c - 1] > 0 ? (this.pool[c - 1]--, c) : null));
+      } else {
+        // a Xe lăn to start with, and a shop on the house
+        if (!snap) {
+          const free = this.freeSlots();
+          this.put(free[Math.floor(this.rng() * free.length)], this.newBike(1, SHOP_TIER[0]));
+          this.pool[0]--;
+        }
+        this.refill();
+      }
+    }
+  }
+  /** Health × this a wave (the endless roads). */
+  private get grow() {
+    return this.level.shop ? SHOP_TUNE.grow : ENDLESS_GROW;
+  }
+
+  // ---- the shop (the shop road)
+  /** Rides on the field now, and how many may be. */
+  fieldCount() {
+    return this.bikes.filter(Boolean).length;
+  }
+  cap() {
+    return SHOP_CAP[this.shopLv - 1];
+  }
+  /** A card from what's left: its tier by the shop's odds (none left of it: the next one down, then up), a ride of it by its copies left. */
+  private draw(): number | null {
+    const odds = SHOP_ODDS[this.shopLv - 1];
+    let x = this.rng() * 100;
+    let tier = 0;
+    while (tier < 4 && x >= odds[tier]) x -= odds[tier++];
+    const order = [...Array(5).keys()].sort((a, b) => (a <= tier ? tier - a : 10 + a) - (b <= tier ? tier - b : 10 + b));
+    for (const tr of order) {
+      const lvls = SHOP_TIER.flatMap((t, i) => (t === tr + 1 && this.pool[i] > 0 ? [i + 1] : []));
+      const all = lvls.reduce((n, l) => n + this.pool[l - 1], 0);
+      if (!all) continue;
+      let y = this.rng() * all;
+      for (const l of lvls) {
+        y -= this.pool[l - 1];
+        if (y < 0) {
+          this.pool[l - 1]--;
+          return l;
+        }
+      }
+    }
+    return null;
+  }
+  /** A new shop: the cards not bought back in the pool, five new ones. */
+  private refill() {
+    for (const c of this.cards) if (c) this.pool[c - 1]++;
+    this.cards = Array.from({ length: SHOP.cards }, () => this.draw());
+  }
+  private get shopOpen() {
+    return !!this.level.shop && this.status === "play" && this.raid === null;
+  }
+  /** A new shop, for SHOP.roll fuel. */
+  roll() {
+    if (!this.shopOpen || this.fuel < SHOP.roll) return false;
+    this.fuel -= SHOP.roll;
+    this.refill();
+    this.sound("coin");
+    return true;
+  }
+  /** What the shop's next level costs (null: at the top). */
+  upCost() {
+    return SHOP_UP[this.shopLv - 1] ?? null;
+  }
+  /** The shop a level up (better odds, more rides on the field): one press. */
+  shopUp() {
+    const c = this.upCost();
+    if (!this.shopOpen || c === null || this.fuel < c) return false;
+    this.fuel -= c;
+    this.shopLv++;
+    this.say(`⏫ Chợ lên cấp ${this.shopLv}: ${this.cap()} xe trên bãi`);
+    this.sound("up");
+    return true;
+  }
+  toggleLock() {
+    this.shopLocked = !this.shopLocked;
+    return this.shopLocked;
+  }
+  /** The rides like `lvl` with `star` stars, field first. */
+  private copies(lvl: number, star: number) {
+    return [...Array(this.size).keys()].filter((i) => {
+      const b = this.at(i);
+      return b && b.lvl === lvl && (b.star ?? 0) === star && !isTractor(b);
+    });
+  }
+  /** Where a ride bought goes: three of a kind as it comes ("merge"), or a free spot (the field's while it may have more, then the bench's). */
+  private whereTo(lvl: number): number | "merge" | null {
+    if (this.copies(lvl, 0).length >= 2) return "merge";
+    if (this.fieldCount() < this.cap() && this.freeSlots().length) {
+      const free = this.freeSlots();
+      return free[Math.floor(this.rng() * free.length)];
+    }
+    return this.freeBench()[0] ?? null;
+  }
+  /** Can card k be bought (the fuel, and a spot for it or a merge)? */
+  canBuy(k: number) {
+    const c = this.cards[k];
+    return this.shopOpen && !!c && this.fuel >= SHOP_TIER[c - 1] && this.whereTo(c) !== null;
+  }
+  /** Card k bought: on a spot, or (the third of a kind) merged at once, the ones on the field too. */
+  buy(k: number) {
+    const c = this.cards[k];
+    if (!c || !this.shopOpen) return false;
+    const price = SHOP_TIER[c - 1];
+    const to = this.whereTo(c);
+    if (this.fuel < price || to === null) return false;
+    this.fuel -= price;
+    this.cards[k] = null;
+    const nb = this.newBike(c, price);
+    if (to === "merge") this.combine(nb);
+    else {
+      this.put(to, nb);
+      this.combine();
+    }
+    this.sound("coin");
+    return true;
+  }
+  /**
+   * Three of a kind (and stars) make one, a star up, again and again: kept where the one on the field was (the first),
+   * the others gone. `extra`: one just bought, not on a spot (it goes into the first three).
+   */
+  private combine(extra?: Bike) {
+    for (let guard = 0; guard < 20; guard++) {
+      let done = true;
+      for (let star = 0; star < SHOP_STAR_MAX && done; star++)
+        for (let lvl = 1; lvl <= TOP && done; lvl++) {
+          const at = this.copies(lvl, star);
+          const xtra = extra && extra.lvl === lvl && (extra.star ?? 0) === star ? 1 : 0;
+          if (at.length + xtra < 3) continue;
+          done = false;
+          const keep = at[0];
+          const k = this.at(keep)!;
+          // the others: the one bought first, then the ones on the bench, then the field's (from the last)
+          const gone = [...at.slice(1)].sort((a, b) => Number(this.onBench(b)) - Number(this.onBench(a)) || b - a).slice(0, 2 - xtra);
+          let spent = k.spent + (xtra ? extra!.spent : 0);
+          for (const i of gone) {
+            spent += this.at(i)!.spent;
+            this.put(i, null);
+          }
+          if (xtra) extra = undefined;
+          k.star = star + 1;
+          k.spent = spent;
+          k.lock = 0;
+          k.isNew = this.t;
+          k.doom = k.ghost = undefined; // (merged: Death's mark gone, as by hand)
+          if (isTractor(k)) {
+            this.farmer = true;
+            this.events.push({ type: "farmer" });
+            this.sound("boss");
+          } else {
+            this.say(`⭐ ${RIDES[lvl - 1].name} ★${star + 2}!`);
+            this.sound("up");
+          }
+        }
+      if (done) break;
+    }
   }
 
   private newBike(lvl: number, spent: number, star = 0, exp = 0): Bike {
-    return { id: ++this.seq, lvl, star, exp, spent, cd: 0, lock: 0, sk: 0, isNew: this.t };
+    return { id: ++this.seq, lvl, star, exp, spent, cd: 0, lock: 0, sk: 0, isNew: this.t, ...(this.level.shop ? { shop: true } : {}) };
   }
   /** Merging all at once: no toast or sound for each merge. */
   private quiet = false;
@@ -975,7 +1221,8 @@ export class Game {
       hp: this.hp,
       calls: this.calls,
       score: this.score,
-      ...(this.level.endless ? { benchOpen: this.benchOpen } : {}),
+      ...(this.level.endless && !this.level.shop ? { benchOpen: this.benchOpen } : {}),
+      ...(this.level.shop ? { shop: { lv: this.shopLv, cards: [...this.cards], locked: this.shopLocked, farmer: this.farmer } } : {}),
       bikes: [...this.bikes, ...this.bench].map((b) =>
         b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null,
       ),
@@ -1027,6 +1274,7 @@ export class Game {
   canSummon() {
     return (
       this.status === "play" &&
+      !this.level.shop &&
       this.raid === null &&
       this.fuel >= this.cost() &&
       (this.freeBench().length > 0 || this.freeSlots().length > 0)
@@ -1054,7 +1302,7 @@ export class Game {
   wouldEat(from: number, to: number) {
     const a = this.at(from);
     const b = this.at(to);
-    if (!a || !b || from === to || b.lvl !== TOP || (b.star ?? 0) >= STAR_MAX) return false;
+    if (!a || !b || from === to || this.level.shop || b.lvl !== TOP || (b.star ?? 0) >= STAR_MAX) return false;
     return !(a.lvl === TOP && (a.star ?? 0) === (b.star ?? 0));
   }
 
@@ -1064,6 +1312,16 @@ export class Game {
     if (!a || from === to || this.status !== "play" || this.raid !== null || to < 0 || to >= this.size || this.locked(to)) return null;
     const b = this.at(to);
     const lock = this.busy ? MOVE_LOCK : 0;
+    // (the shop road: only so many on the field; no merging by hand there, the shop does it)
+    if (this.level.shop && !b && this.onBench(from) && !this.onBench(to) && this.fieldCount() >= this.cap()) {
+      this.say(`Bãi chỉ chứa ${this.cap()} xe: nâng chợ để thêm chỗ`);
+      return null;
+    }
+    if (this.level.shop && b) {
+      this.put(to, { ...a, lock: this.onBench(to) ? 0 : lock });
+      this.put(from, { ...b, lock: this.onBench(from) ? 0 : lock });
+      return "swap";
+    }
     if (!b) {
       this.put(to, { ...a, lock });
       this.put(from, null);
@@ -1140,7 +1398,7 @@ export class Game {
    * all full, in place of a Xe lăn at random (none: no 2 cẳng).
    */
   private dropTop(f: Foe, chance: number, lvl = TOP) {
-    if (this.rng() >= chance) return false;
+    if (this.level.shop || this.rng() >= chance) return false;
     const free = this.freeSlots();
     const pick = (xs: number[]) => xs[Math.floor(this.rng() * xs.length)];
     const chairs = [...Array(this.size).keys()].filter((i) => this.at(i)?.lvl === 1);
@@ -1154,7 +1412,7 @@ export class Game {
   /** A foe a 2 cẳng took down: half the time fuel on it, and bá khí every time (an account's). */
   private loot(f: Foe) {
     const t = this.t;
-    const fuel = this.rng() < TOP_LOOT.chance;
+    const fuel = !this.level.shop && this.rng() < TOP_LOOT.chance;
     if (fuel) this.fuel += TOP_LOOT.fuel;
     if (this.lootBk) this.bk += TOP_LOOT.bk;
     const text = [fuel && `+${TOP_LOOT.fuel}⛽`, this.lootBk && `+${TOP_LOOT.bk} bá khí`].filter(Boolean).join(" ");
@@ -1191,7 +1449,7 @@ export class Game {
   }
   /** Is there a pair? (the button lights up only then) */
   hasPair() {
-    return this.status === "play" && this.raid === null && this.pair() !== null;
+    return this.status === "play" && !this.level.shop && this.raid === null && this.pair() !== null;
   }
   /** Every pair merged, again and again (the gifts too), till none is left: one toast for it all. */
   mergeAll(): number {
@@ -1217,12 +1475,13 @@ export class Game {
   /** Back half of what the ride cost. */
   sellPrice(i: number) {
     const b = this.at(i);
-    return b ? Math.floor(b.spent / 2) : 0;
+    return b ? (b.shop ? b.spent : Math.floor(b.spent / 2)) : 0;
   }
   sell(i: number) {
     const b = this.at(i);
     if (!b || this.status !== "play" || this.raid !== null) return 0;
     const p = this.sellPrice(i);
+    if (this.level.shop) this.pool[b.lvl - 1] += copiesOf(b.star ?? 0);
     this.fuel += p;
     this.put(i, null);
     this.sound("sell");
@@ -1238,8 +1497,9 @@ export class Game {
   }
   private pickUp(c: Can) {
     this.cans = this.cans.filter((o) => o !== c);
-    this.fuel += 15;
-    this.fx.push({ k: "text", x: c.x, y: c.y - 10, text: "+15 ⛽", c: "#facc15", until: this.t + 0.9, from: this.t });
+    const n = this.level.shop ? SHOP.can : 15;
+    this.fuel += n;
+    this.fx.push({ k: "text", x: c.x, y: c.y - 10, text: `+${n} ⛽`, c: "#facc15", until: this.t + 0.9, from: this.t });
     this.sound("coin");
   }
 
@@ -1326,7 +1586,7 @@ export class Game {
     const hp =
       hpGiven ??
       (this.level.endless
-        ? f.hp * (f.boss ? TUNE.boss * 1.5 * ENDLESS_GROW ** (w - 10) : ENDLESS_GROW ** (w - 1))
+        ? f.hp * (f.boss ? TUNE.boss * 1.5 * this.grow ** (w - 10) : this.grow ** (w - 1))
         : f.hp * (f.boss ? this.level.hp * TUNE.boss : tough * TUNE.grow ** (w - 1)));
     const [x, y] = posAt(this.map, d);
     if (kind === "den") {
@@ -1368,7 +1628,9 @@ export class Game {
     this.left[w]--;
     if (this.left[w] === 0) {
       // the wave dealt with: its bonus, the wheelchairs' care, and Death's ghosts back to life
-      const bonus = this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10);
+      const bonus = this.level.shop ? shopIncome(w) : this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10);
+      // (the shop road: a new shop on the house, unless it's kept)
+      if (this.level.shop && !this.shopLocked && this.raid === null) this.refill();
       for (const b of [...this.bikes, ...this.bench]) if (b) b.ghost = b.doom = undefined;
       this.fuel += bonus;
       const heal = Math.min(3, this.bikes.filter((b) => b?.lvl === 1).length, this.maxHp - this.hp);
@@ -1390,7 +1652,9 @@ export class Game {
     if (f.dead) return;
     this.kills++;
     this.score += FOES[f.kind].boss && !f.mini ? 10 : 1;
-    this.fuel += this.gain(FOES[f.kind].reward);
+    if (this.level.shop) {
+      if (FOES[f.kind].boss && !f.mini) this.fuel += SHOP.boss;
+    } else this.fuel += this.gain(FOES[f.kind].reward);
     if (FOES[f.kind].boss && !f.mini) this.say(`🎉 Hạ gục ${FOES[f.kind].name}!`);
     else if (this.rng() < (mud ? 0.08 : 0.04)) this.cans.push({ id: ++this.seq, x: f.x, y: f.y, until: this.t + 4 });
     this.done(f);
@@ -1477,7 +1741,8 @@ export class Game {
       }
     }
     // Death marks a ride; one still marked when the time's up turns ghost
-    if (this.foes.some((f) => f.kind === "chet")) {
+    const death = this.foes.find((f) => f.kind === "chet" && !f.dead && !(this.level.shop && f.marked));
+    if (death) {
       this.doomT += dt;
       if (this.doomT >= DOOM_EVERY) {
         const ok = this.bikes.flatMap((b, i) => (b && b.lvl <= DOOM_MAX && !b.doom && !b.ghost ? [i] : []));
@@ -1485,6 +1750,7 @@ export class Game {
           this.doomT = 0;
           const b = this.bikes[ok[Math.floor(this.rng() * ok.length)]]!;
           b.doom = t + DOOM;
+          death.marked = true;
           this.say(`💀 ${RIDES[b.lvl - 1].name} bị đánh dấu: ghép hoặc bán trong ${DOOM} giây!`);
           this.sound("doom");
         }
@@ -1619,7 +1885,7 @@ export class Game {
       if (!b.ghost) {
         const seen = inRange(s, ride.range);
         // the tractor aims at no one: it faces the middle of the map, where its missiles fall
-        if (b.lvl === TOP && (b.star ?? 0) >= STAR_MAX) b.aim = Math.atan2(H / 2 - s.y, W / 2 - s.x);
+        if (isTractor(b)) b.aim = Math.atan2(H / 2 - s.y, W / 2 - s.x);
         else if (seen.length) {
           const tg = pick(seen);
           b.aim = Math.atan2(tg.y - s.y, tg.x - s.x);
@@ -1636,7 +1902,7 @@ export class Game {
         if (near.length) {
           b.sk = 0;
           for (const f of near) {
-            f.stun = Math.max(f.stun, t + (b.lvl === 10 ? 1.5 : 1));
+            f.stun = Math.max(f.stun, t + (b.lvl === 10 ? 1.5 : 1) * (1 + 0.3 * (b.shop ? (b.star ?? 0) : 0)));
             if (b.lvl === 10) f.armourOff = t + 4;
           }
           this.fx.push({ k: "ring", x: s.x, y: s.y, r: ride.range, c: "#f472b6", until: t + 0.45, from: t });
@@ -1644,12 +1910,12 @@ export class Game {
         }
       }
       const star = b.lvl === TOP ? (b.star ?? 0) : 0;
-      if (b.lvl === TOP && star < STAR_MAX && b.sk >= sweepEvery(b) && this.foes.length) {
+      if (b.lvl === TOP && !isTractor(b) && b.sk >= sweepEvery(b) && this.foes.length) {
         b.sk = 0;
         for (const f of this.foes) {
           // pushed back once in PUSH_EVERY s at most: many 2 cẳng don't hold a foe back for good
           if (t - (f.pushed ?? -99) >= PUSH_EVERY) {
-            f.d = Math.max(0, f.d - 55);
+            f.d = Math.max(0, f.d - 55 * (b.shop ? 1 + 0.3 * star : 1));
             f.pushed = t;
           } else f.stun = Math.max(f.stun, t + SWEEP_STUN); // (pushed lately: a short daze instead)
           this.hurt(f, bikeDamage(b) * 2); // (on a timer, not by the shot: as strong as before)
@@ -1657,10 +1923,10 @@ export class Game {
         this.fx.push({ k: "ring", x: s.x, y: s.y, r: 520, c: "#fafafa", until: t + 0.6, from: t });
       }
       // the top 2 cẳng: a bomb every TOP_EVERY s (or a sure shot every SNIPE_EVERY s), nothing else
-      if (star >= SNIPE_STAR) {
+      if (isTractor(b) || (!b.shop && star >= SNIPE_STAR)) {
         b.cd -= dt;
         if (b.cd > 0) return;
-        if (star >= STAR_MAX) {
+        if (isTractor(b)) {
           if (!this.foes.length) return void (b.cd = 0);
           b.cd = TOP_EVERY;
           // a missile launched from the tractor to the middle of the map: the bomb goes off as it lands
@@ -1691,7 +1957,7 @@ export class Game {
               let blown = 0;
               for (let i = 0; i < this.size; i++) {
                 const o = this.at(i);
-                if (!o || o.lvl > BLAST_MAX) continue;
+                if (!o || o.lvl > BLAST_MAX || this.level.shop) continue;
                 this.put(i, null);
                 blown++;
                 const sl = this.map.slots[i];
@@ -1787,7 +2053,7 @@ export class Game {
             for (const f of this.foes)
               if (!f.dead && Math.hypot(f.x - target.x, f.y - target.y) <= 55) {
                 f.slowF = Math.max(f.slow > now ? f.slowF : 0, slowF);
-                f.slow = now + 2;
+                f.slow = now + 2 + (b.shop ? (b.star ?? 0) * 0.5 : 0);
                 this.hurt(f, dmg, b.lvl === 8);
               }
             this.fx.push({ k: "ring", x: target.x, y: target.y, r: 55, c: "#92400e", until: now + 0.25, from: now });

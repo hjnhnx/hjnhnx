@@ -103,11 +103,11 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     pitch: "Thủ thành 20 màn có cốt truyện: gọi xe, ghép lên đời, giữ lều trại qua đêm trên đèo. Trùm cuối là… bí mật!",
     maxPerSecond: 60, // (the endless road's kills: under it)
     slack: 3500,
-    variants: { votan: "♾️ Đèo vô tận", man: "Tiến độ 20 màn" },
-    apart: ["man"],
+    variants: { votan: "♾️ Đèo vô tận", cho: "🛒 Chợ xe", man: "Tiến độ 20 màn" },
+    apart: ["man", "cho"],
     hidden: ["man"],
     modes: "♾️ Đèo vô tận",
-    units: { votan: "kill" },
+    units: { votan: "kill", cho: "kill" },
   },
 };
 
