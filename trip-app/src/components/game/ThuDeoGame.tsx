@@ -2433,7 +2433,7 @@ export default function ThuDeoGame({
     const g = game.current;
     const c = g?.cards[k];
     if (!g || !c || paused) return;
-    if (g.fuel < SHOP_TIER[c - 1]) return flash(`Không đủ xăng ⛽ (cần ${SHOP_TIER[c - 1]})`);
+    if (g.fuel < g.price(k)) return flash(`Không đủ xăng ⛽ (cần ${g.price(k)})`);
     if (!g.buy(k)) flash("Bãi và hàng chờ đã kín: bán bớt hoặc nâng chợ");
   };
 
@@ -2629,9 +2629,11 @@ export default function ThuDeoGame({
               không nổ xe mình); kho chỉ có 8 chiếc 2 cẳng, chiếc thứ 9 là quà khi ghép được Exciter ★3. Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra
               xe cấp cao hơn và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 15 xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽,
               cộng lãi: mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽), hạ trùm (+
-              {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 xe (1 lần). Hàng chờ {SHOP.bench} ô,
-              lều 1 máu; bảng xếp hạng Thủ Đèo tính theo điểm ở đây: muỗi 25, gà 50, chó 75, sương mù 200, gió lốc và hồn ma 250, trâu 300,
-              xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Đèn Đỏ và Thần Chết 15.000, Kim Anh 30.000.
+              {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết khoá lần lượt từng xe (xe nào cũng bị), mỗi xe đứng
+              im 2 giây rồi chuyển xe khác. Mỗi lần chợ ra thẻ mới có 50% một thẻ đắt gấp đôi (nhãn đỏ ×2). Xe ★3 bậc 1–4 mạnh thêm 5% / 10%
+              / 15% / 20% theo giá. Hàng chờ {SHOP.bench} ô, lều 1 máu; bảng xếp hạng Thủ Đèo tính theo điểm ở đây: muỗi 25, gà 50, chó 75,
+              sương mù 200, gió lốc và hồn ma 250, trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Đèn Đỏ và Thần Chết
+              15.000, Kim Anh 30.000.
             </li>
             <li>
               Chợ xe qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng điểm bằng giá trị
@@ -3158,6 +3160,8 @@ export default function ThuDeoGame({
             {g.cards.map((c, k) => {
               if (!c) return <div key={k} className="h-[4.25rem] flex-1 rounded-lg bg-black/25 ring-1 ring-line" aria-hidden />;
               const tier = SHOP_TIER[c - 1];
+              const price = g.price(k);
+              const dear = price > tier;
               const mine = [...g.bikes, ...g.bench].filter((b) => b && b.lvl === c && rideOf(b) !== TRACTOR);
               const have = mine.filter((b) => !b!.star).length;
               // the 9th: bought, it makes a ★3 (two ★2 and two ★1 already) — it flashes, not to be missed
@@ -3174,7 +3178,7 @@ export default function ThuDeoGame({
                       : third
                         ? "bg-gold/15 shadow-[0_0_6px_rgba(250,204,21,0.45)]"
                         : "bg-surface"
-                  } ${g.fuel < tier && !ninth ? "opacity-45" : ""}`}
+                  } ${g.fuel < price && !ninth ? "opacity-45" : ""}`}
                   style={{ ["--tw-ring-color" as string]: TIER_COLOUR[tier - 1] }}
                 >
                   {thumbUrls[c - 1] && (
@@ -3199,7 +3203,7 @@ export default function ThuDeoGame({
                     className="relative w-full text-center text-[9px] font-black leading-tight"
                     style={{ color: TIER_COLOUR[tier - 1] }}
                   >
-                    {tier}⛽
+                    {dear ? <span className="rounded bg-danger px-0.5 text-white">×2 {price}⛽</span> : `${price}⛽`}
                   </span>
                 </button>
               );

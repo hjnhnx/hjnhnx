@@ -196,12 +196,12 @@ export const SHOP_ODDS = [
   [100, 0, 0, 0, 0],
   [75, 25, 0, 0, 0],
   [55, 30, 15, 0, 0],
-  [40, 35, 22, 3, 0],
-  [28, 38, 27, 7, 0],
-  [22, 32, 30, 16, 0],
-  [16, 26, 33, 24, 1],
-  [12, 18, 32, 36, 2],
-  [8, 14, 30, 44, 4],
+  [45, 32, 20, 3, 0],
+  [40, 32, 22, 6, 0],
+  [37, 30, 23, 10, 0],
+  [35, 28, 24, 12, 1],
+  [35, 25, 24, 14, 2],
+  [35, 18, 24, 19, 4],
 ];
 /** What the next level of the shop costs (from level 1: one press, one level). */
 // (the top levels dear: one saving for them gets two 5⛽ ★3 about wave 70, not 35)
@@ -210,15 +210,18 @@ export const SHOP_UP = [4, 6, 10, 16, 48, 90, 160, 250];
 export const SHOP_CAP = [3, 5, 6, 8, 9, 11, 12, 14, 15];
 /**
  * `roll`: a new shop; `cards`: in it; `bench`: its spots; `start`: the fuel to start with; `boss`: a boss taken down pays;
- * `can`: a fuel can holds; `interestPer`: a wave dealt with pays 1 more for each this much fuel kept (`interestMax` at most).
+ * `can`: a fuel can holds; `interestPer`: a wave dealt with pays 1 more for each this much fuel kept (`interestMax` at most);
+ * `dearChance`: how likely a new shop has one card at double the price.
  */
-export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1, interestPer: 20, interestMax: Infinity };
+export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1, interestPer: 20, interestMax: Infinity, dearChance: 0.5 };
 /** A wave dealt with pays this (it grows a little, then stops). */
 export const SHOP_INCOME = { base: 6, every: 4, cap: 15 };
 export const shopIncome = (w: number) => Math.min(SHOP_INCOME.cap, SHOP_INCOME.base + Math.floor(w / SHOP_INCOME.every));
 /** Three copies make one star more; a ride has 0 (★1) to SHOP_STAR_MAX (★3) stars, a 2 cẳng at ★3 a tractor. */
 export const SHOP_STAR_MAX = 2;
 const SHOP_STAR = { dmg: [1, 1.8, 3.2], rate: [1, 1.1, 1.25] };
+/** A ★3 of tier 1…4 hits this much harder still (5⛽ ones: see SHOP_TUNE.top). */
+const SHOP_STAR3_TIER = [1.05, 1.1, 1.15, 1.2];
 /**
  * The shop road's knobs (tuned with a bot): the rides' harm, × ; the foes' health, × `grow` a wave till wave `bend`, × `late`
  * a wave after; `top`: a 5⛽ ride's harm by its stars (in place of SHOP_STAR's: a 5⛽ ★2 carries a team to about wave 50,
@@ -288,7 +291,9 @@ export const bikeRate = (b: { lvl: number; star?: number; shop?: boolean }) =>
 export const bikeDamage = (b: { lvl: number; star?: number; shop?: boolean }) =>
   b.shop
     ? ((SHOP_DPS[b.lvl - 1] * SHOP_TUNE.power) / RIDES[b.lvl - 1].rate) *
-      (SHOP_TIER[b.lvl - 1] === 5 ? SHOP_TUNE.top : SHOP_STAR.dmg)[b.star ?? 0]
+      (SHOP_TIER[b.lvl - 1] === 5
+        ? SHOP_TUNE.top[b.star ?? 0]
+        : SHOP_STAR.dmg[b.star ?? 0] * ((b.star ?? 0) >= SHOP_STAR_MAX ? SHOP_STAR3_TIER[SHOP_TIER[b.lvl - 1] - 1] : 1))
     : damageOf(b.lvl) * 2 ** (b.star ?? 0);
 export const rangeLabel = (r: number) => (r >= ALL ? "cả bản đồ" : r >= FAR ? "xa" : r >= MID ? "vừa" : "ngắn");
 
@@ -327,6 +332,8 @@ export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
 // Death marks a ride every DOOM_EVERY s; DOOM s later, a ride still marked turns ghost (no shooting) till the wave is over
 const DOOM_EVERY = 7;
 export const DOOM = 5;
+/** On the shop road Death holds a ride (any) this long, then the next. */
+export const DEATH_HOLD = 2;
 /**
  * 2 cẳng at the top: from SNIPE_STAR stars, one shot every SNIPE_EVERY s that takes any foe down (a boss: 1/SNIPE_BOSS of its health);
  * at STAR_MAX (no more stars), no shots and no sweep: a bomb every TOP_EVERY s, every foe losing BOMB_CUT of its health (a boss: BOMB_BOSS;
@@ -985,7 +992,7 @@ export type Snapshot = {
   /** The endless road's points so far. */
   score?: number;
   /** The shop road's shop: its level, its cards (bậc; null: bought), locked or not, and whether a tractor was made. */
-  shop?: { lv: number; cards: (number | null)[]; locked: boolean; farmer?: boolean; gifts?: number };
+  shop?: { lv: number; cards: (number | null)[]; locked: boolean; farmer?: boolean; gifts?: number; dear?: number | null };
 };
 
 export const starsFor = (hp: number) => (hp >= 18 ? 3 : hp >= 10 ? 2 : 1);
@@ -1013,6 +1020,8 @@ export class Game {
   /** The shop road: the shop's level, its cards (bậc; null: bought), whether it's kept as it is, the copies left of each ride. */
   shopLv = 1;
   cards: (number | null)[] = [];
+  /** The card that costs double this time (half the shops have one), or null. */
+  dear: number | null = null;
   shopLocked = false;
   pool: number[] = [];
   /** A tractor made this run (the shop road's "Thành tựu nông dân"). */
@@ -1039,6 +1048,8 @@ export class Game {
   /** The fog that can be seen (and shot) now. */
   seenFog = new Set<Foe>();
   private doomT = 0;
+  /** The spot Death held last (the shop road's: it goes on to another). */
+  private held = -1;
   /** Shots in flight: their harm, when they land. */
   private pending: { at: number; run: () => void }[] = [];
   private seq = 0;
@@ -1070,6 +1081,7 @@ export class Game {
         this.shopLocked = snap.shop.locked;
         this.farmer = !!snap.shop.farmer;
         this.gifts = snap.shop.gifts ?? 0;
+        this.dear = snap.shop.dear ?? null;
         this.cards = snap.shop.cards.map((c) => (c && this.pool[c - 1] > 0 ? (this.pool[c - 1]--, c) : null));
       } else {
         // a Xe lăn to start with, and a shop on the house
@@ -1123,6 +1135,7 @@ export class Game {
   private refill() {
     for (const c of this.cards) if (c) this.pool[c - 1]++;
     this.cards = Array.from({ length: SHOP.cards }, () => this.draw());
+    this.dear = this.rng() < SHOP.dearChance ? Math.floor(this.rng() * SHOP.cards) : null;
   }
   private get shopOpen() {
     return !!this.level.shop && this.status === "play" && this.raid === null;
@@ -1169,16 +1182,21 @@ export class Game {
     }
     return this.freeBench()[0] ?? null;
   }
+  /** What card k costs (its tier; double, the dear one). */
+  price(k: number) {
+    const c = this.cards[k];
+    return c ? SHOP_TIER[c - 1] * (k === this.dear ? 2 : 1) : 0;
+  }
   /** Can card k be bought (the fuel, and a spot for it or a merge)? */
   canBuy(k: number) {
     const c = this.cards[k];
-    return this.shopOpen && !!c && this.fuel >= SHOP_TIER[c - 1] && this.whereTo(c) !== null;
+    return this.shopOpen && !!c && this.fuel >= this.price(k) && this.whereTo(c) !== null;
   }
   /** Card k bought: on a spot, or (the third of a kind) merged at once, the ones on the field too. */
   buy(k: number) {
     const c = this.cards[k];
     if (!c || !this.shopOpen) return false;
-    const price = SHOP_TIER[c - 1];
+    const price = this.price(k);
     const to = this.whereTo(c);
     if (this.fuel < price || to === null) return false;
     this.fuel -= price;
@@ -1278,7 +1296,16 @@ export class Game {
       calls: this.calls,
       score: this.score,
       ...(this.level.shop
-        ? { shop: { lv: this.shopLv, cards: [...this.cards], locked: this.shopLocked, farmer: this.farmer, gifts: this.gifts } }
+        ? {
+            shop: {
+              lv: this.shopLv,
+              cards: [...this.cards],
+              locked: this.shopLocked,
+              farmer: this.farmer,
+              gifts: this.gifts,
+              dear: this.dear,
+            },
+          }
         : {}),
       bikes: [...this.bikes, ...this.bench].map((b) =>
         b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null,
@@ -1790,8 +1817,23 @@ export class Game {
       }
     }
     // Death marks a ride; one still marked when the time's up turns ghost
-    const death = this.foes.find((f) => f.kind === "chet" && !f.dead && !(this.level.shop && f.marked));
-    if (death) {
+    const death = this.foes.find((f) => f.kind === "chet" && !f.dead);
+    if (death && this.level.shop) {
+      // the shop road: it holds one ride at a time, any, DEATH_HOLD s, then the next (not the same one)
+      this.doomT += dt;
+      if (this.doomT >= DEATH_HOLD) {
+        const ok = this.bikes.flatMap((b, i) => (b && !b.doom && i !== this.held ? [i] : []));
+        if (ok.length) {
+          this.doomT = 0;
+          this.held = ok[Math.floor(this.rng() * ok.length)];
+          const b = this.bikes[this.held]!;
+          b.doom = b.dazed = t + DEATH_HOLD;
+          if (!death.marked) this.say("💀 Thần Chết khoá xe: mỗi xe đứng im 2 giây!");
+          death.marked = true;
+          this.sound("doom");
+        }
+      }
+    } else if (death) {
       this.doomT += dt;
       if (this.doomT >= DOOM_EVERY) {
         const ok = this.bikes.flatMap((b, i) => (b && b.lvl <= DOOM_MAX && !b.doom && !b.ghost ? [i] : []));
@@ -1808,6 +1850,10 @@ export class Game {
     for (const b of [...this.bikes, ...this.bench])
       // (one marked turns ghost on the bench too)
       if (b?.doom && b.doom <= t && !b.ghost) {
+        if (this.level.shop) {
+          b.doom = undefined; // (the shop road: let go, no ghost)
+          continue;
+        }
         b.ghost = t;
         this.say(`👻 ${RIDES[b.lvl - 1].name} hoá ma, đứng im tới hết đợt`);
       }
