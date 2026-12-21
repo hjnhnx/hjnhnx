@@ -2215,8 +2215,12 @@ export default function ThuDeoGame({
   const unlockBench = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (g.unlockBench()) flash(`🔓 Mở thêm 1 ô hàng chờ (−${BENCH_UNLOCK}⛽)`);
-    else flash(`Không đủ xăng ⛽ (cần ${BENCH_UNLOCK})`);
+    if (!g.unlockBench()) return flash(`Không đủ xăng ⛽ (cần ${BENCH_UNLOCK})`);
+    flash(`🔓 Mở thêm 1 ô hàng chờ (−${BENCH_UNLOCK}⛽)`);
+    // kept at once in the save (made at the wave's start): the spot stays open, its fuel paid out of that save's
+    const snap = progressRef.current.snap;
+    if (snap?.level === g.level.n)
+      store({ ...progressRef.current, snap: { ...snap, benchOpen: g.benchOpen, fuel: Math.max(0, snap.fuel - BENCH_UNLOCK) } });
   };
 
   const mergeAll = () => {

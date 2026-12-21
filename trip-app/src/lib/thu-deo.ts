@@ -975,7 +975,7 @@ export class Game {
       hp: this.hp,
       calls: this.calls,
       score: this.score,
-      ...(this.benchOpen < BENCH ? { benchOpen: this.benchOpen } : {}),
+      ...(this.level.endless ? { benchOpen: this.benchOpen } : {}),
       bikes: [...this.bikes, ...this.bench].map((b) =>
         b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null,
       ),
