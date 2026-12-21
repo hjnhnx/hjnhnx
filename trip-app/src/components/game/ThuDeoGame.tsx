@@ -25,8 +25,6 @@ import {
   ENDLESS_END,
   damageOf,
   BENCH,
-  BENCH_START,
-  BENCH_UNLOCK,
   bikeDamage,
   bikeRate,
   starNeed,
@@ -43,6 +41,7 @@ import {
   type MapDef,
   posAt,
   rangeLabel,
+  rangeOf,
   RIDES,
   TOP,
   TRACTOR,
@@ -90,7 +89,6 @@ type Progress = {
 const STORY = "man";
 /** The game's music on this device ("0": off). */
 const MUSIC_KEY = "thudeo-music"; // the boards: the story's levels, and the endless road
-const ENDLESS_BOARD = "votan";
 type Screen = "menu" | "story" | "army" | "play" | "end";
 type Hud = {
   fuel: number;
@@ -140,8 +138,7 @@ const FOE_INFO: [FoeKind, string][] = [
   ],
 ];
 
-const ENDLESS = LEVELS.find((l) => l.endless && !l.shop)!;
-/** The shop road (Chợ xe), and its board. */
+/** The endless road (Chợ xe: its rides bought at a shop), and its board. */
 const SHOP_LEVEL = LEVELS.find((l) => l.shop)!;
 const SHOP_BOARD = "cho";
 /** The shop's tiers, their colours (grey, green, blue, purple, gold). */
@@ -405,7 +402,12 @@ function starShape(ctx: CanvasRenderingContext2D, x: number, y: number, R: numbe
 }
 
 /** A plane or a bird crossing the map, seen from above (Bốc Đầu's: the white plane with its red stripe, the dark bird). */
-type Flyer = { k: "plane" | "bird"; x: number; y: number; vx: number; vy: number; ph: number };
+type Flyer = { k: "plane" | "bird" | "santa"; x: number; y: number; vx: number; vy: number; ph: number };
+/** Christmas time (1 December to 6 January): Santa's sleigh is in the sky too. */
+const xmas = () => {
+  const d = new Date();
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+};
 
 /**
  * The sky over the endless road: now and then (every 4–9 s) a little plane, or a flock of birds, across it; moved
@@ -418,12 +420,14 @@ function flyBy(ctx: CanvasRenderingContext2D, sky: { list: Flyer[]; next: number
     const ltr = Math.random() < 0.5;
     const y0 = 40 + Math.random() * (H - 80);
     const y1 = Math.min(H - 20, Math.max(20, y0 + (Math.random() - 0.5) * 240));
-    const plane = Math.random() < 0.35;
-    const speed = plane ? 75 : 48;
+    const santa = xmas() && Math.random() < 0.3;
+    const plane = !santa && Math.random() < 0.35;
+    const speed = santa ? 62 : plane ? 75 : 48;
     const [x0, x1] = ltr ? [-40, W + 40] : [W + 40, -40];
     const len = Math.hypot(x1 - x0, y1 - y0);
     const [vx, vy] = [((x1 - x0) / len) * speed, ((y1 - y0) / len) * speed];
-    if (plane) sky.list.push({ k: "plane", x: x0, y: y0, vx, vy, ph: 0 });
+    if (santa) sky.list.push({ k: "santa", x: x0, y: y0, vx, vy, ph: 0 });
+    else if (plane) sky.list.push({ k: "plane", x: x0, y: y0, vx, vy, ph: 0 });
     else
       for (let i = 0, n = 6 + Math.floor(Math.random() * 5); i < n; i++) {
         // a loose V behind the first
@@ -437,15 +441,16 @@ function flyBy(ctx: CanvasRenderingContext2D, sky: { list: Flyer[]; next: number
     f.x += f.vx * dt;
     f.y += f.vy * dt;
   }
-  sky.list = sky.list.filter((f) => f.x > -80 && f.x < W + 80 && f.y > -80 && f.y < H + 80);
+  sky.list = sky.list.filter((f) => f.x > -120 && f.x < W + 120 && f.y > -120 && f.y < H + 120);
   for (const f of sky.list) {
     const a = Math.atan2(f.vy, f.vx);
     for (const shadow of [true, false]) {
       ctx.save();
-      ctx.translate(f.x + (shadow ? (f.k === "plane" ? 18 : 10) : 0), f.y + (shadow ? (f.k === "plane" ? 26 : 14) : 0));
+      ctx.translate(f.x + (shadow ? (f.k === "bird" ? 10 : 18) : 0), f.y + (shadow ? (f.k === "bird" ? 14 : 26) : 0));
       ctx.rotate(a);
       if (shadow) ctx.globalAlpha = 0.18;
-      if (f.k === "plane") drawPlaneTop(ctx, now, shadow);
+      if (f.k === "santa") drawSantaTop(ctx, now, shadow);
+      else if (f.k === "plane") drawPlaneTop(ctx, now, shadow);
       else drawBirdTop(ctx, now + f.ph, shadow);
       ctx.restore();
     }
@@ -498,6 +503,123 @@ function drawPlaneTop(ctx: CanvasRenderingContext2D, t: number, shadow: boolean)
   ctx.lineTo(14.5, blade);
   ctx.stroke();
 }
+/**
+ * Santa's sleigh from above, heading +x: two pairs of reindeer in front (antlers, legs running), the reins back to a red
+ * sleigh on gold runners, Santa in it (hat, white trim) with his sack, and a trail of sparkles behind.
+ */
+function drawSantaTop(ctx: CanvasRenderingContext2D, t: number, shadow: boolean) {
+  const c = (col: string) => (shadow ? "#000" : col);
+  ctx.scale(1.6, 1.6); // (bigger than the plane: it's to be seen)
+  if (!shadow)
+    for (let k = 0; k < 6; k++) {
+      // the sparkles left behind
+      const x = -40 - k * 9 - ((t * 40) % 9);
+      const y = Math.sin(t * 6 + k * 1.7) * 5;
+      ctx.globalAlpha = 0.85 - k * 0.13;
+      ctx.fillStyle = k % 2 ? "#fde68a" : "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x, y, 1.6 - k * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  ctx.globalAlpha = shadow ? 0.18 : 1;
+  // the reins
+  ctx.strokeStyle = c("#78350f");
+  ctx.lineWidth = 0.8;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-14, side * 4);
+    ctx.lineTo(30, side * 4.5);
+    ctx.stroke();
+  }
+  // the reindeer: two pairs, the first ahead
+  for (const [rx, ry] of [
+    [12, -5],
+    [12, 5],
+    [30, -5],
+    [30, 5],
+  ]) {
+    const run = Math.sin(t * 14 + rx) * 2.2;
+    ctx.strokeStyle = c("#5b3a1e");
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); // the legs, running
+    ctx.moveTo(rx - 3, ry);
+    ctx.lineTo(rx - 4 - run, ry + (ry > 0 ? 3 : -3));
+    ctx.moveTo(rx + 3, ry);
+    ctx.lineTo(rx + 4 + run, ry + (ry > 0 ? 3 : -3));
+    ctx.stroke();
+    ctx.fillStyle = c("#92400e");
+    ctx.beginPath(); // the body, the head
+    ctx.ellipse(rx, ry, 5.5, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(rx + 6.5, ry, 2.2, 1.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (shadow) continue;
+    ctx.strokeStyle = "#d6b98c"; // the antlers
+    ctx.lineWidth = 0.9;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(rx + 6, ry + s * 1.2);
+      ctx.lineTo(rx + 4, ry + s * 4.5);
+      ctx.moveTo(rx + 4.8, ry + s * 3.2);
+      ctx.lineTo(rx + 6.5, ry + s * 4.6);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#1f2937";
+    ctx.beginPath();
+    ctx.arc(rx + 8.4, ry, 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // the sleigh: gold runners, a red body
+  ctx.strokeStyle = c("#facc15");
+  ctx.lineWidth = 1.4;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-32, s * 7);
+    ctx.lineTo(-10, s * 7);
+    ctx.quadraticCurveTo(-5, s * 7, -6, s * 3.5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = c("#dc2626");
+  roundRect(ctx, -30, -6, 20, 12, 4);
+  ctx.fill();
+  if (shadow) return;
+  ctx.strokeStyle = "#7f1d1d";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  // the sack, Santa (his coat, its trim, his face, the hat and its bobble)
+  ctx.fillStyle = "#a16207";
+  ctx.beginPath();
+  ctx.arc(-26, 0, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ef4444";
+  ctx.beginPath();
+  ctx.arc(-17, 0, 4.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = "#fcd9b6";
+  ctx.beginPath();
+  ctx.arc(-14.5, 0, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath(); // the beard
+  ctx.arc(-12.8, 0, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#dc2626";
+  ctx.beginPath();
+  ctx.moveTo(-17, -2.2);
+  ctx.lineTo(-17, 2.2);
+  ctx.lineTo(-22, 1.5 + Math.sin(t * 5));
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(-22, 1.5 + Math.sin(t * 5), 1.1, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /** A bird from above, head to +x: dark, outlined in white, its wings beating. */
 function drawBirdTop(ctx: CanvasRenderingContext2D, t: number, shadow: boolean) {
   const flap = 0.45 + Math.abs(Math.sin(t * 9)) * 0.55; // how far the wings reach out
@@ -1074,11 +1196,7 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#fde68a";
   ctx.font = "bold 15px sans-serif";
-  ctx.fillText(
-    level.shop ? "🛒 Chợ xe: quái tới mãi" : level.endless ? "♾️ Đèo vô tận: quái tới mãi" : `Màn ${level.n}: ${level.name}`,
-    W / 2,
-    24,
-  );
+  ctx.fillText(level.endless ? "🛒 Chợ xe: quái tới mãi" : `Màn ${level.n}: ${level.name}`, W / 2, 24);
   ctx.fillStyle = "#e5e7eb";
   ctx.font = "11px sans-serif";
   ctx.fillText(
@@ -1447,7 +1565,7 @@ function drawGame(
   const shown = dragged ? null : info;
   if (shown !== null && g.bikes[shown]) {
     const s = slots[shown];
-    const r = RIDES[g.bikes[shown]!.lvl - 1].range;
+    const r = rangeOf(g.bikes[shown]!);
     if (r < 2000) {
       ctx.beginPath();
       ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
@@ -1717,20 +1835,18 @@ function drawGame(
 
 /**
  * `bestStory`: the levels I've won, as the server knows (it keeps that, unshown: for the map and the bosses' bá khí);
- * `bestEndless`: my endless road best (0 as a guest), to send what was played offline. `climbers`: the others, and `me`
+ * `bestCho`: my endless road best (0 as a guest), to send what was played offline. `climbers`: the others, and `me`
  * my avatar, shown on the map at the level each one is on.
  */
 export default function ThuDeoGame({
   guest,
   bestStory = 0,
-  bestEndless = 0,
   bestCho = 0,
   climbers = [],
   me,
 }: {
   guest: boolean;
   bestStory?: number;
-  bestEndless?: number;
   bestCho?: number;
   climbers?: Climber[];
   me?: string;
@@ -1825,6 +1941,11 @@ export default function ThuDeoGame({
     try {
       const s = JSON.parse(localStorage.getItem(LOCAL) ?? "null") as Progress | null;
       if (s?.stars?.length === TOTAL_LEVELS) p = s;
+      // (the old endless road is gone: a run of it left half-played is dropped; one of the shop road kept at 22 is at 21 now)
+      if (p.snap && p.snap.level > TOTAL_LEVELS) {
+        if (p.snap.shop) p.snap = { ...p.snap, level: SHOP_LEVEL.n };
+        else p.snap = undefined;
+      }
     } catch {
       /* none */
     }
@@ -1855,7 +1976,6 @@ export default function ThuDeoGame({
         ).catch(() => null);
         if (r && !("error" in r)) sentStory.current = won;
       }
-      if ((p.kills ?? 0) > bestEndless) await submitSoloScore("thudeo", p.kills!, p.killsMs ?? 0, ENDLESS_BOARD).catch(() => null);
       if ((p.killsCho ?? 0) > bestCho) await submitSoloScore("thudeo", p.killsCho!, p.killsChoMs ?? 0, SHOP_BOARD).catch(() => null);
       let gained = 0;
       for (const l of LEVELS)
@@ -1934,7 +2054,7 @@ export default function ThuDeoGame({
   const unlocked = (n: number) => n === 1 || progress.stars[n - 2] > 0;
   /** Who is on level n (the one after the last they won; all 20 won: on the endless road), me first. */
   const at = (n: number) => {
-    const on = (won: number) => Math.min(won + 1, ENDLESS.n) === n;
+    const on = (won: number) => Math.min(won + 1, SHOP_LEVEL.n) === n;
     const mine = !guest && on(wonOf(progress)) ? [{ id: "me", name: "Bạn", avatarUrl: me ?? "", won: 0 }] : [];
     return [...mine, ...climbers.filter((c) => on(c.won))];
   };
@@ -1981,14 +2101,10 @@ export default function ThuDeoGame({
       let best = false;
       if (g.level.endless) {
         const held = g.score;
-        const shop = !!g.level.shop;
-        best = held > ((shop ? p.killsCho : p.kills) ?? 0);
-        if (best && shop) {
+        best = held > (p.killsCho ?? 0);
+        if (best) {
           p.killsCho = held;
           p.killsChoMs = Math.round(playMs.current);
-        } else if (best) {
-          p.kills = held;
-          p.killsMs = Math.round(playMs.current);
         }
         store(p);
         keepBk();
@@ -1997,7 +2113,7 @@ export default function ThuDeoGame({
         setScreen("end");
         if (best && held > 0 && !guest) {
           setSaving(true);
-          submitSoloScore("thudeo", held, Math.round(playMs.current), shop ? SHOP_BOARD : ENDLESS_BOARD)
+          submitSoloScore("thudeo", held, Math.round(playMs.current), SHOP_BOARD)
             .then(setResult)
             .catch((e: unknown) => setResult({ error: `Không lưu được (${e instanceof Error ? e.message : "mất mạng?"})` }))
             .finally(() => setSaving(false));
@@ -2123,7 +2239,7 @@ export default function ThuDeoGame({
           cost: g.cost(),
           can: g.canSummon(),
           merge: g.hasPair(),
-          bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(",") + `|${g.benchOpen}`,
+          bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(","),
           score: g.score,
           shop: g.level.shop ? `${g.cards.join(",")}|${g.shopLv}|${g.shopLocked}|${g.fieldCount()}` : "",
           next,
@@ -2288,18 +2404,6 @@ export default function ThuDeoGame({
     if (!g.buy(k)) flash("Bãi và hàng chờ đã kín: bán bớt hoặc nâng chợ");
   };
 
-  /** A locked bench spot tapped: opened, for fuel. */
-  const unlockBench = () => {
-    const g = game.current;
-    if (!g || paused) return;
-    if (!g.unlockBench()) return flash(`Không đủ xăng ⛽ (cần ${BENCH_UNLOCK})`);
-    flash(`🔓 Mở thêm 1 ô hàng chờ (−${BENCH_UNLOCK}⛽)`);
-    // kept at once in the save (made at the wave's start): the spot stays open, its fuel paid out of that save's
-    const snap = progressRef.current.snap;
-    if (snap?.level === g.level.n)
-      store({ ...progressRef.current, snap: { ...snap, benchOpen: g.benchOpen, fuel: Math.max(0, snap.fuel - BENCH_UNLOCK) } });
-  };
-
   const mergeAll = () => {
     const g = game.current;
     if (!g || paused) return;
@@ -2407,7 +2511,7 @@ export default function ThuDeoGame({
 
         {progress.snap && LEVELS[progress.snap.level - 1] && (
           <Button className="w-full" onClick={() => open(progress.snap!.level, progress.snap)}>
-            ▶ Chơi tiếp {LEVELS[progress.snap.level - 1].endless ? "Đèo vô tận" : `màn ${progress.snap.level}`} · đợt {progress.snap.wave}
+            ▶ Chơi tiếp {LEVELS[progress.snap.level - 1].endless ? "Chợ xe" : `màn ${progress.snap.level}`} · đợt {progress.snap.wave}
             {LEVELS[progress.snap.level - 1].endless ? "" : `/${WAVES}`}
           </Button>
         )}
@@ -2452,34 +2556,18 @@ export default function ThuDeoGame({
         })}
 
         <button
-          disabled={!unlocked(ENDLESS.n) || !thumbUrls.length}
-          onClick={() => open(ENDLESS.n)}
-          className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-gold/40 disabled:opacity-55 disabled:ring-line"
-        >
-          <span className="relative text-3xl">
-            {unlocked(ENDLESS.n) ? "♾️" : "🔒"}
-            <Faces people={at(ENDLESS.n)} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-sm font-bold text-gold">Đèo vô tận</span>
-            <span className="block text-xs text-dim">
-              {unlocked(ENDLESS.n)
-                ? `Lều 1 máu, quái tới mãi. Quái 1 kill, trùm 10. Kỷ lục: ${progress.kills ? `${progress.kills.toLocaleString("vi-VN")} kill` : "chưa có"}`
-                : "Mở sau khi qua màn 20"}
-            </span>
-          </span>
-        </button>
-
-        <button
-          disabled={!unlocked(ENDLESS.n) || !thumbUrls.length}
+          disabled={!unlocked(SHOP_LEVEL.n) || !thumbUrls.length}
           onClick={() => open(SHOP_LEVEL.n)}
           className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-gold/40 disabled:opacity-55 disabled:ring-line"
         >
-          <span className="text-3xl">{unlocked(ENDLESS.n) ? "🛒" : "🔒"}</span>
+          <span className="relative text-3xl">
+            {unlocked(SHOP_LEVEL.n) ? "🛒" : "🔒"}
+            <Faces people={at(SHOP_LEVEL.n)} />
+          </span>
           <span className="flex-1">
-            <span className="block text-sm font-bold text-gold">Chợ xe (Đèo vô tận)</span>
+            <span className="block text-sm font-bold text-gold">♾️ Đèo vô tận: Chợ xe</span>
             <span className="block text-xs text-dim">
-              {unlocked(ENDLESS.n)
+              {unlocked(SHOP_LEVEL.n)
                 ? `Mua xe ở chợ, 3 chiếc giống nhau lên 1 sao. Lều 1 máu. Kỷ lục: ${progress.killsCho ? `${progress.killsCho.toLocaleString("vi-VN")} kill` : "chưa có"}`
                 : "Mở sau khi qua màn 20"}
             </span>
@@ -2496,26 +2584,27 @@ export default function ThuDeoGame({
             </li>
             <li>
               Quái đi theo đường đèo tới lều ⛺. Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây (vòng khiên xanh). Lọt 1 con mất 1 máu
-              lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
+              lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Chợ xe chỉ 1 máu).
             </li>
             <li>
-              <b>🛒 Chợ xe</b> (Đèo vô tận kiểu mới): không Triệu hồi, không kéo ghép. Chợ có {SHOP.cards} thẻ xe, roll {SHOP.roll}⛽; giá
-              xe 1–5⛽ theo bậc chợ (xe càng mạnh càng hiếm). Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 (9
-              chiếc; xe đã ★3 thì chợ ra ít đi một nửa; thẻ là chiếc thứ 9 sẽ nhấp nháy ★3!); 2 cẳng ★3 hoá Máy cày (🏆 Thành tựu nông dân,
-              bom không nổ xe mình). Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 18
-              xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
+              Qua màn 20 mở <b>🛒 Chợ xe</b> (Đèo vô tận): quái tới mãi, cứ 10 đợt một trùm; không Triệu hồi, không kéo ghép. Chợ có{" "}
+              {SHOP.cards} thẻ xe, roll {SHOP.roll}⛽; giá xe 1–5⛽ theo bậc chợ (xe càng mạnh càng hiếm). Mua đủ 3 chiếc giống nhau là tự
+              lên 1 sao (cả xe đang trên bãi), tối đa ★3 (9 chiếc; xe đã ★3 thì chợ ra ít đi một nửa; thẻ là chiếc thứ 9 sẽ nhấp nháy ★3!).
+              Tầm bắn theo sao: ★1 chỉ tới đường sát ô, ★2 bắn qua 2 đường, ★3 cả bản đồ (Exciter và 2 cẳng luôn cả bản đồ; mỗi cú nảy của
+              Exciter có 20% làm choáng 0,8 giây); xe 5⛽ lên sao mạnh vọt (★2 gánh tới khoảng đợt 50, ★3 tới khoảng đợt 80). 2 cẳng ★3 hoá
+              Máy cày (🏆 Thành tựu nông dân, bom không nổ xe mình). Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn và bãi chứa được nhiều
+              xe hơn (cấp 1: 3 xe … cấp 9: 18 xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
               {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 xe (1 lần). Hàng chờ {SHOP.bench} ô,
-              lều 1 máu, bảng xếp hạng riêng.
+              lều 1 máu; bảng xếp hạng Thủ Đèo tính theo kill ở đây (quái 1, trùm 10).
             </li>
             <li>
-              Đèo vô tận qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng kill theo bậc
-              (xe lăn 1, mỗi bậc thêm 1, mỗi sao 2 cẳng thêm 1, máy cày 23), rồi kết thúc.
+              Chợ xe qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng kill bằng giá trị
+              của nó (giá × số chiếc), rồi kết thúc.
             </li>
             <li>
               <b>Triệu hồi</b>: mỗi lần bấm gọi kín các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau
               đắt thêm 1, tối đa 30), ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào <b>hàng chờ</b>{" "}
-              {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được; Đèo vô tận chỉ mở sẵn {BENCH_START} ô, mỗi ô sau {BENCH_UNLOCK}⛽, chạm
-              vào ô khóa để mở). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
+              {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Chạm vào xe bất kỳ (bãi hoặc hàng
@@ -2707,11 +2796,16 @@ export default function ThuDeoGame({
                 <p className="text-dim">
                   {bikeDamage(infoBike).toLocaleString("vi-VN")} sát thương/phát ·{" "}
                   {bikeRate(infoBike).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây · tầm{" "}
-                  {rangeLabel(RIDES[infoBike.lvl - 1].range)}
+                  {infoBike.shop && rangeOf(infoBike) < 2000
+                    ? infoBike.star
+                      ? "qua 2 đường"
+                      : "sát đường"
+                    : rangeLabel(rangeOf(infoBike))}
                 </p>
               )}
               <p className="text-ink/85">
                 <b>{rideOf(infoBike).skill}:</b> {rideOf(infoBike).info}
+                {infoBike.shop && infoBike.lvl === TOP - 1 && " Mỗi cú nảy có 20% làm choáng 0,8 giây."}
               </p>
             </div>
             {info !== null && !level.shop && (
@@ -2833,9 +2927,7 @@ export default function ThuDeoGame({
                     {end.raid !== undefined ? `🏁 Vượt qua cả ${ENDLESS_END} đợt!` : `Tới đợt ${end.wave}`}
                   </p>
                   <p className="text-sm text-dim">
-                    {end.best
-                      ? "🎉 Kỷ lục mới của bạn!"
-                      : `Kỷ lục: ${((level.shop ? progress.killsCho : progress.kills) ?? 0).toLocaleString("vi-VN")} kill`}
+                    {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${(progress.killsCho ?? 0).toLocaleString("vi-VN")} kill`}
                     {guest && " (lưu trên máy này)"}
                   </p>
                 </>
@@ -2871,9 +2963,7 @@ export default function ThuDeoGame({
                   {result.record && <b className="text-ember">🎉 Kỷ lục mới! </b>}
                   Tuần này:{" "}
                   <b className="text-ink">
-                    {level.endless
-                      ? showScore("thudeo", result.weekBest, level.shop ? SHOP_BOARD : ENDLESS_BOARD)
-                      : result.weekBest.toLocaleString("vi-VN")}
+                    {level.endless ? showScore("thudeo", result.weekBest, SHOP_BOARD) : result.weekBest.toLocaleString("vi-VN")}
                   </b>
                   {result.rank && <> · hạng {result.rank}</>}
                 </p>
@@ -2897,7 +2987,9 @@ export default function ThuDeoGame({
                 )
               )}
               {end.win && level.boss === "kimanh" && (
-                <p className="text-sm font-semibold text-gold">🏁 Hoàn thành hành trình! Cả đoàn dắt bộ về đích. Đã mở ♾️ Đèo vô tận.</p>
+                <p className="text-sm font-semibold text-gold">
+                  🏁 Hoàn thành hành trình! Cả đoàn dắt bộ về đích. Đã mở 🛒 Chợ xe (Đèo vô tận).
+                </p>
               )}
               {end.win && !level.endless && !LEVELS[level.n]?.endless && LEVELS[level.n]?.chapter !== level.chapter && (
                 <p className="text-sm font-semibold text-gold">
@@ -2906,7 +2998,7 @@ export default function ThuDeoGame({
               )}
               <div className="flex flex-col gap-2">
                 {end.win && !level.endless && LEVELS[level.n] && (
-                  <Button onClick={() => open(level.n + 1)}>{LEVELS[level.n].endless ? "♾️ Đèo vô tận ›" : `Màn ${level.n + 1} ›`}</Button>
+                  <Button onClick={() => open(level.n + 1)}>{LEVELS[level.n].endless ? "🛒 Chợ xe ›" : `Màn ${level.n + 1} ›`}</Button>
                 )}
                 <Button variant={end.win ? "secondary" : "primary"} onClick={() => open(level.n)}>
                   🔁 {level.endless ? "Chơi lại" : end.win ? "Chơi lại lấy thêm sao" : "Thử lại"}
@@ -3074,21 +3166,6 @@ export default function ThuDeoGame({
         <div className="flex w-full justify-center gap-1.5" style={width} aria-label="Hàng chờ">
           {g.bench.map((b, k) => {
             const lifted = dragging && drag.current?.from === g.bikes.length + k;
-            // (the endless road: the bench's spots past the first are bought)
-            if (k >= g.benchOpen)
-              return (
-                <button
-                  key={k}
-                  onClick={unlockBench}
-                  aria-label={`Mở ô hàng chờ, ${BENCH_UNLOCK} xăng`}
-                  className={`flex h-11 w-12 flex-col items-center justify-center rounded-lg bg-black/40 text-[9px] font-bold leading-tight ring-1 ring-line ${
-                    k === g.benchOpen ? "text-gold" : "text-dim opacity-60"
-                  }`}
-                >
-                  🔒
-                  <span>{BENCH_UNLOCK}⛽</span>
-                </button>
-              );
             return (
               <div
                 key={k}

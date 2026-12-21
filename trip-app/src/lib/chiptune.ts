@@ -1,34 +1,74 @@
 "use client";
 
 /**
- * A little 8-bit loop, played by Web Audio (no file): a pulse-wave lead, a thinner pulse arpeggio, a triangle bass and
- * noise drums, the way an old console would. 8 bars in A minor (Am F C G, then a turn round to E), looped.
+ * The game's 8-bit music, played by Web Audio (no file): a pulse-wave lead, a thinner pulse arpeggio, a triangle bass and
+ * noise drums, the way an old console would. Two tunes, each looped for about SONG_FOR s, then the other.
  */
 
-// the tune, in eighths: a note, "-" (held), "." (a rest)
-const LEAD = [
-  "A4 . C5 E5 A5 . G5 E5",
-  "F5 . E5 C5 D5 . C5 A4",
-  "G4 . C5 E5 G5 . E5 C5",
-  "D5 . B4 G4 B4 C5 D5 .",
-  "E5 . E5 A5 G5 E5 C5 E5",
-  "F5 . A5 F5 E5 . D5 C5",
-  "D5 . G5 D5 B4 . G4 B4",
-  "E5 - - . G#4 - B4 .",
+/**
+ * A tune: its tempo, the lead in eighths (a note, "-" held, "." a rest), each bar's chord (the bass's root, the notes the
+ * arpeggio runs through, and how: up, or up and back down), the drums' sixteenths in a bar.
+ */
+type Song = { bpm: number; lead: string[]; chords: [string, string[]][]; arp: "up" | "bounce"; kick: number[]; snare: number[] };
+
+const SONGS: Song[] = [
+  // "Lên đèo": A minor, brisk (Am F C G, then a turn round to E)
+  {
+    bpm: 150,
+    lead: [
+      "A4 . C5 E5 A5 . G5 E5",
+      "F5 . E5 C5 D5 . C5 A4",
+      "G4 . C5 E5 G5 . E5 C5",
+      "D5 . B4 G4 B4 C5 D5 .",
+      "E5 . E5 A5 G5 E5 C5 E5",
+      "F5 . A5 F5 E5 . D5 C5",
+      "D5 . G5 D5 B4 . G4 B4",
+      "E5 - - . G#4 - B4 .",
+    ],
+    chords: [
+      ["A2", ["A4", "C5", "E5"]],
+      ["F2", ["F4", "A4", "C5"]],
+      ["C3", ["C4", "E4", "G4"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["A2", ["A4", "C5", "E5"]],
+      ["F2", ["F4", "A4", "C5"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["E2", ["E4", "G#4", "B4"]],
+    ],
+    arp: "up",
+    kick: [0, 8],
+    snare: [4, 12],
+  },
+  // "Đêm trên đèo": E minor, a touch slower and rolling (Em C G D, Em C Am, then B to come home)
+  {
+    bpm: 128,
+    lead: [
+      "E5 - G5 . B5 - A5 G5",
+      "E5 - - . C5 D5 E5 .",
+      "D5 - B4 . G4 - A4 B4",
+      "A4 - F#4 . D4 . F#4 A4",
+      "B4 . E5 . G5 . F#5 E5",
+      "C5 - E5 . G5 - E5 C5",
+      "A4 . C5 E5 A5 . G5 E5",
+      "F#5 - - . D#5 - B4 .",
+    ],
+    chords: [
+      ["E2", ["E4", "G4", "B4"]],
+      ["C3", ["C4", "E4", "G4"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["D3", ["D4", "F#4", "A4"]],
+      ["E2", ["E4", "G4", "B4"]],
+      ["C3", ["C4", "E4", "G4"]],
+      ["A2", ["A4", "C5", "E5"]],
+      ["B2", ["B3", "D#4", "F#4"]],
+    ],
+    arp: "bounce",
+    kick: [0, 6, 8, 14],
+    snare: [4, 12],
+  },
 ];
-// a bar's chord: the bass's root, and the notes the arpeggio runs through
-const CHORDS: [string, string[]][] = [
-  ["A2", ["A4", "C5", "E5"]],
-  ["F2", ["F4", "A4", "C5"]],
-  ["C3", ["C4", "E4", "G4"]],
-  ["G2", ["G4", "B4", "D5"]],
-  ["A2", ["A4", "C5", "E5"]],
-  ["F2", ["F4", "A4", "C5"]],
-  ["G2", ["G4", "B4", "D5"]],
-  ["E2", ["E4", "G#4", "B4"]],
-];
-const BPM = 150;
-const STEP = 60 / BPM / 4; // a sixteenth, in s
+/** About how long a tune plays (s) before the other: in whole loops of it. */
+const SONG_FOR = 120;
 const BAR = 16;
 const NAMES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -38,20 +78,25 @@ const freq = (n: string) => {
   return 440 * 2 ** ((midi - 69) / 12);
 };
 
-/** The lead's notes: [step, sixteenths long, frequency]. */
-const leadNotes = (() => {
-  const out: [number, number, number][] = [];
-  LEAD.forEach((bar, b) =>
+/** Each tune made ready: its sixteenth (s), its length (sixteenths), its lead by step ([sixteenths long, frequency]), how many times it loops. */
+const TUNES = SONGS.map((song) => {
+  const step = 60 / song.bpm / 4;
+  const notes = new Map<number, [number, number]>();
+  let last = -1;
+  song.lead.forEach((bar, b) =>
     bar.split(" ").forEach((tok, i) => {
-      const step = b * BAR + i * 2;
+      const at = b * BAR + i * 2;
       if (tok === "-") {
-        if (out.length) out[out.length - 1][1] += 2;
-      } else if (tok !== ".") out.push([step, 2, freq(tok)]);
+        if (last >= 0) notes.get(last)![0] += 2;
+      } else if (tok !== ".") notes.set((last = at), [2, freq(tok)]);
     }),
   );
-  return out;
-})();
-const LOOP = LEAD.length * BAR;
+  const len = song.lead.length * BAR;
+  return { song, step, len, notes, loops: Math.max(1, Math.round(SONG_FOR / (len * step))) };
+});
+type Tune = (typeof TUNES)[number];
+/** The arpeggio's note on sixteenth i of a bar: up the chord, or up and back down. */
+const arpAt = (arp: Song["arp"], i: number) => (arp === "up" ? i % 3 : [0, 1, 2, 1][i % 4]);
 
 /** A pulse wave of duty `d` (the 8-bit sound: 0.5 is a square, 0.125 a thin, nasal one). */
 function pulse(c: BaseAudioContext, d: number) {
@@ -67,13 +112,16 @@ function pulse(c: BaseAudioContext, d: number) {
 
 export type Chiptune = { start: () => void; stop: () => void; close: () => void };
 
-/** The loop, ready to start and stop (`volume`: its loudest, 0–1). Nothing is made till it starts. */
+/** The music, ready to start and stop (`volume`: its loudest, 0–1). Nothing is made till it starts. */
 export function chiptune(volume = 0.05): Chiptune {
   let c: AudioContext | null = null;
   let out: GainNode | null = null;
   let waves: { lead: PeriodicWave; arp: PeriodicWave; noise: AudioBuffer } | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
+  // where it's got to: the tune, its sixteenth, the loops of it played; when the next sixteenth sounds
+  let tune = 0;
   let step = 0;
+  let loops = 0;
   let next = 0;
 
   const note = (wave: PeriodicWave | OscillatorType, f: number, at: number, len: number, vol: number) => {
@@ -114,26 +162,31 @@ export function chiptune(volume = 0.05): Chiptune {
     o.stop(at + 0.15);
   };
 
-  /** What sounds on sixteenth `s` of the loop, at `at`. */
-  const play = (s: number, at: number) => {
-    const bar = Math.floor(s / BAR);
+  /** What sounds on sixteenth `s` of tune `t`, at `at`. */
+  const play = (t: Tune, s: number, at: number) => {
+    const { song, step: len, notes } = t;
     const i = s % BAR;
-    const [root, chord] = CHORDS[bar];
-    for (const [st, len, f] of leadNotes) if (st === s) note(waves!.lead, f, at, len * STEP, 0.32);
-    note(waves!.arp, freq(chord[i % 3]), at, STEP * 0.9, 0.1);
+    const [root, chord] = song.chords[Math.floor(s / BAR)];
+    const n = notes.get(s);
+    if (n) note(waves!.lead, n[1], at, n[0] * len, 0.32);
+    note(waves!.arp, freq(chord[arpAt(song.arp, i)]), at, len * 0.9, 0.1);
     // the bass: the root on the eighths, an octave up on the off-beats
-    if (i % 2 === 0) note("triangle", freq(root) * (i % 4 === 2 ? 2 : 1), at, STEP * 1.8, 0.55);
-    if (i % 8 === 0) kick(at);
-    if (i % 8 === 4) noise(at, 0.12, 0.35, 1200);
+    if (i % 2 === 0) note("triangle", freq(root) * (i % 4 === 2 ? 2 : 1), at, len * 1.8, 0.55);
+    if (song.kick.includes(i)) kick(at);
+    if (song.snare.includes(i)) noise(at, 0.12, 0.35, 1200);
     if (i % 2 === 1) noise(at, 0.03, 0.12, 7000);
   };
 
   const tick = () => {
     if (!c) return;
     while (next < c.currentTime + 0.12) {
-      play(step, next);
-      step = (step + 1) % LOOP;
-      next += STEP;
+      const t = TUNES[tune];
+      play(t, step, next);
+      next += t.step;
+      if (++step < t.len) continue;
+      // the end of a loop: again, or (played long enough) the other tune
+      step = 0;
+      if (++loops >= t.loops) [tune, loops] = [(tune + 1) % TUNES.length, 0];
     }
   };
 

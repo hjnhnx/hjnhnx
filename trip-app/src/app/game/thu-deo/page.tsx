@@ -23,14 +23,7 @@ export default async function Page() {
     <SoloGamePage
       game="thudeo"
       play={(_best, bests, guest) => (
-        <ThuDeoGame
-          guest={guest}
-          bestStory={bests.man ?? 0}
-          bestEndless={bests.votan ?? 0}
-          bestCho={bests.cho ?? 0}
-          climbers={climbers}
-          me={me?.avatarUrl}
-        />
+        <ThuDeoGame guest={guest} bestStory={bests.man ?? 0} bestCho={bests.cho ?? 0} climbers={climbers} me={me?.avatarUrl} />
       )}
     />
   );
