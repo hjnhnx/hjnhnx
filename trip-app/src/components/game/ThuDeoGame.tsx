@@ -6,7 +6,9 @@ import { submitSoloScore, type SoloResult } from "@/app/actions/games";
 import { motoBank, thudeoBossReward } from "@/app/actions/moto";
 import Avatar from "@/components/Avatar";
 import { Button } from "@/components/ui";
+import { holdMusic } from "@/lib/bg-music";
 import { bikeThumb } from "@/lib/bike-thumb";
+import { chiptune, type Chiptune } from "@/lib/chiptune";
 import { drawBike, drawKimAnh } from "@/lib/moto-draw";
 import { drawTopBike } from "@/lib/moto-top";
 import { rankingUrl, showScore, SOLO_GAMES } from "@/lib/solo-games";
@@ -79,7 +81,9 @@ type Progress = {
   bk?: number;
   bkMs?: number;
 };
-const STORY = "man"; // the boards: the story's levels, and the endless road
+const STORY = "man";
+/** The game's music on this device ("0": off). */
+const MUSIC_KEY = "thudeo-music"; // the boards: the story's levels, and the endless road
 const ENDLESS_BOARD = "votan";
 type Screen = "menu" | "story" | "army" | "play" | "end";
 type Hud = {
@@ -375,13 +379,13 @@ const FOREST = { top: "#1f3527", bottom: "#355a35", road: "#6b5844", deco: "fore
 type Flyer = { k: "plane" | "bird"; x: number; y: number; vx: number; vy: number; ph: number };
 
 /**
- * The sky over the endless road: now and then (every 10–22 s) a little plane, or a flock of birds, across it; moved
+ * The sky over the endless road: now and then (every 4–9 s) a little plane, or a flock of birds, across it; moved
  * by `dt` (real s: 0 while paused) and drawn over everything, each with its shadow on the ground below.
  */
 function flyBy(ctx: CanvasRenderingContext2D, sky: { list: Flyer[]; next: number }, now: number, dt: number) {
-  if (!sky.next) sky.next = now + 6;
+  if (!sky.next) sky.next = now + 3;
   if (dt > 0 && now >= sky.next) {
-    sky.next = now + 10 + Math.random() * 12;
+    sky.next = now + 4 + Math.random() * 5;
     const ltr = Math.random() < 0.5;
     const y0 = 40 + Math.random() * (H - 80);
     const y1 = Math.min(H - 20, Math.max(20, y0 + (Math.random() - 0.5) * 240));
@@ -392,7 +396,7 @@ function flyBy(ctx: CanvasRenderingContext2D, sky: { list: Flyer[]; next: number
     const [vx, vy] = [((x1 - x0) / len) * speed, ((y1 - y0) / len) * speed];
     if (plane) sky.list.push({ k: "plane", x: x0, y: y0, vx, vy, ph: 0 });
     else
-      for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) {
+      for (let i = 0, n = 6 + Math.floor(Math.random() * 5); i < n; i++) {
         // a loose V behind the first
         const back = i * 12;
         const side = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 9;
@@ -1569,6 +1573,21 @@ function drawGame(
     }
   }
 
+  // a foe just come down the pass: a shield round it, can't be hurt yet
+  for (const f of g.foes) {
+    if ((f.safe ?? 0) <= t) continue;
+    const r = FOES[f.kind].size * (FOES[f.kind].boss && !f.mini ? 0.95 : 0.7);
+    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 18);
+    ctx.fillStyle = "rgba(125,211,252,0.25)";
+    ctx.strokeStyle = "#7dd3fc";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
   // the red light tints the whole road
   if (g.light === "red" || g.light === "green") {
     ctx.fillStyle = g.light === "green" ? "rgba(34,197,94,0.07)" : g.runRed ? "rgba(239,68,68,0.06)" : "rgba(239,68,68,0.16)";
@@ -2232,6 +2251,33 @@ export default function ThuDeoGame({
     game.current = null;
   };
 
+  // the game's own music (8-bit, looped): on while a level is played (and its army looked at), not when paused; set on this device
+  const [music, setMusic] = useState(true);
+  const tune = useRef<Chiptune | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setMusic(localStorage.getItem(MUSIC_KEY) !== "0"), 0);
+    return () => {
+      clearTimeout(t);
+      tune.current?.close();
+    };
+  }, []);
+  const toggleMusic = () => {
+    localStorage.setItem(MUSIC_KEY, music ? "0" : "1");
+    setMusic(!music);
+  };
+  const tuneOn = music && (screen === "play" || screen === "army") && !paused;
+  useEffect(() => {
+    if (tuneOn) (tune.current ??= chiptune()).start();
+    else tune.current?.stop();
+  }, [tuneOn]);
+  // (the app's music waits while a level is on: the game has its own)
+  const inLevel = screen !== "menu";
+  useEffect(() => {
+    if (!inLevel) return;
+    holdMusic(true);
+    return () => holdMusic(false);
+  }, [inLevel]);
+
   // while a level is on, it takes the whole screen and the page doesn't scroll
   const full = screen !== "menu";
   useEffect(() => {
@@ -2352,7 +2398,8 @@ export default function ThuDeoGame({
               {BOSS_REWARD.kimanh?.toLocaleString("vi-VN")}.
             </li>
             <li>
-              Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
+              Quái đi theo đường đèo tới lều ⛺. Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây (vòng khiên xanh). Lọt 1 con mất 1 máu
+              lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
             </li>
             <li>
               Đèo vô tận qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng kill theo bậc
@@ -2618,6 +2665,9 @@ export default function ThuDeoGame({
               <p className="text-xl font-black text-gold">⏸ Tạm dừng</p>
               <Button className="w-full" onClick={() => setPaused(false)}>
                 ▶ Chơi tiếp
+              </Button>
+              <Button variant="secondary" className="w-full" onClick={toggleMusic}>
+                {music ? "🎵 Nhạc nền: bật" : "🔇 Nhạc nền: tắt"}
               </Button>
               <Button variant="secondary" className="w-full" onClick={() => open(levelN)}>
                 🔁 Chơi lại màn

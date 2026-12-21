@@ -276,6 +276,8 @@ export const KA = {
   tea: 0.036, // (of her health a second, drinking: 0.03 then 20% more)
   rideSpeed: 2,
 };
+/** A foe just come down the pass can't be hurt for this many s (nor is it aimed at). */
+export const SPAWN_SAFE = 1;
 const ENDLESS_GROW = 1.4; // the endless road: health × this every wave
 /** The endless road's last wave: past it, the bombers come (every ride blown up, each paying its rank in kills) and the run is over. */
 export const ENDLESS_END = 100;
@@ -825,6 +827,8 @@ export type Foe = {
   stun: number;
   slow: number;
   slowF: number;
+  /** Till when it can't be hurt (just come down the pass: see SPAWN_SAFE). */
+  safe?: number;
   /** When a 2 cẳng's sweep last pushed it back. */
   pushed?: number;
   mark: number;
@@ -1394,7 +1398,7 @@ export class Game {
 
   /** `raw`: the 2 cẳng's top powers (a sniper's shot, the bomb): no sleep, armour, mark or Kim Anh's limit. */
   private hurt(f: Foe, dmg: number, mud = false, raw = false) {
-    if (f.dead) return;
+    if (f.dead || (f.safe ?? 0) > this.t) return;
     if (raw) {
       f.hp -= dmg;
       f.hit = this.t;
@@ -1449,6 +1453,7 @@ export class Game {
     while (this.queue.length && this.queue[0].at <= t) {
       const q = this.queue.shift()!;
       this.spawn(q.kind, q.w);
+      this.foes[this.foes.length - 1].safe = t + SPAWN_SAFE;
     }
 
     // the red light turns; running a red costs fuel by the second
@@ -1598,7 +1603,7 @@ export class Game {
     this.seenFog = new Set(this.foes.filter((f) => f.kind === "suong" && (f.seenTill ?? 0) > t));
     for (const f of this.foes) if ((f.hide ?? 0) > t && lamps.some((s) => near(f, s, FAR))) this.seenFog.add(f);
     const seen = (f: Foe) => (f.kind !== "suong" && (f.hide ?? 0) <= t) || this.seenFog.has(f);
-    const inRange = (s: Slot, r: number) => this.foes.filter((f) => !f.dead && seen(f) && near(f, s, r));
+    const inRange = (s: Slot, r: number) => this.foes.filter((f) => !f.dead && (f.safe ?? 0) <= t && seen(f) && near(f, s, r));
     const red = this.light === "red" && !this.runRed;
     // the foe the most rides aim at (its health shown above its bar)
     const aimed = new Map<Foe, number>();
