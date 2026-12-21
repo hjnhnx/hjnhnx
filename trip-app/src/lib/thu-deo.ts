@@ -17,6 +17,9 @@ export const UP = -Math.PI / 2; // a new ride faces up the screen
 const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** The bench under the controls: rides put by (they don't fight there), and new ones when the field is full. */
 export const BENCH = 6;
+/** The endless road: the bench's spots open at the start (the rest, BENCH_UNLOCK fuel each). */
+export const BENCH_START = 1;
+export const BENCH_UNLOCK = 100;
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
 /** "Ghép hết": costs fuel, and waits between goes (12.1 s of the clock: about 19 s at ×1, the game running at 0.64). */
 /** The difficulty knobs (tuned with a bot that plays every level). */
@@ -871,6 +874,8 @@ export type Snapshot = {
   bikes: ([number, number] | [number, number, number] | [number, number, number, number] | null)[];
   /** The endless road's points so far. */
   score?: number;
+  /** The bench's spots open (the endless road; else all). */
+  benchOpen?: number;
 };
 
 export const starsFor = (hp: number) => (hp >= 18 ? 3 : hp >= 10 ? 2 : 1);
@@ -895,6 +900,8 @@ export class Game {
   bikes: (Bike | null)[];
   /** The bench (see BENCH): rides waiting, not fighting. */
   bench: (Bike | null)[];
+  /** The bench's spots open: the first ones (the endless road starts with BENCH_START; the rest are bought). */
+  benchOpen = BENCH;
   foes: Foe[] = [];
   /** When the bombers came (past the endless road's last wave; null: not yet), and the kills the rides they blew up paid. */
   raid: number | null = null;
@@ -928,6 +935,7 @@ export class Game {
     this.rng = rng;
     this.bikes = Array(this.map.slots.length).fill(null);
     this.bench = Array(BENCH).fill(null);
+    if (level.endless) this.benchOpen = snap?.benchOpen ?? BENCH_START;
     if (snap) {
       this.wave = snap.wave - 1;
       this.fuel = snap.fuel;
@@ -935,6 +943,8 @@ export class Game {
       this.score = snap.score ?? 0;
       this.calls = snap.calls;
       snap.bikes.forEach((b, i) => i < this.size && this.put(i, b ? this.newBike(b[0], b[1], b[2] ?? 0, b[3] ?? 0) : null));
+      // (one kept before the bench had locks: its rides keep their spots open)
+      this.bench.forEach((b, k) => b && (this.benchOpen = Math.max(this.benchOpen, k + 1)));
     }
   }
 
@@ -961,6 +971,7 @@ export class Game {
       hp: this.hp,
       calls: this.calls,
       score: this.score,
+      ...(this.benchOpen < BENCH ? { benchOpen: this.benchOpen } : {}),
       bikes: [...this.bikes, ...this.bench].map((b) =>
         b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null,
       ),
@@ -995,7 +1006,19 @@ export class Game {
   }
   /** The bench's free spots (as spots: from `bikes.length`). */
   freeBench() {
-    return this.bench.flatMap((b, k) => (b ? [] : [this.bikes.length + k]));
+    return this.bench.flatMap((b, k) => (b || k >= this.benchOpen ? [] : [this.bikes.length + k]));
+  }
+  /** Is spot `i` a bench spot not open yet? */
+  locked(i: number) {
+    return this.onBench(i) && i - this.bikes.length >= this.benchOpen;
+  }
+  /** Open the next bench spot, for BENCH_UNLOCK fuel. */
+  unlockBench() {
+    if (this.status !== "play" || this.benchOpen >= BENCH || this.fuel < BENCH_UNLOCK) return false;
+    this.fuel -= BENCH_UNLOCK;
+    this.benchOpen++;
+    this.sound("coin");
+    return true;
   }
   canSummon() {
     return (
@@ -1034,7 +1057,7 @@ export class Game {
   /** `eat`: a ride let go on a 2 cẳng is eaten (or, false, the two swap). */
   drop(from: number, to: number, eat = true): "move" | "swap" | "merge" | null {
     const a = this.at(from);
-    if (!a || from === to || this.status !== "play" || this.raid !== null || to < 0 || to >= this.size) return null;
+    if (!a || from === to || this.status !== "play" || this.raid !== null || to < 0 || to >= this.size || this.locked(to)) return null;
     const b = this.at(to);
     const lock = this.busy ? MOVE_LOCK : 0;
     if (!b) {

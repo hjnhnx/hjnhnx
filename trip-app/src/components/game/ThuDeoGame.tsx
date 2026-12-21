@@ -20,6 +20,8 @@ import {
   ENDLESS_END,
   damageOf,
   BENCH,
+  BENCH_START,
+  BENCH_UNLOCK,
   bikeDamage,
   bikeRate,
   starNeed,
@@ -2047,7 +2049,7 @@ export default function ThuDeoGame({
           cost: g.cost(),
           can: g.canSummon(),
           merge: g.hasPair(),
-          bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(","),
+          bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(",") + `|${g.benchOpen}`,
           score: g.score,
           next,
           light: g.light,
@@ -2188,6 +2190,14 @@ export default function ThuDeoGame({
     while (g.summon() >= 0) n++;
     if (!n) flash(g.freeSlots().length || g.freeBench().length ? "Không đủ xăng ⛽" : "Bãi và hàng chờ đã kín: ghép hoặc bán bớt xe");
     else if (n > 1) flash(`🏍️ Triệu hồi ${n} xe`);
+  };
+
+  /** A locked bench spot tapped: opened, for fuel. */
+  const unlockBench = () => {
+    const g = game.current;
+    if (!g || paused) return;
+    if (g.unlockBench()) flash(`🔓 Mở thêm 1 ô hàng chờ (−${BENCH_UNLOCK}⛽)`);
+    else flash(`Không đủ xăng ⛽ (cần ${BENCH_UNLOCK})`);
   };
 
   const mergeAll = () => {
@@ -2351,7 +2361,8 @@ export default function ThuDeoGame({
             <li>
               <b>Triệu hồi</b>: mỗi lần bấm gọi kín các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau
               đắt thêm 1, tối đa 30), ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào <b>hàng chờ</b>{" "}
-              {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
+              {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được; Đèo vô tận chỉ mở sẵn {BENCH_START} ô, mỗi ô sau {BENCH_UNLOCK}⛽, chạm
+              vào ô khóa để mở). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
               <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Chạm vào xe mạnh nhất (bãi hoặc hàng
@@ -2786,6 +2797,21 @@ export default function ThuDeoGame({
         <div className="flex w-full justify-center gap-1.5" style={width} aria-label="Hàng chờ">
           {g.bench.map((b, k) => {
             const lifted = dragging && drag.current?.from === g.bikes.length + k;
+            // (the endless road: the bench's spots past the first are bought)
+            if (k >= g.benchOpen)
+              return (
+                <button
+                  key={k}
+                  onClick={unlockBench}
+                  aria-label={`Mở ô hàng chờ, ${BENCH_UNLOCK} xăng`}
+                  className={`flex h-11 w-12 flex-col items-center justify-center rounded-lg bg-black/40 text-[9px] font-bold leading-tight ring-1 ring-line ${
+                    k === g.benchOpen ? "text-gold" : "text-dim opacity-60"
+                  }`}
+                >
+                  🔒
+                  <span>{BENCH_UNLOCK}⛽</span>
+                </button>
+              );
             return (
               <div
                 key={k}
