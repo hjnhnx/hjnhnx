@@ -500,14 +500,14 @@ export const MEMBER: Section[] = [
             1 sao ⭐ (mỗi sao gấp đôi sát thương, bắn nhanh hơn 15% và ra chiêu sớm hơn nửa giây, tặng thêm 1 GS; đạn 2 cẳng hạ gục quái thì
             65% nhặt được 15 xăng và luôn được 2 bá khí khi đã đăng nhập; 2 cẳng 1–8 sao hạ gục còn 2% rơi ra 1 xe Exciter); kéo xe khác thả
             lên 2 cẳng thì được chọn đổi chỗ hay thôn phệ: thôn phệ thì 2 cẳng ăn xe đó (ô được trống), ăn đủ sức mạnh bằng một 2 cẳng cùng
-            sao thì lên thêm 1 sao, để bãi không bị chật (bãi có 15 ô, Chợ xe 18 ô). Chiêu quét của 2 cẳng đẩy mỗi quái lùi tối đa 1 lần mỗi
-            7 giây, dù có nhiều 2 cẳng; dính thêm chiêu trong 7 giây đó thì không bị đẩy mà choáng 0,8 giây. 2 cẳng 9 sao không bắn thường
-            nữa mà cứ 1,2 giây 1 phát hạ gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng 0 sao; 10 sao hoá Máy cày: cứ 7 giây
-            phóng 1 tên lửa bom nguyên tử, mọi quái mất 35% máu, trùm mất 20% (còn dưới 35% thì chết ngay, kể cả trùm; quái bị bom hạ có 5%
-            rơi ra 1 xe 2 cẳng 0 sao; bãi và hàng chờ kín thì xe rơi ra thay chỗ 1 xe lăn ngẫu nhiên); bom cũng nổ tung mọi xe từ Harley 48
-            trở xuống, cả trên bãi lẫn hàng chờ; không đẩy lùi, không lên thêm sao. Chạm xem thông tin xe bất kỳ (bãi hoặc hàng chờ) sẽ thấy
-            nút <B>⏫ Ghép hết</B>: ghép dồn mọi cặp xe một lượt (cả xe quà), miễn phí, không phải chờ; xe mới đứng ở ô gần đường hơn. Kéo
-            xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+            sao thì lên thêm 1 sao, để bãi không bị chật (bãi có 15 ô). Chiêu quét của 2 cẳng đẩy mỗi quái lùi tối đa 1 lần mỗi 7 giây, dù
+            có nhiều 2 cẳng; dính thêm chiêu trong 7 giây đó thì không bị đẩy mà choáng 0,8 giây. 2 cẳng 9 sao không bắn thường nữa mà cứ
+            1,2 giây 1 phát hạ gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng 0 sao; 10 sao hoá Máy cày: cứ 7 giây phóng 1 tên
+            lửa bom nguyên tử, mọi quái mất 35% máu, trùm mất 20% (còn dưới 35% thì chết ngay, kể cả trùm; quái bị bom hạ có 5% rơi ra 1 xe
+            2 cẳng 0 sao; bãi và hàng chờ kín thì xe rơi ra thay chỗ 1 xe lăn ngẫu nhiên); bom cũng nổ tung mọi xe từ Harley 48 trở xuống,
+            cả trên bãi lẫn hàng chờ; không đẩy lùi, không lên thêm sao. Chạm xem thông tin xe bất kỳ (bãi hoặc hàng chờ) sẽ thấy nút{" "}
+            <B>⏫ Ghép hết</B>: ghép dồn mọi cặp xe một lượt (cả xe quà), miễn phí, không phải chờ; xe mới đứng ở ô gần đường hơn. Kéo xe
+            vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             Chạm vào xe để xem tầm bắn và skill; mỗi xe trong 13 bậc có một skill riêng (xe lăn hồi máu lều, Rebel và Harley làm choáng,
             XR190L và CL500 hất bùn, GS soi sương mù…). Xăng có được khi hạ quái, qua đợt, và can 🛢️ rơi trên đường (chạm để nhặt ngay,
             không thì tự vào bình). Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây (có vòng khiên xanh, xe chưa nhắm tới). Quái: gà, chó,
@@ -525,13 +525,14 @@ export const MEMBER: Section[] = [
             đi một nửa; thẻ là chiếc thứ 9, mua vào thành 3 sao, sẽ nhấp nháy để khỏi bỏ lỡ). Tầm bắn theo sao: 1 sao chỉ tới con đường sát
             ô, 2 sao bắn qua 2 con đường, 3 sao cả bản đồ (Exciter và 2 cẳng luôn bắn cả bản đồ; mỗi cú nảy của Exciter có 20% làm quái
             choáng 0,8 giây). Xe 5 xăng lên sao mạnh vọt: 2 sao gánh đội tới khoảng đợt 50, 3 sao tới khoảng đợt 80. Chợ cấp 7 mới bắt đầu
-            ra xe 5 xăng (1%), cấp 8 là 5%, cấp 9 là 10%; 2 cẳng 3 sao hoá Máy cày (thành tựu nông dân), bom của nó không nổ xe mình. Bấm
-            nâng chợ là lên 1 cấp (4, 6, 10, 16, 24, 34, 46, 60 xăng): tỉ lệ ra xe xịn cao hơn và bãi chứa thêm xe (3 xe ở cấp 1, 18 xe ở
-            cấp 9). Xăng chỉ có khi qua đợt (6, tăng dần tới 15), hạ trùm (+5) và can xăng (+1); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu
-            1 lần (1 xe từ Rebel 300 trở xuống). Hàng chờ 7 ô, lều 1 máu. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa
-            hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt
-            đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng
-            tiến độ và kỷ lục tự gửi lên.
+            ra xe 5 xăng (1%), cấp 8 là 2%, cấp 9 là 4%. Kho chỉ có 8 chiếc 2 cẳng: ghép được Exciter 3 sao thì được tặng thêm 1 mảnh 2 cẳng
+            (ngoài kho), nên muốn có Máy cày phải có Exciter 3 sao trước; 2 cẳng 3 sao hoá Máy cày (thành tựu nông dân), bom của nó không nổ
+            xe mình. Bấm nâng chợ là lên 1 cấp (4, 6, 10, 16, 48, 90, 160, 250 xăng): tỉ lệ ra xe xịn cao hơn và bãi chứa thêm xe (3 xe ở
+            cấp 1, 15 xe ở cấp 9). Xăng chỉ có khi qua đợt (6, tăng dần tới 15), hạ trùm (+5) và can xăng (+1); bán xe hoàn đủ tiền. Thần
+            Chết chỉ đánh dấu 1 lần (1 xe từ Rebel 300 trở xuống). Hàng chờ 7 ô, lều 1 máu. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng
+            bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000. Đang chơi mà đóng app thì lần sau
+            chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau
+            đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua

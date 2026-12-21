@@ -1946,6 +1946,16 @@ export default function ThuDeoGame({
         if (p.snap.shop) p.snap = { ...p.snap, level: SHOP_LEVEL.n };
         else p.snap = undefined;
       }
+      // (one kept when the shop road's field had 18 spots: the 3 last ones' rides to the bench, where there's room)
+      if (p.snap?.shop && p.snap.bikes.length === 18 + SHOP.bench) {
+        const field = p.snap.bikes.slice(0, 15);
+        const bench = p.snap.bikes.slice(18);
+        for (const b of p.snap.bikes.slice(15, 18)) {
+          const k = bench.indexOf(null);
+          if (b && k >= 0) bench[k] = b;
+        }
+        p.snap = { ...p.snap, bikes: [...field, ...bench] };
+      }
     } catch {
       /* none */
     }
@@ -2209,7 +2219,7 @@ export default function ThuDeoGame({
             if (!(g.level.boss && e.w === WAVES)) flash(g.level.endless ? `Đợt ${e.w}/${ENDLESS_END}` : `Đợt ${e.w}/${WAVES}`);
           } else if (e.type === "farmer") {
             setFarmer(true);
-            setTimeout(() => setFarmer(false), 3200);
+            setTimeout(() => setFarmer(false), 3700);
           } else if (e.type === "end") {
             finish(e.win);
             return;
@@ -2592,8 +2602,9 @@ export default function ThuDeoGame({
               lên 1 sao (cả xe đang trên bãi), tối đa ★3 (9 chiếc; xe đã ★3 thì chợ ra ít đi một nửa; thẻ là chiếc thứ 9 sẽ nhấp nháy ★3!).
               Tầm bắn theo sao: ★1 chỉ tới đường sát ô, ★2 bắn qua 2 đường, ★3 cả bản đồ (Exciter và 2 cẳng luôn cả bản đồ; mỗi cú nảy của
               Exciter có 20% làm choáng 0,8 giây); xe 5⛽ lên sao mạnh vọt (★2 gánh tới khoảng đợt 50, ★3 tới khoảng đợt 80). 2 cẳng ★3 hoá
-              Máy cày (🏆 Thành tựu nông dân, bom không nổ xe mình). Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn và bãi chứa được nhiều
-              xe hơn (cấp 1: 3 xe … cấp 9: 18 xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
+              Máy cày (🏆 Thành tựu nông dân, bom không nổ xe mình); kho chỉ có 8 chiếc 2 cẳng, chiếc thứ 9 là quà khi ghép được Exciter ★3.
+              Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 15 xe). Xăng chỉ có khi
+              qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
               {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 xe (1 lần). Hàng chờ {SHOP.bench} ô,
               lều 1 máu; bảng xếp hạng Thủ Đèo tính theo kill ở đây (quái 1, trùm 10).
             </li>

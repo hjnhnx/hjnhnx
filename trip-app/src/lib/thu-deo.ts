@@ -187,6 +187,10 @@ export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
 export const SHOP_TIER = [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5];
 /** The copies of each ride of a tier there are, all told (bought ones are out of the shop till sold). */
 export const SHOP_POOL = [22, 18, 15, 12, 9];
+/** …but the 2 cẳng: one short of the nine a tractor takes (the last comes as an Exciter ★3's gift, from outside the pool). */
+const POOL_TOP = 8;
+/** The copies of ride `lvl` there are, all told. */
+export const poolOf = (lvl: number) => (lvl === TOP ? POOL_TOP : SHOP_POOL[SHOP_TIER[lvl - 1] - 1]);
 /** By the shop's level: how likely each card is of tier 1…5 (%). */
 export const SHOP_ODDS = [
   [100, 0, 0, 0, 0],
@@ -196,17 +200,19 @@ export const SHOP_ODDS = [
   [28, 38, 27, 7, 0],
   [22, 32, 30, 16, 0],
   [16, 26, 33, 24, 1],
-  [12, 18, 32, 33, 5],
-  [8, 14, 30, 38, 10],
+  [12, 18, 32, 36, 2],
+  [8, 14, 30, 44, 4],
 ];
 /** What the next level of the shop costs (from level 1: one press, one level). */
-export const SHOP_UP = [4, 6, 10, 16, 24, 34, 46, 60];
+// (the top levels dear: one saving for them gets two 5⛽ ★3 about wave 70, not 35)
+export const SHOP_UP = [4, 6, 10, 16, 48, 90, 160, 250];
 /** How many rides may be on the field, by the shop's level. */
-export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
+export const SHOP_CAP = [3, 5, 6, 8, 9, 11, 12, 14, 15];
 /** `roll`: a new shop; `cards`: in it; `bench`: its spots; `start`: the fuel to start with; `boss`: a boss taken down pays; `can`: a fuel can holds. */
 export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1 };
 /** A wave dealt with pays this (it grows a little, then stops). */
-export const shopIncome = (w: number) => Math.min(15, 6 + Math.floor(w / 4));
+export const SHOP_INCOME = { base: 6, every: 4, cap: 15 };
+export const shopIncome = (w: number) => Math.min(SHOP_INCOME.cap, SHOP_INCOME.base + Math.floor(w / SHOP_INCOME.every));
 /** Three copies make one star more; a ride has 0 (★1) to SHOP_STAR_MAX (★3) stars, a 2 cẳng at ★3 a tractor. */
 export const SHOP_STAR_MAX = 2;
 const SHOP_STAR = { dmg: [1, 1.8, 3.2], rate: [1, 1.1, 1.25] };
@@ -405,8 +411,8 @@ const PATH_B: Pt[] = [
   [330, 70],
 ];
 const SLOTS_B: Slot[] = [0, 1, 2].flatMap((c) => [100, 180, 260, 340, 420].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
-// C (the endless road): B's road, the columns 6 spots tall (18 in all)
-const SLOTS_C: Slot[] = [0, 1, 2].flatMap((c) => [85, 155, 225, 295, 365, 435].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
+// C (the endless road): B's road and spots (15), in a forest (its own map, for the land)
+const SLOTS_C: Slot[] = SLOTS_B.map((s) => ({ ...s }));
 
 export type MapId = "A" | "A2" | "B" | "B2" | "C";
 export const MAPS: Record<MapId, MapDef> = {
@@ -951,7 +957,7 @@ export type Snapshot = {
   /** The endless road's points so far. */
   score?: number;
   /** The shop road's shop: its level, its cards (bậc; null: bought), locked or not, and whether a tractor was made. */
-  shop?: { lv: number; cards: (number | null)[]; locked: boolean; farmer?: boolean };
+  shop?: { lv: number; cards: (number | null)[]; locked: boolean; farmer?: boolean; gifts?: number };
 };
 
 export const starsFor = (hp: number) => (hp >= 18 ? 3 : hp >= 10 ? 2 : 1);
@@ -1027,12 +1033,15 @@ export class Game {
     }
     if (level.shop) {
       // the copies left: all, less the ones owned and the ones on show
-      this.pool = SHOP_TIER.map((tier) => SHOP_POOL[tier - 1]);
-      for (const b of [...this.bikes, ...this.bench]) if (b) this.pool[b.lvl - 1] -= copiesOf(b.star ?? 0);
+      // (a gift from outside the pool may make the copies owned more than there are: none left then)
+      this.pool = SHOP_TIER.map((_, i) => poolOf(i + 1));
+      for (const b of [...this.bikes, ...this.bench])
+        if (b) this.pool[b.lvl - 1] = Math.max(0, this.pool[b.lvl - 1] - copiesOf(b.star ?? 0));
       if (snap?.shop) {
         this.shopLv = snap.shop.lv;
         this.shopLocked = snap.shop.locked;
         this.farmer = !!snap.shop.farmer;
+        this.gifts = snap.shop.gifts ?? 0;
         this.cards = snap.shop.cards.map((c) => (c && this.pool[c - 1] > 0 ? (this.pool[c - 1]--, c) : null));
       } else {
         // a Xe lăn to start with, and a shop on the house
@@ -1187,12 +1196,33 @@ export class Game {
             this.farmer = true;
             this.events.push({ type: "farmer" });
             this.sound("boss");
+          } else if (lvl === TOP - 1 && star + 1 >= SHOP_STAR_MAX) {
+            // an Exciter ★3: a 2 cẳng to go with it, from outside the pool
+            this.gifts++;
+            this.say("⭐ Exciter ★3!\n🎁 Tặng 1 mảnh 2 cẳng");
+            this.sound("up");
           } else {
             this.say(`⭐ ${RIDES[lvl - 1].name} ★${star + 2}!`);
             this.sound("up");
           }
         }
       if (done) break;
+    }
+    this.giveGifts();
+  }
+  /** 2 cẳng given (an Exciter ★3's), not yet placed: they go in as soon as there's a spot (or a merge). */
+  gifts = 0;
+  private giveGifts() {
+    while (this.gifts > 0 && this.level.shop) {
+      const to = this.whereTo(TOP);
+      if (to === null) return;
+      this.gifts--;
+      const nb = this.newBike(TOP, 0);
+      if (to === "merge") this.combine(nb);
+      else {
+        this.put(to, nb);
+        this.combine();
+      }
     }
   }
 
@@ -1219,7 +1249,9 @@ export class Game {
       hp: this.hp,
       calls: this.calls,
       score: this.score,
-      ...(this.level.shop ? { shop: { lv: this.shopLv, cards: [...this.cards], locked: this.shopLocked, farmer: this.farmer } } : {}),
+      ...(this.level.shop
+        ? { shop: { lv: this.shopLv, cards: [...this.cards], locked: this.shopLocked, farmer: this.farmer, gifts: this.gifts } }
+        : {}),
       bikes: [...this.bikes, ...this.bench].map((b) =>
         b ? (b.star || b.exp ? [b.lvl, b.spent, b.star ?? 0, b.exp ?? 0] : [b.lvl, b.spent]) : null,
       ),
@@ -1466,7 +1498,7 @@ export class Game {
     const b = this.at(i);
     if (!b || this.status !== "play" || this.raid !== null) return 0;
     const p = this.sellPrice(i);
-    if (this.level.shop) this.pool[b.lvl - 1] += copiesOf(b.star ?? 0);
+    if (this.level.shop) this.pool[b.lvl - 1] = Math.min(poolOf(b.lvl), this.pool[b.lvl - 1] + copiesOf(b.star ?? 0));
     this.fuel += p;
     this.put(i, null);
     this.sound("sell");
@@ -1697,6 +1729,8 @@ export class Game {
     }
     const t = this.t;
 
+    // an Exciter ★3's 2 cẳng waiting for a spot
+    if (this.gifts) this.giveGifts();
     // the waves
     if (this.nextAt !== null && t >= this.nextAt && this.wave < this.waves) this.startWave();
     while (this.queue.length && this.queue[0].at <= t) {
