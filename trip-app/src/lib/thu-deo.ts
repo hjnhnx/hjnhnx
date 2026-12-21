@@ -1062,20 +1062,26 @@ export class Game {
   cap() {
     return SHOP_CAP[this.shopLv - 1];
   }
-  /** A card from what's left: its tier by the shop's odds (none left of it: the next one down, then up), a ride of it by its copies left. */
+  /**
+   * A card from what's left: its tier by the shop's odds (none left of it: the next one down, then up), a ride of it by its
+   * copies left (one already ★3: half as likely).
+   */
   private draw(): number | null {
     const odds = SHOP_ODDS[this.shopLv - 1];
     let x = this.rng() * 100;
     let tier = 0;
     while (tier < 4 && x >= odds[tier]) x -= odds[tier++];
     const order = [...Array(5).keys()].sort((a, b) => (a <= tier ? tier - a : 10 + a) - (b <= tier ? tier - b : 10 + b));
+    // (a ride already ★3: half as likely)
+    const maxed = new Set([...this.bikes, ...this.bench].flatMap((b) => (b && (b.star ?? 0) >= SHOP_STAR_MAX ? [b.lvl] : [])));
+    const weight = (l: number) => this.pool[l - 1] * (maxed.has(l) ? 0.5 : 1);
     for (const tr of order) {
       const lvls = SHOP_TIER.flatMap((t, i) => (t === tr + 1 && this.pool[i] > 0 ? [i + 1] : []));
-      const all = lvls.reduce((n, l) => n + this.pool[l - 1], 0);
+      const all = lvls.reduce((n, l) => n + weight(l), 0);
       if (!all) continue;
       let y = this.rng() * all;
       for (const l of lvls) {
-        y -= this.pool[l - 1];
+        y -= weight(l);
         if (y < 0) {
           this.pool[l - 1]--;
           return l;

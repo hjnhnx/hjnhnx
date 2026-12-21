@@ -2501,8 +2501,9 @@ export default function ThuDeoGame({
             <li>
               <b>🛒 Chợ xe</b> (Đèo vô tận kiểu mới): không Triệu hồi, không kéo ghép. Chợ có {SHOP.cards} thẻ xe, roll {SHOP.roll}⛽; giá
               xe 1–5⛽ theo bậc chợ (xe càng mạnh càng hiếm). Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 (9
-              chiếc); 2 cẳng ★3 hoá Máy cày (🏆 Thành tựu nông dân, bom không nổ xe mình). Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn
-              và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 18 xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
+              chiếc; xe đã ★3 thì chợ ra ít đi một nửa; thẻ là chiếc thứ 9 sẽ nhấp nháy ★3!); 2 cẳng ★3 hoá Máy cày (🏆 Thành tựu nông dân,
+              bom không nổ xe mình). Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe cấp cao hơn và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 18
+              xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽), hạ trùm (+
               {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết chỉ đánh dấu 1 xe (1 lần). Hàng chờ {SHOP.bench} ô,
               lều 1 máu, bảng xếp hạng riêng.
             </li>
@@ -3028,14 +3029,17 @@ export default function ThuDeoGame({
             {g.cards.map((c, k) => {
               if (!c) return <div key={k} className="h-[4.25rem] flex-1 rounded-lg bg-black/25 ring-1 ring-line" aria-hidden />;
               const tier = SHOP_TIER[c - 1];
-              const have = [...g.bikes, ...g.bench].filter((b) => b && b.lvl === c && !b.star && rideOf(b) !== TRACTOR).length;
+              const mine = [...g.bikes, ...g.bench].filter((b) => b && b.lvl === c && rideOf(b) !== TRACTOR);
+              const have = mine.filter((b) => !b!.star).length;
+              // the 9th: bought, it makes a ★3 (two ★2 and two ★1 already) — it flashes, not to be missed
+              const ninth = have >= 2 && mine.filter((b) => b!.star === 1).length >= 2;
               return (
                 <button
                   key={k}
                   onClick={() => buyCard(k)}
-                  className={`relative flex h-[4.25rem] flex-1 flex-col items-center justify-end overflow-hidden rounded-lg bg-surface ring-2 ${
-                    g.fuel < tier ? "opacity-45" : ""
-                  }`}
+                  className={`relative flex h-[4.25rem] flex-1 flex-col items-center justify-end overflow-hidden rounded-lg ring-2 ${
+                    ninth ? "animate-pulse bg-gold/35 shadow-[0_0_14px_rgba(250,204,21,0.9)]" : "bg-surface"
+                  } ${g.fuel < tier && !ninth ? "opacity-45" : ""}`}
                   style={{ ["--tw-ring-color" as string]: TIER_COLOUR[tier - 1] }}
                 >
                   {thumbUrls[c - 1] && (
@@ -3044,8 +3048,12 @@ export default function ThuDeoGame({
                       style={{ backgroundImage: `url(${thumbUrls[c - 1]})` }}
                     />
                   )}
-                  {have > 0 && (
-                    <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[8px] font-bold text-gold">{have}/3</span>
+                  {ninth ? (
+                    <span className="absolute inset-x-0 top-0 bg-gold text-center text-[8px] font-black text-bg">★3!</span>
+                  ) : (
+                    have > 0 && (
+                      <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[8px] font-bold text-gold">{have}/3</span>
+                    )
                   )}
                   <span className="relative w-full truncate px-0.5 text-center text-[9px] font-bold leading-tight text-ink">
                     {RIDES[c - 1].name}
