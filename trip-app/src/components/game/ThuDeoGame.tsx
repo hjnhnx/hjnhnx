@@ -17,7 +17,7 @@ import {
   DOOM,
   type FoeKind,
   LIGHT,
-  MERGE_ALL,
+  ENDLESS_END,
   damageOf,
   BENCH,
   bikeDamage,
@@ -86,11 +86,10 @@ type Hud = {
   wave: number;
   cost: number;
   can: boolean;
+  /** Is there a pair to merge ("Ghép hết", on the strongest rides' cards)? */
   merge: boolean;
   /** The bench, as a key (to draw it again when it changes). */
   bench: string;
-  /** Real seconds till "Ghép hết" can be used again. */
-  mergeWait: number;
   score: number;
   next: number;
   light: string | null;
@@ -202,6 +201,36 @@ function drawMissile(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: 
  * The tractor's bomb at `p` (0…1) of its life: a white flash over everything, a fireball turning to smoke, a stem
  * rising to a mushroom cap, dust rolling out along the ground; all fading at the end.
  */
+/**
+ * The bombers past the endless road's last wave (p: 0 → 1 across the map): five planes in a V, top to bottom, their bombs
+ * falling behind them while over the middle of the map.
+ */
+function drawRaid(ctx: CanvasRenderingContext2D, p: number, t: number) {
+  const lead = -90 + p * (H + 220);
+  for (const shadow of [true, false])
+    for (let i = 0; i < 5; i++) {
+      const side = i === 0 ? 0 : (i % 2 ? -1 : 1) * Math.ceil(i / 2);
+      const x = W / 2 + side * 58;
+      const y = lead - Math.abs(side) * 46;
+      ctx.save();
+      ctx.translate(x + (shadow ? 26 : 0), y + (shadow ? 38 : 0));
+      if (!shadow && p > 0.3 && p < 0.62)
+        for (let k = 1; k <= 3; k++) {
+          // the bombs, dropping behind
+          const by = -10 - k * 22 - ((t * 60) % 22);
+          ctx.fillStyle = "#1f2937";
+          ctx.beginPath();
+          ctx.ellipse(0, by, 2.6, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      ctx.rotate(Math.PI / 2);
+      ctx.scale(1.7, 1.7);
+      if (shadow) ctx.globalAlpha = 0.2;
+      drawPlaneTop(ctx, t * 3, shadow);
+      ctx.restore();
+    }
+}
+
 function drawNuke(ctx: CanvasRenderingContext2D, x: number, y: number, p: number) {
   if (p < 0 || p > 1) return;
   ctx.save();
@@ -1474,6 +1503,8 @@ function drawGame(
       drawMissile(ctx, e.x1, e.y1, e.x2, e.y2, (t - e.from) / (e.until - e.from), t);
     } else if (e.k === "nuke") {
       drawNuke(ctx, e.x, e.y, (t - e.from) / (e.until - e.from));
+    } else if (e.k === "raid") {
+      drawRaid(ctx, (t - e.from) / (e.until - e.from), t);
     } else if (e.k === "ring") {
       const p = (t - e.from) / (e.until - e.from);
       ctx.globalAlpha = 1 - p;
@@ -1537,7 +1568,19 @@ function drawGame(
 
   // the health of the foe most rides aim at: over everything (rides and all)
   const f = g.focus;
-  if (f && !f.dead) {
+  if (f && !f.dead && g.level.endless && !boss) {
+    // (the endless road: numbers too long to sit over a foe, so they go where a boss's bar would, the same size)
+    const text = `${FOES[f.kind].icon} ${Math.ceil(f.hp).toLocaleString("vi-VN")}`;
+    ctx.font = "bold 8px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const w = Math.min(W - 20, ctx.measureText(text).width + 16);
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    roundRect(ctx, W / 2 - w / 2, H - 22, w, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(text, W / 2, H - 14);
+  } else if (f && !f.dead) {
     const spec = FOES[f.kind];
     // the one most rides aim at: its health, small, over its bar
     const top = spec.boss && !f.mini ? f.y - spec.size * 0.85 - 6 : f.mini ? f.y - 30 : f.y - spec.size * 0.6 - 4;
@@ -1605,7 +1648,6 @@ export default function ThuDeoGame({
     can: false,
     merge: false,
     bench: "",
-    mergeWait: 0,
     score: 0,
     next: 0,
     light: null,
@@ -1617,7 +1659,16 @@ export default function ThuDeoGame({
   const [info, setInfo] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [overBin, setOverBin] = useState(false);
-  const [end, setEnd] = useState<{ win: boolean; hp: number; wave: number; best: boolean; score?: number; bk?: number } | null>(null);
+  /** `raid`: the endless road done (past its last wave): the kills the bombed rides paid. */
+  const [end, setEnd] = useState<{
+    win: boolean;
+    hp: number;
+    wave: number;
+    best: boolean;
+    score?: number;
+    bk?: number;
+    raid?: number;
+  } | null>(null);
   const [result, setResult] = useState<SoloResult | null>(null);
   /** Bá khí just paid for a boss (on the end card), or for bosses beaten earlier (on the map). */
   const [reward, setReward] = useState<{ gained: number; coins: number } | null>(null);
@@ -1828,8 +1879,8 @@ export default function ThuDeoGame({
         }
         store(p);
         keepBk();
-        setEnd({ win: false, hp: g.hp, wave: g.wave, best, score: g.score, bk: g.bk });
-        sound("lose");
+        setEnd({ win, hp: g.hp, wave: g.wave, best, score: g.score, bk: g.bk, raid: win ? g.raidBonus : undefined });
+        sound(win ? "win" : "lose");
         setScreen("end");
         if (best && held > 0 && !guest) {
           setSaving(true);
@@ -1926,7 +1977,7 @@ export default function ThuDeoGame({
             // kept at the start of each wave: closing the page goes on from here
             if (e.w > 1) store({ ...progressRef.current, snap: { ...g.snapshot(), ms: Math.round(playMs.current) } });
             keepBk();
-            if (!(g.level.boss && e.w === WAVES)) flash(`Đợt ${e.w}/${WAVES}`);
+            if (!(g.level.boss && e.w === WAVES)) flash(g.level.endless ? `Đợt ${e.w}/${ENDLESS_END}` : `Đợt ${e.w}/${WAVES}`);
           } else if (e.type === "end") {
             finish(e.win);
             return;
@@ -1955,9 +2006,8 @@ export default function ThuDeoGame({
           wave: g.wave,
           cost: g.cost(),
           can: g.canSummon(),
-          merge: g.canMergeAll(),
+          merge: g.hasPair(),
           bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(","),
-          mergeWait: Math.max(0, Math.ceil((g.mergeAllAt - g.t) / (PACE * speedRef.current))),
           score: g.score,
           next,
           light: g.light,
@@ -1970,7 +2020,6 @@ export default function ThuDeoGame({
           o.can === h.can &&
           o.merge === h.merge &&
           o.bench === h.bench &&
-          o.mergeWait === h.mergeWait &&
           o.score === h.score &&
           o.next === h.next &&
           o.light === h.light &&
@@ -2104,10 +2153,7 @@ export default function ThuDeoGame({
   const mergeAll = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (!g.hasPair()) return;
-    if (g.t < g.mergeAllAt) flash("⏳ Ghép hết đang hồi, chờ chút");
-    else if (g.fuel < MERGE_ALL.cost) flash(`Không đủ xăng ⛽ (cần ${MERGE_ALL.cost})`);
-    else if (g.mergeAll()) setInfo(null);
+    if (g.mergeAll()) setInfo(null);
   };
 
   const sellInfo = () => {
@@ -2259,21 +2305,25 @@ export default function ThuDeoGame({
               Quái đi theo đường đèo tới lều ⛺. Lọt 1 con mất 1 máu lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu (Đèo vô tận chỉ 1 máu).
             </li>
             <li>
+              Đèo vô tận qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe (bãi và hàng chờ), mỗi xe cộng kill theo bậc
+              (xe lăn 1, mỗi bậc thêm 1, mỗi sao 2 cẳng thêm 1, máy cày 23), rồi kết thúc.
+            </li>
+            <li>
               <b>Triệu hồi</b>: mỗi lần bấm gọi kín các ô trống (bãi trước, rồi hàng chờ) tới khi hết xăng; mỗi xe tốn xăng (10, mỗi xe sau
               đắt thêm 1, tối đa 30), ra ngẫu nhiên 75% xe lăn, 18% xe đạp, 6% TFX, 1% MT-15. Xe mới ra bãi; bãi đầy thì vào <b>hàng chờ</b>{" "}
               {BENCH} ô dưới nút (kéo xe xuống đó để cất cũng được). Xe ở hàng chờ không đánh, kéo lên bãi để chiến đấu hoặc ghép.
             </li>
             <li>
-              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Ở Đèo vô tận có nút{" "}
-              <b>⏫ Ghép hết</b> (tốn {MERGE_ALL.cost}⛽, 19 giây mới dùng lại được) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường
-              hơn); đạn 2 cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 10 bá khí (đã đăng nhập), 2 cẳng ★1–★8 hạ gục còn 2% rơi ra 1
-              xe Exciter; hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo
-              xe khác thả lên 2 cẳng thì được chọn 🍽️ Thôn phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9
-              không bắn thường nữa mà cứ 1,2 giây 1 phát hạ gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá{" "}
-              <b>🚜 Máy cày</b>: cứ 5 giây phóng 1 tên lửa bom nguyên tử, mọi quái mất 50% máu (dưới 50% thì chết ngay, quái bị bom hạ có 5%
-              rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1 xe lăn ngẫu nhiên);{" "}
-              <b>bom nổ tung mọi xe dưới 2 cẳng, cả trên bãi lẫn hàng chờ</b>; không đẩy lùi, không lên thêm sao. Kéo vào ô trống để dời
-              chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
+              <b>Kéo 2 xe giống nhau chồng lên nhau</b> để lên đời, được tặng thêm 1 xe thấp hơn 2 bậc. Chạm vào xe mạnh nhất (bãi hoặc hàng
+              chờ) có nút <b>⏫ Ghép hết</b> (miễn phí, không phải chờ) để ghép dồn mọi cặp một lượt (xe mới đứng ô gần đường hơn); đạn 2
+              cẳng hạ gục quái thì 65% nhặt được 15⛽ và luôn được 2 bá khí (đã đăng nhập), 2 cẳng ★1–★8 hạ gục còn 2% rơi ra 1 xe Exciter;
+              hai 2 cẳng cùng số sao ghép thêm 1 sao ⭐ (gấp đôi sát thương, bắn nhanh hơn 15%, ra chiêu sớm hơn nửa giây); kéo xe khác thả
+              lên 2 cẳng thì được chọn 🍽️ Thôn phệ (2 cẳng ăn xe đó, ô được trống, ăn đủ thì lên sao) hay 🔄 Đổi chỗ. 2 cẳng ★9 không bắn
+              thường nữa mà cứ 1,2 giây 1 phát hạ gục ngay (trùm 18 phát), quái bị hạ có 5% rơi ra 1 xe 2 cẳng; ★10 hoá <b>🚜 Máy cày</b>:
+              cứ 7 giây phóng 1 tên lửa bom nguyên tử, mọi quái mất 35% máu, trùm mất 20% (dưới 35% thì chết ngay, kể cả trùm; quái bị bom
+              hạ có 5% rơi ra 1 xe 2 cẳng; bãi và hàng chờ kín thì thay chỗ 1 xe lăn ngẫu nhiên);{" "}
+              <b>bom nổ tung mọi xe từ Harley 48 trở xuống, cả trên bãi lẫn hàng chờ</b>; không đẩy lùi, không lên thêm sao. Kéo vào ô trống
+              để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán lấy nửa số xăng.
             </li>
             <li>
               Chạm vào xe để xem tầm bắn và skill. Quái chết có khi rơi can xăng 🛢️ (+15): chạm để nhặt ngay, không thì 4 giây sau tự vào
@@ -2447,6 +2497,17 @@ export default function ThuDeoGame({
                 <b>{rideOf(infoBike).skill}:</b> {rideOf(infoBike).info}
               </p>
             </div>
+            {info !== null && g?.strongest().includes(info) && (
+              <button
+                onClick={mergeAll}
+                disabled={!hud.merge}
+                className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold text-ink ring-1 ring-gold/60 disabled:opacity-40"
+              >
+                ⏫ Ghép
+                <br />
+                hết
+              </button>
+            )}
             <button onClick={sellInfo} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-gold ring-1 ring-gold/40">
               Bán
               <br />+{g?.sellPrice(info!) ?? 0}⛽
@@ -2527,9 +2588,30 @@ export default function ThuDeoGame({
             <div className="w-full space-y-3 rounded-2xl bg-surface p-5 text-center ring-1 ring-line">
               {level.endless ? (
                 <>
-                  <p className="text-3xl">♾️⛺</p>
+                  {end.raid !== undefined ? (
+                    <div className="flex items-start gap-3 rounded-xl bg-black/30 p-3 text-left ring-1 ring-line">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={SPEAKERS.kimanh.img} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-gold/60" />
+                      <div className="text-sm">
+                        <p className="font-bold text-gold">{SPEAKERS.kimanh.name}</p>
+                        <p className="text-ink">
+                          Ơ kìa, đèo này cứ vòng đi vòng lại mãi, cả đoàn rơi vào vòng lặp vô hạn rồi! 🌀 Thôi, gọi máy bay dọn sạch bãi xe,
+                          ai về nhà nấy nhé 😤
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-3xl">♾️⛺</p>
+                  )}
                   <p className="text-xl font-black text-gold">{(end.score ?? 0).toLocaleString("vi-VN")} kill</p>
-                  <p className="text-sm text-dim">Tới đợt {end.wave}</p>
+                  {end.raid !== undefined && (
+                    <p className="text-sm text-dim">
+                      Đánh quái {((end.score ?? 0) - end.raid).toLocaleString("vi-VN")} · ✈️ bom nổ xe +{end.raid.toLocaleString("vi-VN")}
+                    </p>
+                  )}
+                  <p className="text-sm text-dim">
+                    {end.raid !== undefined ? `🏁 Vượt qua cả ${ENDLESS_END} đợt!` : `Tới đợt ${end.wave}`}
+                  </p>
                   <p className="text-sm text-dim">
                     {end.best ? "🎉 Kỷ lục mới của bạn!" : `Kỷ lục: ${(progress.kills ?? 0).toLocaleString("vi-VN")} kill`}
                     {guest && " (lưu trên máy này)"}
@@ -2592,7 +2674,7 @@ export default function ThuDeoGame({
               {end.win && level.boss === "kimanh" && (
                 <p className="text-sm font-semibold text-gold">🏁 Hoàn thành hành trình! Cả đoàn dắt bộ về đích. Đã mở ♾️ Đèo vô tận.</p>
               )}
-              {end.win && !LEVELS[level.n]?.endless && LEVELS[level.n]?.chapter !== level.chapter && (
+              {end.win && !level.endless && !LEVELS[level.n]?.endless && LEVELS[level.n]?.chapter !== level.chapter && (
                 <p className="text-sm font-semibold text-gold">
                   🏁 Hết chương {level.chapter}!{LEVELS[level.n] ? ` Mở chương ${level.chapter + 1}.` : " Chương tiếp theo sắp ra mắt."}
                 </p>
@@ -2602,11 +2684,11 @@ export default function ThuDeoGame({
                   <Button onClick={() => open(level.n + 1)}>{LEVELS[level.n].endless ? "♾️ Đèo vô tận ›" : `Màn ${level.n + 1} ›`}</Button>
                 )}
                 <Button variant={end.win ? "secondary" : "primary"} onClick={() => open(level.n)}>
-                  🔁 {end.win ? "Chơi lại lấy thêm sao" : level.endless ? "Chơi lại" : "Thử lại"}
+                  🔁 {level.endless ? "Chơi lại" : end.win ? "Chơi lại lấy thêm sao" : "Thử lại"}
                 </Button>
                 <div className="flex gap-2">
                   <Button variant="secondary" className="flex-1" onClick={quit}>
-                    🗺️ Bản đồ
+                    {end.raid !== undefined ? "💾 Thoát · lưu điểm" : "🗺️ Bản đồ"}
                   </Button>
                   {!guest && (
                     <Link
@@ -2618,7 +2700,7 @@ export default function ThuDeoGame({
                   )}
                 </div>
               </div>
-              {end.win && total > 0 && <InviteButton game="thudeo" score={total} className="w-full" />}
+              {end.win && !level.endless && total > 0 && <InviteButton game="thudeo" score={total} className="w-full" />}
               {guest && <GuestNote url={SOLO_GAMES.thudeo.url} />}
             </div>
           </div>
@@ -2640,18 +2722,6 @@ export default function ThuDeoGame({
             <Button className="h-12 flex-1" onClick={summon} disabled={!hud.can || paused}>
               🏍️ Triệu hồi · {hud.cost}⛽
             </Button>
-          )}
-          {!dragging && level.endless && (
-            <button
-              onClick={mergeAll}
-              disabled={!hud.merge || paused}
-              aria-label="Ghép hết"
-              className="h-12 w-14 shrink-0 rounded-xl text-[11px] font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40"
-            >
-              {hud.mergeWait > 0 ? `⏳ ${hud.mergeWait}s` : `⏫ ${MERGE_ALL.cost}⛽`}
-              <br />
-              Ghép hết
-            </button>
           )}
           {hud.light && (
             <button

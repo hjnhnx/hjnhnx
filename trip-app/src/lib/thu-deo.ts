@@ -19,7 +19,6 @@ const turnTo = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b 
 export const BENCH = 6;
 const MOVE_LOCK = 1; // s a ride moved during a wave can't shoot ("dắt xe")
 /** "Ghép hết": costs fuel, and waits between goes (12.1 s of the clock: about 19 s at ×1, the game running at 0.64). */
-export const MERGE_ALL = { cost: 30, every: 12.1 };
 /** The difficulty knobs (tuned with a bot that plays every level). */
 export const TUNE = { grow: 1.72, boss: 1.3, gap: 0.65 };
 // s (game time) of rest between a cleared wave and the next: 5 real seconds at ×1 (the page runs the game at 0.64)
@@ -161,7 +160,7 @@ export const RIDES: Ride[] = [
     rate: 2,
     range: ALL,
     skill: "Dắt bộ qua đèo",
-    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô (mỗi quái bị đẩy tối đa 1 lần mỗi 7 giây, dính thêm trong lúc đó thì choáng 0,8 giây); đạn hạ gục quái: 65% nhặt được 15⛽, luôn được 10 bá khí (đã đăng nhập); 2 cẳng 1–8 sao hạ gục còn 2% rơi ra 1 xe Exciter",
+    info: "Bắn cả bản đồ; cứ 10 giây (mỗi sao bớt nửa giây) quét cả đường, đẩy quái lùi 1 ô (mỗi quái bị đẩy tối đa 1 lần mỗi 7 giây, dính thêm trong lúc đó thì choáng 0,8 giây); đạn hạ gục quái: 65% nhặt được 15⛽, luôn được 2 bá khí (đã đăng nhập); 2 cẳng 1–8 sao hạ gục còn 2% rơi ra 1 xe Exciter",
     bg: "#fafafa",
     fg: "#0c0a09",
   },
@@ -174,7 +173,7 @@ export const TRACTOR: Ride = {
   rate: 0,
   range: ALL,
   skill: "☢️ Bom nguyên tử",
-  info: "Không bắn thường, không đẩy lùi: cứ 5 giây phóng 1 tên lửa bom nguyên tử vào giữa đèo, mọi quái mất 50% máu, còn dưới 50% thì chết ngay; quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng; bom cũng nổ tung mọi xe dưới 2 cẳng, cả trên bãi lẫn hàng chờ",
+  info: "Không bắn thường, không đẩy lùi: cứ 7 giây phóng 1 tên lửa bom nguyên tử vào giữa đèo, mọi quái mất 35% máu (trùm 20%), còn dưới 35% thì chết ngay, kể cả trùm; quái bị bom hạ có 5% rơi ra 1 xe 2 cẳng; bom cũng nổ tung mọi xe từ Harley 48 trở xuống, cả trên bãi lẫn hàng chờ",
   bg: "#b91c1c",
   fg: "#fde047",
 };
@@ -231,11 +230,14 @@ const DOOM_EVERY = 7;
 export const DOOM = 5;
 /**
  * 2 cẳng at the top: from SNIPE_STAR stars, one shot every SNIPE_EVERY s that takes any foe down (a boss: 1/SNIPE_BOSS of its health);
- * at STAR_MAX (no more stars), no shots and no sweep: a bomb every TOP_EVERY s, every foe losing half its health (killed, under half).
+ * at STAR_MAX (no more stars), no shots and no sweep: a bomb every TOP_EVERY s, every foe losing BOMB_CUT of its health (a boss: BOMB_BOSS;
+ * killed, any of them, at BOMB_CUT or under).
  */
 export const SNIPE_STAR = 9;
 export const STAR_MAX = 10;
-export const TOP_EVERY = 5;
+export const TOP_EVERY = 7;
+export const BOMB_CUT = 0.35;
+export const BOMB_BOSS = 0.2;
 export const SNIPE_EVERY = 1.2;
 /** The sure shots a boss takes (each a part of its health). */
 export const SNIPE_BOSS = 18;
@@ -252,9 +254,11 @@ const PUSH_EVERY = 7;
 /** …and swept again before that: dazed this long instead. */
 const SWEEP_STUN = 0.8;
 /** A 2 cẳng's finishing shot: this likely to find this much fuel, and always this much bá khí (an account's). */
-export const TOP_LOOT = { chance: 0.65, fuel: 15, bk: 10 };
+export const TOP_LOOT = { chance: 0.65, fuel: 15, bk: 2 };
 /** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
 export const DOOM_MAX = 7;
+/** The tractor's bomb blows up the rides up to Harley 48 (bậc 10), on the field and the bench. */
+export const BLAST_MAX = 10;
 // Kim Anh: past 70% she sulks (hides, punches), past 30% she rides (fast, and drinks milk tea when left alone)
 export const KA = {
   perSecond: 1 / 70, // (at least 70 s of the clock to take her down, sulks and milk tea aside)
@@ -270,6 +274,12 @@ export const KA = {
   rideSpeed: 2,
 };
 const ENDLESS_GROW = 1.4; // the endless road: health × this every wave
+/** The endless road's last wave: past it, the bombers come (every ride blown up, each paying its rank in kills) and the run is over. */
+export const ENDLESS_END = 100;
+/** The bombers, in game s: across the map in `fly`, the bombs land at `drop`, the run over at `end`. */
+const RAID = { fly: 3, drop: 1.6, end: 4.2 };
+/** A ride's rank, from Xe lăn (1) up: a 2 cẳng's stars count on (the tractor, the top: TOP + STAR_MAX). */
+export const rankOf = (b: { lvl: number; star?: number }) => b.lvl + (b.lvl === TOP ? (b.star ?? 0) : 0);
 /** Who comes as the boss on a wave (the endless road: one every 10 waves, in turn). */
 export function bossOn(level: LevelDef, w: number): FoeKind | undefined {
   if (level.endless) return w % 10 === 0 ? (["cat", "den", "chet", "kimanh"] as FoeKind[])[(w / 10 - 1) % 4] : undefined;
@@ -842,7 +852,9 @@ export type Fx =
   /** The tractor's missile, flying in an arc to where its bomb goes off. */
   | { k: "missile"; x1: number; y1: number; x2: number; y2: number; until: number; from: number }
   /** The tractor's bomb: a flash, then a mushroom of smoke rising where it fell. */
-  | { k: "nuke"; x: number; y: number; until: number; from: number };
+  | { k: "nuke"; x: number; y: number; until: number; from: number }
+  /** The bombers past the endless road's last wave: five planes in a V, top to bottom. */
+  | { k: "raid"; until: number; from: number };
 export type GameEvent =
   | { type: "toast"; text: string }
   | { type: "sound"; s: "shot" | "merge" | "up" | "coin" | "leak" | "wave" | "boss" | "sell" | "stun" | "doom" | "light" }
@@ -884,6 +896,9 @@ export class Game {
   /** The bench (see BENCH): rides waiting, not fighting. */
   bench: (Bike | null)[];
   foes: Foe[] = [];
+  /** When the bombers came (past the endless road's last wave; null: not yet), and the kills the rides they blew up paid. */
+  raid: number | null = null;
+  raidBonus = 0;
   /** The foe the most rides aim at now (null: none). */
   focus: Foe | null = null;
   cans: Can[] = [];
@@ -983,7 +998,12 @@ export class Game {
     return this.bench.flatMap((b, k) => (b ? [] : [this.bikes.length + k]));
   }
   canSummon() {
-    return this.status === "play" && this.fuel >= this.cost() && (this.freeBench().length > 0 || this.freeSlots().length > 0);
+    return (
+      this.status === "play" &&
+      this.raid === null &&
+      this.fuel >= this.cost() &&
+      (this.freeBench().length > 0 || this.freeSlots().length > 0)
+    );
   }
 
   /** A ride at random (75% Xe lăn, 18% Xe đạp, 6% TFX, 1% MT-15): on a free spot of the field at random (the bench's first, if the field is full). */
@@ -1014,7 +1034,7 @@ export class Game {
   /** `eat`: a ride let go on a 2 cẳng is eaten (or, false, the two swap). */
   drop(from: number, to: number, eat = true): "move" | "swap" | "merge" | null {
     const a = this.at(from);
-    if (!a || from === to || this.status !== "play" || to < 0 || to >= this.size) return null;
+    if (!a || from === to || this.status !== "play" || this.raid !== null || to < 0 || to >= this.size) return null;
     const b = this.at(to);
     const lock = this.busy ? MOVE_LOCK : 0;
     if (!b) {
@@ -1133,20 +1153,26 @@ export class Game {
       .slice(0, 2);
     return [b, a];
   }
-  /** When "Ghép hết" can be used again (the clock). */
-  mergeAllAt = 0;
-  /** Is there a pair? (the button lights up only then; the wait and the fuel are said on it) */
+  /** Is there a pair? (the button lights up only then) */
   hasPair() {
-    return this.status === "play" && this.pair() !== null;
+    return this.status === "play" && this.raid === null && this.pair() !== null;
   }
-  canMergeAll() {
-    return this.hasPair() && this.t >= this.mergeAllAt && this.fuel >= MERGE_ALL.cost;
+  /** The strongest rides (field and bench), all of them when as strong: "Ghép hết" is on their cards. */
+  strongest(): number[] {
+    let top = 0;
+    const out: number[] = [];
+    for (let i = 0; i < this.size; i++) {
+      const b = this.at(i);
+      if (!b) continue;
+      const r = rankOf(b);
+      if (r > top) [top, out.length] = [r, 0];
+      if (r === top) out.push(i);
+    }
+    return out;
   }
   /** Every pair merged, again and again (the gifts too), till none is left: one toast for it all. */
   mergeAll(): number {
-    if (!this.canMergeAll()) return 0;
-    this.fuel -= MERGE_ALL.cost;
-    this.mergeAllAt = this.t + MERGE_ALL.every;
+    if (!this.hasPair()) return 0;
     let n = 0;
     this.quiet = true;
     for (let p = this.pair(); p && n < 200; p = this.pair()) {
@@ -1172,7 +1198,7 @@ export class Game {
   }
   sell(i: number) {
     const b = this.at(i);
-    if (!b || this.status !== "play") return 0;
+    if (!b || this.status !== "play" || this.raid !== null) return 0;
     const p = this.sellPrice(i);
     this.fuel += p;
     this.put(i, null);
@@ -1192,6 +1218,42 @@ export class Game {
     this.fuel += 15;
     this.fx.push({ k: "text", x: c.x, y: c.y - 10, text: "+15 ⛽", c: "#facc15", until: this.t + 0.9, from: this.t });
     this.sound("coin");
+  }
+
+  /** Past the endless road's last wave: the bombers. Every ride, field and bench, blown up (each its rank in kills), and the run over. */
+  private bomb() {
+    const t = this.t;
+    this.raid = t;
+    this.nextAt = null;
+    this.fx.push({ k: "raid", from: t, until: t + RAID.fly });
+    this.say("✈️ Phi đội máy bay ném bom kéo tới!");
+    this.sound("boss");
+    this.pending.push({
+      at: t + RAID.drop,
+      run: () => {
+        const now = this.t;
+        let bonus = 0;
+        for (let i = 0; i < this.size; i++) {
+          const b = this.at(i);
+          if (!b) continue;
+          bonus += rankOf(b);
+          this.put(i, null);
+          const sl = this.map.slots[i];
+          if (sl) this.fx.push({ k: "text", x: sl.x, y: sl.y, text: "💥", c: "#f97316", until: now + 1.2, from: now });
+        }
+        this.raidBonus = bonus;
+        this.score += bonus;
+        this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 520, c: "#f97316", until: now + 0.8, from: now });
+        this.sound("boss");
+      },
+    });
+    this.pending.push({
+      at: t + RAID.end,
+      run: () => {
+        this.status = "win";
+        this.events.push({ type: "end", win: true });
+      },
+    });
   }
 
   /** The run ended by the player (the endless road: to keep what it has made). */
@@ -1216,7 +1278,7 @@ export class Game {
 
   /** How many waves (the endless road: no end). */
   get waves() {
-    return this.level.endless ? Infinity : WAVES;
+    return this.level.endless ? ENDLESS_END : WAVES;
   }
 
   private startWave() {
@@ -1587,7 +1649,9 @@ export class Game {
               let drops = 0;
               for (const f of [...this.foes]) {
                 if (f.dead) continue;
-                this.hurt(f, f.hp <= f.max / 2 ? f.hp : f.max / 2, false, true);
+                // BOMB_CUT of its health (a boss: BOMB_BOSS), or the rest of it when that's all that's left
+                const cut = f.max * (FOES[f.kind].boss && !f.mini ? BOMB_BOSS : BOMB_CUT);
+                this.hurt(f, f.hp <= f.max * BOMB_CUT ? f.hp : cut, false, true);
                 if (f.dead) {
                   this.loot(f);
                   if (this.dropTop(f, BOMB_DROP)) drops++;
@@ -1599,11 +1663,11 @@ export class Game {
               }
               this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 420, c: "#f97316", until: now + 0.7, from: now });
               this.fx.push({ k: "nuke", x: W / 2, y: H / 2, until: now + 2.2, from: now });
-              // …and it blows up every ride under a 2 cẳng, on the field and the bench alike
+              // …and it blows up every ride up to BLAST_MAX, on the field and the bench alike
               let blown = 0;
               for (let i = 0; i < this.size; i++) {
                 const o = this.at(i);
-                if (!o || o.lvl >= TOP) continue;
+                if (!o || o.lvl > BLAST_MAX) continue;
                 this.put(i, null);
                 blown++;
                 const sl = this.map.slots[i];
@@ -1752,6 +1816,7 @@ export class Game {
     // the next wave: once the road is clear, after a rest
     if (this.wave > 0 && this.wave < this.waves && !this.queue.length && !this.foes.length && this.nextAt === null) this.nextAt = t + BREAK;
     if (this.wave === this.waves && !this.queue.length && !this.foes.length) {
+      if (this.level.endless) return void (this.raid === null && this.bomb());
       this.status = "win";
       this.events.push({ type: "end", win: true });
     }
