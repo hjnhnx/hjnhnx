@@ -2,14 +2,14 @@
 
 /**
  * The game's 8-bit music, played by Web Audio (no file): a pulse-wave lead, a thinner pulse arpeggio, a triangle bass and
- * noise drums, the way an old console would. Two tunes, each looped for about SONG_FOR s, then the other.
+ * noise drums, the way an old console would. Three tunes, each looped for about SONG_FOR s, then the next.
  */
 
 /**
  * A tune: its tempo, the lead in eighths (a note, "-" held, "." a rest), each bar's chord (the bass's root, the notes the
- * arpeggio runs through, and how: up, or up and back down), the drums' sixteenths in a bar.
+ * arpeggio runs through, and how: up, up and back down, or down), the drums' sixteenths in a bar.
  */
-type Song = { bpm: number; lead: string[]; chords: [string, string[]][]; arp: "up" | "bounce"; kick: number[]; snare: number[] };
+type Song = { bpm: number; lead: string[]; chords: [string, string[]][]; arp: "up" | "bounce" | "down"; kick: number[]; snare: number[] };
 
 const SONGS: Song[] = [
   // "Lên đèo": A minor, brisk (Am F C G, then a turn round to E)
@@ -66,6 +66,33 @@ const SONGS: Song[] = [
     kick: [0, 6, 8, 14],
     snare: [4, 12],
   },
+  // "Về đích": D major, bright (D Bm G A, D F#m G, then A7 to start again)
+  {
+    bpm: 140,
+    lead: [
+      "D5 . F#5 A5 D6 - A5 F#5",
+      "B5 - A5 . F#5 . D5 F#5",
+      "G5 - B5 . D6 - B5 G5",
+      "A5 - - . E5 F#5 G5 .",
+      "F#5 . A5 F#5 D5 . F#5 A5",
+      "C#6 - A5 . F#5 - C#5 .",
+      "B5 . G5 B5 D6 . B5 G5",
+      "A5 - G5 . E5 - C#5 .",
+    ],
+    chords: [
+      ["D3", ["D4", "F#4", "A4"]],
+      ["B2", ["B3", "D4", "F#4"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["A2", ["A4", "C#5", "E5"]],
+      ["D3", ["D4", "F#4", "A4"]],
+      ["F#2", ["F#4", "A4", "C#5"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["A2", ["A4", "C#5", "G5"]],
+    ],
+    arp: "down",
+    kick: [0, 8, 10],
+    snare: [4, 12],
+  },
 ];
 /** About how long a tune plays (s) before the other: in whole loops of it. */
 const SONG_FOR = 120;
@@ -95,8 +122,8 @@ const TUNES = SONGS.map((song) => {
   return { song, step, len, notes, loops: Math.max(1, Math.round(SONG_FOR / (len * step))) };
 });
 type Tune = (typeof TUNES)[number];
-/** The arpeggio's note on sixteenth i of a bar: up the chord, or up and back down. */
-const arpAt = (arp: Song["arp"], i: number) => (arp === "up" ? i % 3 : [0, 1, 2, 1][i % 4]);
+/** The arpeggio's note on sixteenth i of a bar: up the chord, up and back down, or down. */
+const arpAt = (arp: Song["arp"], i: number) => (arp === "up" ? i % 3 : arp === "down" ? 2 - (i % 3) : [0, 1, 2, 1][i % 4]);
 
 /** A pulse wave of duty `d` (the 8-bit sound: 0.5 is a square, 0.125 a thin, nasal one). */
 function pulse(c: BaseAudioContext, d: number) {
@@ -184,7 +211,7 @@ export function chiptune(volume = 0.05): Chiptune {
       play(t, step, next);
       next += t.step;
       if (++step < t.len) continue;
-      // the end of a loop: again, or (played long enough) the other tune
+      // the end of a loop: again, or (played long enough) the next tune
       step = 0;
       if (++loops >= t.loops) [tune, loops] = [(tune + 1) % TUNES.length, 0];
     }

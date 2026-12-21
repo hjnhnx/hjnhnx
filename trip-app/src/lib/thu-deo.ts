@@ -199,13 +199,13 @@ export const SHOP_ODDS = [
   [45, 32, 20, 3, 0],
   [40, 32, 22, 6, 0],
   [37, 30, 23, 10, 0],
-  [35, 28, 24, 12, 1],
-  [35, 25, 24, 14, 2],
-  [35, 18, 24, 19, 4],
+  [35, 28, 24, 13, 0],
+  [35, 26, 24, 14, 1],
+  [35, 20, 20, 15, 10],
 ];
 /** What the next level of the shop costs (from level 1: one press, one level). */
-// (the top levels dear: one saving for them gets two 5⛽ ★3 about wave 70, not 35)
-export const SHOP_UP = [4, 6, 10, 16, 48, 90, 160, 250];
+// (dearer level by level: one saving for the top gets two 5⛽ ★3 about wave 65, not 35)
+export const SHOP_UP = [8, 16, 32, 48, 80, 105, 200, 350];
 /** How many rides may be on the field, by the shop's level. */
 export const SHOP_CAP = [3, 5, 6, 8, 9, 11, 12, 14, 15];
 /**
@@ -213,7 +213,7 @@ export const SHOP_CAP = [3, 5, 6, 8, 9, 11, 12, 14, 15];
  * `can`: a fuel can holds; `interestPer`: a wave dealt with pays 1 more for each this much fuel kept (`interestMax` at most);
  * `dearChance`: how likely a new shop has one card at double the price.
  */
-export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1, interestPer: 20, interestMax: Infinity, dearChance: 0.5 };
+export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1, interestPer: 10, interestMax: 5, dearChance: 0.5 };
 /** A wave dealt with pays this (it grows a little, then stops). */
 export const SHOP_INCOME = { base: 6, every: 4, cap: 15 };
 export const shopIncome = (w: number) => Math.min(SHOP_INCOME.cap, SHOP_INCOME.base + Math.floor(w / SHOP_INCOME.every));
@@ -229,9 +229,9 @@ const SHOP_STAR3_TIER = [1.05, 1.1, 1.15, 1.2];
  */
 export const SHOP_TUNE = {
   power: 30,
-  grow: 1.25,
+  grow: 1.21,
   bend: 38,
-  late: 1.08,
+  late: 1.12,
   top: [1, 25, 250],
   ka: 0.05,
   exStun: { p: 0.2, s: 0.8 }, // (the Exciter's hops: a daze now and then, to stand by the 2 cẳng)

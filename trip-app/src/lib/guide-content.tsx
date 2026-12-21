@@ -526,11 +526,11 @@ export const MEMBER: Section[] = [
             trên bãi, đang đánh cũng được), tối đa 3 sao (xe đã 3 sao thì chợ ra ít đi một nửa; thẻ là chiếc thứ 9, mua vào thành 3 sao, sẽ
             nhấp nháy để khỏi bỏ lỡ). Tầm bắn theo sao: 1 sao chỉ tới con đường sát ô, 2 sao bắn qua 2 con đường, 3 sao cả bản đồ (Exciter
             và 2 cẳng luôn bắn cả bản đồ; mỗi cú nảy của Exciter có 20% làm quái choáng 0,8 giây; Z1000 tăng tốc bắn cho các ô liền kề 20%,
-            25%, 30% theo 1, 2, 3 sao). Xe 5 xăng lên sao mạnh vọt: 2 sao gánh đội tới khoảng đợt 50, 3 sao tới khoảng đợt 80. Chợ cấp 7 mới
-            bắt đầu ra xe 5 xăng (1%), cấp 8 là 2%, cấp 9 là 4%. Kho chỉ có 8 chiếc 2 cẳng: ghép được Exciter 3 sao thì được tặng thêm 1
-            mảnh 2 cẳng (ngoài kho), nên muốn có Máy cày phải có Exciter 3 sao trước; 2 cẳng 3 sao hoá Máy cày (thành tựu nông dân), bom của
-            nó không nổ xe mình. Bấm nâng chợ là lên 1 cấp (4, 6, 10, 16, 48, 90, 160, 250 xăng): tỉ lệ ra xe xịn cao hơn và bãi chứa thêm
-            xe (3 xe ở cấp 1, 15 xe ở cấp 9). Xăng chỉ có khi qua đợt (6, tăng dần tới 15, cộng lãi: mỗi 20 xăng đang giữ được thêm 1), hạ
+            25%, 30% theo 1, 2, 3 sao). Xe 5 xăng lên sao mạnh vọt: 2 sao gánh đội tới khoảng đợt 50, 3 sao tới khoảng đợt 80. Chợ cấp 8 mới
+            bắt đầu ra xe 5 xăng (1%), cấp 9 là 10%. Kho chỉ có 8 chiếc 2 cẳng: ghép được Exciter 3 sao thì được tặng thêm 1 mảnh 2 cẳng
+            (ngoài kho), nên muốn có Máy cày phải có Exciter 3 sao trước; 2 cẳng 3 sao hoá Máy cày (thành tựu nông dân), bom của nó không nổ
+            xe mình. Bấm nâng chợ là lên 1 cấp (8, 16, 32, 48, 80, 105, 200, 350 xăng): tỉ lệ ra xe xịn cao hơn và bãi chứa thêm xe (3 xe ở
+            cấp 1, 15 xe ở cấp 9). Xăng chỉ có khi qua đợt (6, tăng dần tới 15, cộng lãi: mỗi 10 xăng đang giữ được thêm 1, tối đa 5), hạ
             trùm (+5) và can xăng (+1); bán xe hoàn đủ tiền. Thần Chết khoá lần lượt từng xe, bất kể cấp nào: mỗi xe đứng im 2 giây rồi nó
             chuyển sang xe khác, cho tới khi bị hạ. Mỗi lần chợ ra thẻ mới có 50% một thẻ bị đắt gấp đôi. Xe 3 sao loại 1, 2, 3, 4 xăng mạnh
             thêm 5%, 10%, 15%, 20%. Hàng chờ 7 ô, lều 1 máu. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu:

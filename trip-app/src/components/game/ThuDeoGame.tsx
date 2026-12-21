@@ -2628,7 +2628,7 @@ export default function ThuDeoGame({
               5⛽ lên sao mạnh vọt (★2 gánh tới khoảng đợt 50, ★3 tới khoảng đợt 80). 2 cẳng ★3 hoá Máy cày (🏆 Thành tựu nông dân, bom
               không nổ xe mình); kho chỉ có 8 chiếc 2 cẳng, chiếc thứ 9 là quà khi ghép được Exciter ★3. Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra
               xe cấp cao hơn và bãi chứa được nhiều xe hơn (cấp 1: 3 xe … cấp 9: 15 xe). Xăng chỉ có khi qua đợt (6⛽, tăng dần tới 15⛽,
-              cộng lãi: mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽), hạ trùm (+
+              cộng lãi: mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+
               {SHOP.boss}⛽) và can xăng (+{SHOP.can}⛽); bán xe hoàn đủ tiền. Thần Chết khoá lần lượt từng xe (xe nào cũng bị), mỗi xe đứng
               im 2 giây rồi chuyển xe khác. Mỗi lần chợ ra thẻ mới có 50% một thẻ đắt gấp đôi (nhãn đỏ ×2). Xe ★3 bậc 1–4 mạnh thêm 5% / 10%
               / 15% / 20% theo giá. Hàng chờ {SHOP.bench} ô, lều 1 máu; bảng xếp hạng Thủ Đèo tính theo điểm ở đây: muỗi 25, gà 50, chó 75,
