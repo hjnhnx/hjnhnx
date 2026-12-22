@@ -50,6 +50,8 @@ import {
   LEVELS,
   levelScore,
   MAPS,
+  PHONE,
+  MAP_C_TURNED,
   type MapDef,
   posAt,
   rangeLabel,
@@ -150,6 +152,11 @@ const FOE_INFO: [FoeKind, string][] = [
   [
     "kimanh",
     "trùm cuối màn 20, ba giai đoạn: gọi mèo, đèn đỏ, thần chết bản nhỏ tới phá; dỗi thì tàng hình (chỉ xe GS soi thấy) và đấm choáng xe gần nhất; lên xe thì chạy nhanh gấp đôi, không bị bắn liên tục là uống trà sữa hồi máu.",
+  ],
+  ["noti", "chỉ có ở Chợ xe: do Điện thoại gửi ra, chạy rất nhanh, máu rất yếu."],
+  [
+    "phone",
+    `trùm cuối Chợ xe, to và mạnh nhất, chỉ ra ở đợt ${ENDLESS_END}: cứ ${PHONE.noti} giây gửi ra ${PHONE.notis} 🔔 thông báo chạy rất nhanh; cứ ${PHONE.scroll} giây làm ${PHONE.hooked} xe mải lướt mạng, không bắn trong ${PHONE.hookS.toLocaleString("vi-VN")} giây; còn dưới ${PHONE.low * 100}% máu thì cắm sạc 1 lần: ${PHONE.chargeS} giây không bị bắn được và hồi ${PHONE.heal * 100}% máu.`,
   ],
 ];
 
@@ -1416,8 +1423,9 @@ function drawScene(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number, 
 
 /** The map, drawn once: the land, the road, the parking spots, the tent. */
 function drawMap(m: MapDef, scale: number, chapter: number, n: number, season = 1): HTMLCanvasElement {
-  const land = m === MAPS.C ? SEASONS[season].land : (LANDS[chapter] ?? LANDS[1]);
-  const scene = m === MAPS.C ? SEASONS[season].scene : (SCENES[n] ?? SCENES[1]);
+  const endless = m === MAPS.C || m === MAP_C_TURNED;
+  const land = endless ? SEASONS[season].land : (LANDS[chapter] ?? LANDS[1]);
+  const scene = endless ? SEASONS[season].scene : (SCENES[n] ?? SCENES[1]);
   const c = document.createElement("canvas");
   c.width = W * scale;
   c.height = H * scale;
@@ -1785,7 +1793,177 @@ function drawBossAt(ctx: CanvasRenderingContext2D, boss: FoeKind, t: number, fac
   else if (boss === "chet") drawDeath(ctx, 0, 0, t, false, false);
   else if (boss === "kimanh") drawBossKA(ctx, t, 1, true, false, false, face);
   else if (boss === "bo" || boss === "khunglong") drawBeast(ctx, boss, 40, t, t * 30, false, 9, false);
+  else if (boss === "phone") drawPhone(ctx, t, t % 6, (t + 3) % 9, false, false);
   else drawCat(ctx, 0, 0, t, false, false, false);
+}
+
+/**
+ * The phone boss (the biggest, the last): a black body in a pulsing blue aura, its screen a feed scrolling by (posts sliding
+ * up, a heart popping), a red badge counting, the camera notch. `buzz`: s since it sent notifications (it shakes, buzz lines
+ * either side, bubbles fly up out of it); `scroll`: s since it hooked rides (signal rings spread out); charging: a cable and
+ * plug, a battery filling, a lightning bolt; stunned: the screen grey and still.
+ */
+function drawPhone(ctx: CanvasRenderingContext2D, t: number, buzz: number, scroll: number, charging: boolean, stunned: boolean) {
+  ctx.save();
+  const w = 28;
+  const h = 50;
+  // the aura
+  if (!stunned) {
+    const a = ctx.createRadialGradient(0, 0, 10, 0, 0, 40);
+    a.addColorStop(0, `rgba(56,189,248,${charging ? 0.45 : 0.25 + 0.12 * Math.sin(t * 3)})`);
+    a.addColorStop(1, "rgba(56,189,248,0)");
+    ctx.fillStyle = a;
+    ctx.beginPath();
+    ctx.arc(0, 0, 40, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // the signal rings, just after it hooked rides
+  if (!stunned && scroll < 1.2) {
+    for (let k = 0; k < 3; k++) {
+      const p = scroll / 1.2 + k * 0.18;
+      if (p > 1) continue;
+      ctx.strokeStyle = `rgba(147,197,253,${0.7 * (1 - p)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -h / 2, 10 + p * 60, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+  }
+  // it buzzes: a hard shake just after sending notifications, a slight one always
+  const hard = !stunned && buzz < 0.7;
+  ctx.translate(hard ? Math.sin(t * 95) * 2 : stunned ? 0 : Math.sin(t * 40) * 0.35, 0);
+  if (hard) {
+    ctx.strokeStyle = "rgba(253,230,138,0.9)";
+    ctx.lineWidth = 1.5;
+    for (const side of [-1, 1])
+      for (let k = 0; k < 2; k++) {
+        ctx.beginPath();
+        ctx.arc(side * (w / 2 + 3), 0, 5 + k * 4, side < 0 ? Math.PI * 0.75 : -Math.PI * 0.25, side < 0 ? Math.PI * 1.25 : Math.PI * 0.25);
+        ctx.stroke();
+      }
+  }
+  // the shadow, the body
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(3, h / 2 + 3, 15, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  roundRect(ctx, -w / 2, -h / 2, w, h, 6);
+  ctx.fillStyle = "#0f172a";
+  ctx.fill();
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = "#475569"; // the side buttons
+  ctx.fillRect(w / 2, -12, 1.5, 8);
+  ctx.fillRect(-w / 2 - 1.5, -14, 1.5, 5);
+  // the screen
+  const sx = -w / 2 + 2.5;
+  const sy = -h / 2 + 4;
+  const sw = w - 5;
+  const sh = h - 8;
+  ctx.save();
+  roundRect(ctx, sx, sy, sw, sh, 4);
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+  g.addColorStop(0, stunned ? "#475569" : charging ? "#1e293b" : "#38bdf8");
+  g.addColorStop(1, stunned ? "#1e293b" : charging ? "#0f172a" : "#6366f1");
+  ctx.fillStyle = g;
+  ctx.fillRect(sx, sy, sw, sh);
+  if (charging) {
+    // a battery filling, a bolt on it
+    const p = (t * 0.9) % 1;
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(-6, -9, 12, 18);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(-2.5, -11, 5, 2);
+    ctx.fillStyle = "#4ade80";
+    ctx.fillRect(-5, 8 - 16 * p, 10, 16 * p);
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.moveTo(1.5, -6);
+    ctx.lineTo(-3, 1);
+    ctx.lineTo(0, 1);
+    ctx.lineTo(-1.5, 6);
+    ctx.lineTo(3, -1);
+    ctx.lineTo(0, -1);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // the feed: posts sliding up (still when stunned), each a picture and two lines of text
+    const off = stunned ? 0 : (t * 14) % 16;
+    for (let k = -1; k < 4; k++) {
+      const y = sy + 6 + k * 16 - off;
+      ctx.fillStyle = ["#f472b6", "#facc15", "#4ade80", "#fb923c"][(k + 4 + Math.floor((t * 14) / 16)) % 4];
+      if (stunned) ctx.fillStyle = "#64748b";
+      roundRect(ctx, sx + 2, y, sw - 4, 8, 1.5);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.fillRect(sx + 2, y + 10, sw - 8, 1.3);
+      ctx.fillRect(sx + 2, y + 12.5, sw - 12, 1.3);
+    }
+    // a heart popping on the post now and then
+    if (!stunned) {
+      const p = (t * 0.7) % 1;
+      if (p < 0.4) {
+        ctx.globalAlpha = 1 - p / 0.4;
+        ctx.fillStyle = "#ef4444";
+        ctx.font = `${7 + p * 10}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("❤", 4, 2 - p * 8);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+  ctx.restore();
+  ctx.fillStyle = "#0f172a"; // the notch
+  roundRect(ctx, -4.5, sy + 0.5, 9, 2.8, 1.4);
+  ctx.fill();
+  if (charging) {
+    // the cable out of its foot, the plug
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.bezierCurveTo(0, h / 2 + 12, 14, h / 2 + 4, 20, h / 2 + 12 + Math.sin(t * 3) * 1.5);
+    ctx.stroke();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(-2.5, h / 2 - 1, 5, 3);
+  }
+  // the red badge, pulsing
+  if (!stunned && !charging) {
+    const k = 1 + 0.25 * Math.max(0, Math.sin(t * 6));
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(w / 2 - 1, -h / 2 + 1, 5 * k, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 6px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("99+", w / 2 - 1, -h / 2 + 1.3);
+  }
+  // the notifications flying up out of it, just after it sent them
+  if (!stunned && buzz < 1.6) {
+    for (let k = 0; k < 4; k++) {
+      const p = buzz / 1.6 - k * 0.08;
+      if (p < 0 || p > 1) continue;
+      ctx.globalAlpha = 1 - p;
+      const bx = (k - 1.5) * 13 * p;
+      const by = -h / 2 - 6 - p * 34 - k * 3;
+      roundRect(ctx, bx - 8, by - 4, 16, 8, 3);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fill();
+      ctx.font = "6px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#000";
+      ctx.fillText(["🔔", "💬", "❤️", "📩"][k], bx, by + 0.3);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
 }
 /** A boss drawn as its emoji, big, facing the way it goes (the cow, the dinosaur). */
 /**
@@ -2116,6 +2294,7 @@ const BOSS_COLOUR: Record<string, string> = {
   den: "#ef4444",
   chet: "#a78bfa",
   kimanh: "#f472b6",
+  phone: "#38bdf8",
 };
 const FLIPS = new Set(["ga", "cho", "muoi", "trau", "xeben"]); // the emoji that face left
 
@@ -2142,7 +2321,7 @@ function drawGame(
   // the tent still has its tractor (the endless road's, once a run): a shield by it, softly glowing
   if (g.level.endless && !g.mowerUsed) {
     const [tx, ty] = g.map.tent;
-    const sx = tx - 24;
+    const sx = tx + (tx > W / 2 ? -24 : 24); // (on the side toward the middle: the map may be turned)
     const sy = ty - 22;
     const glow = ctx.createRadialGradient(sx, sy, 2, sx, sy, 14);
     glow.addColorStop(0, `rgba(125,211,252,${0.45 + 0.2 * Math.sin(t * 3)})`);
@@ -2361,13 +2540,14 @@ function drawGame(
       if (!f.mini) boss = f;
       ctx.save();
       ctx.translate(f.x, f.y);
-      const k = f.mini ? 0.75 : 1.3;
+      const k = f.mini ? 0.75 : f.kind === "phone" ? 1.75 : 1.3; // (the phone: the biggest of them)
       if (f.kind === "cat" || f.kind === "kimanh") ctx.translate(0, -Math.abs(Math.sin(f.d / 8)) * 2.5);
       ctx.scale(k, k);
       if (f.kind === "den") drawLight(ctx, 0, 0, t, g.light, f.stun > t);
       else if (f.kind === "chet") drawDeath(ctx, 0, 0, t, right, f.stun > t);
       else if (f.kind === "kimanh")
         drawBossKA(ctx, t, f.phase ?? 1, (f.hide ?? 0) <= t || g.seenFog.has(f), f.phase === 2 && (f.punchT ?? 9) < 0.3, right, face);
+      else if (f.kind === "phone") drawPhone(ctx, t, f.hop, f.nap, (f.charge ?? 0) > t, f.stun > t);
       else if (f.kind === "bo" || f.kind === "khunglong")
         // (its charge or roar: not the moment it comes in, while it can't be hurt yet)
         drawBeast(ctx, f.kind, FOES[f.kind].size, t, f.d, right, (f.safe ?? 0) > t - 0.5 ? 9 : f.kind === "bo" ? f.hop : f.nap, f.stun > t);
@@ -2541,7 +2721,11 @@ function drawGame(
               : boss.phase === 2
                 ? " · 😤 dỗi: tàng hình, đấm xe"
                 : " · gọi đồng bọn"
-            : "";
+            : boss.kind === "phone"
+              ? (boss.charge ?? 0) > t
+                ? " · 🔋 đang sạc: không bắn được"
+                : " · 🔔 gửi thông báo"
+              : "";
     ctx.fillText(`${spec.icon} ${spec.name}${note}`, W / 2, by + 8.5);
   }
 
@@ -3006,8 +3190,8 @@ export default function ThuDeoGame({
     // the land (the endless road's: one by the season, all four drawn now, so a turn doesn't stutter)
     const seasonal = g.level.map === "C";
     const bgOf = (season: number) => {
-      const key = `${g.level.map}-${g.level.n}${seasonal ? `-${season}` : ""}`;
-      if (!bgs.current.has(key)) bgs.current.set(key, drawMap(MAPS[g.level.map], 2, g.level.chapter, g.level.n, season));
+      const key = `${g.level.map}${g.turned ? "-turned" : ""}-${g.level.n}${seasonal ? `-${season}` : ""}`;
+      if (!bgs.current.has(key)) bgs.current.set(key, drawMap(g.map, 2, g.level.chapter, g.level.n, season));
       return bgs.current.get(key)!;
     };
     if (seasonal) SEASONS.forEach((_, k) => bgOf(k));
@@ -3486,14 +3670,15 @@ export default function ThuDeoGame({
               {BOSS_REWARD.kimanh?.toLocaleString("vi-VN")}.
             </li>
             <li>
-              <b>♾️ Đèo vô tận: Chợ xe</b> (luôn mở): {ENDLESS_END} đợt (thêm Honda Cub, Honda Lead), cứ 10 đợt một trùm, bãi 18 ô, lều 1
-              máu. Qua đợt {SYSTEM_WAVE}: ⚙️ kích hoạt hệ thống mê đi phượt, quay 1 lần nhận ngẫu nhiên +150⛽, 1 máy nhân bản 🔧 (tạo thêm
-              1 bản ★1 của xe bất kỳ, nút trong thẻ xe), 1 xe 4⛽ ★3, mọi xe bắn nhanh +10% tới hết ván, hoặc 1 xe 5⛽ ★2. Qua đợt{" "}
-              {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá trị của nó (giá × số chiếc) × 300, rồi
-              ván kết thúc. Lần đầu có quái chạm lều, 🚜 máy cày chui ra từ lều chạy ngược cả con đường, cán chết mọi quái (kể cả trùm, vẫn
-              tính điểm); chỉ 1 lần mỗi ván. Lều còn máy cày thì có khiên 🛡️ bên cạnh: tới lúc phi đội tới mà khiên còn nguyên thì +100.000
-              điểm. Điểm: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250, trâu 300, xe ben 400,
-              trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim Anh 30.000.
+              <b>♾️ Đèo vô tận: Chợ xe</b> (luôn mở): {ENDLESS_END} đợt (thêm Honda Cub, Honda Lead), cứ 10 đợt một trùm, đợt {ENDLESS_END}{" "}
+              là trùm cuối 📱 Điện thoại, bãi 18 ô, lều 1 máu. Qua đợt {SYSTEM_WAVE}: ⚙️ kích hoạt hệ thống mê đi phượt, quay 1 lần nhận
+              ngẫu nhiên +150⛽, 1 máy nhân bản 🔧 (tạo thêm 1 bản ★1 của xe bất kỳ, nút trong thẻ xe), 1 xe 4⛽ ★3, mọi xe bắn nhanh +10%
+              tới hết ván, hoặc 1 xe 5⛽ ★2. Qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá
+              trị của nó (giá × số chiếc) × 300, rồi ván kết thúc. Lần đầu có quái chạm lều, 🚜 máy cày chui ra từ lều chạy ngược cả con
+              đường, cán chết mọi quái (kể cả trùm, vẫn tính điểm); chỉ 1 lần mỗi ván. Lều còn máy cày thì có khiên 🛡️ bên cạnh: tới lúc phi
+              đội tới mà khiên còn nguyên thì +100.000 điểm. Điểm: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma
+              250, Honda Lead 250, trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000,
+              Khủng long 20.000, Kim Anh 30.000; 🔔 thông báo 50, 📱 Điện thoại 50.000.
             </li>
           </ul>
         </details>
@@ -3809,7 +3994,11 @@ export default function ThuDeoGame({
                 )
               ) : (
                 <p className="text-dim">
-                  {(bikeDamage(infoBike) + (info !== null && g?.zFull(info) ? Z_FULL[infoBike.star ?? 0] : 0)).toLocaleString("vi-VN", {
+                  {(
+                    bikeDamage(infoBike) +
+                    (info !== null && g?.zFull(info) ? Z_FULL[infoBike.star ?? 0] : 0) +
+                    (g && info !== null && !g.onBench(info) ? g.feedOf(infoBike) : 0)
+                  ).toLocaleString("vi-VN", {
                     maximumFractionDigits: 1,
                   })}{" "}
                   sát thương/phát ·{" "}
@@ -3835,7 +4024,7 @@ export default function ThuDeoGame({
                   <b className="text-gold">
                     {" "}
                     · Đã tích +{infoBike.bonus.toLocaleString("vi-VN")}
-                    {Number.isFinite(bonusCap(infoBike)) ? `/${bonusCap(infoBike)}` : ""} sát thương.
+                    {Number.isFinite(bonusCap(infoBike, !level.endless)) ? `/${bonusCap(infoBike, !level.endless)}` : ""} sát thương.
                   </b>
                 )}
               </p>
@@ -4132,7 +4321,7 @@ export default function ThuDeoGame({
       )}
       {/* the shop: its level (tap: the odds), the rides on the field, its five cards */}
       {screen === "play" && g && level.shop && (
-        <div className="w-full space-y-1.5" style={width}>
+        <div className="relative w-full space-y-1.5" style={width}>
           <button onClick={() => setOdds((v) => !v)} className="flex w-full items-center justify-between px-1 text-xs text-dim">
             <span>
               🛒 Chợ cấp <b className="text-gold">{g.shopLv}</b>
@@ -4152,7 +4341,8 @@ export default function ThuDeoGame({
             </span>
           </button>
           {odds && (
-            <div className="rounded-lg bg-surface p-2 text-[10px] leading-snug text-dim ring-1 ring-line">
+            // (over the map's lower part, not pushing the shop off the screen: it scrolls by itself)
+            <div className="absolute inset-x-0 bottom-full z-30 mb-1 max-h-[60dvh] touch-pan-y overflow-y-auto overscroll-contain rounded-lg bg-surface p-2 text-[10px] leading-snug text-dim shadow-[0_-4px_16px_rgba(0,0,0,0.5)] ring-1 ring-line">
               {SHOP_ODDS.map((row, i) => (
                 <p key={i} className={i + 1 === g.shopLv ? "font-bold text-ink" : ""}>
                   Cấp {i + 1}:{" "}
@@ -4266,6 +4456,8 @@ export default function ThuDeoGame({
         <div className="flex w-full max-w-md justify-center gap-1" aria-label="Hàng chờ">
           {g.bench.map((b, k) => {
             const lifted = dragging && drag.current?.from === g.bikes.length + k;
+            // (the last spot feeds the MT-09s while one is on the field: lit green)
+            const feed = k === g.bench.length - 1 && g.feedOn();
             return (
               <div
                 key={k}
@@ -4275,12 +4467,14 @@ export default function ThuDeoGame({
                 }}
                 className={`relative flex h-11 min-w-0 max-w-12 flex-1 flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
                   info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : b?.shop ? "ring-2" : "ring-line"
-                } ${b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
+                } ${feed ? "bg-green-600/35" : b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
                 // (a ride's rim, as on the field: its tier's colour)
                 style={
                   b?.shop && info !== g.bikes.length + k && !dragging
                     ? ({ "--tw-ring-color": TIER_COLOUR[SHOP_TIER[b.lvl - 1] - 1] } as CSSProperties)
-                    : undefined
+                    : feed && info !== g.bikes.length + k && !dragging
+                      ? ({ "--tw-ring-color": "#22c55e" } as CSSProperties)
+                      : undefined
                 }
               >
                 {b ? (
@@ -4309,7 +4503,9 @@ export default function ThuDeoGame({
                     )}
                   </>
                 ) : (
-                  <span className="pointer-events-none mb-3 text-[9px] text-dim">chờ</span>
+                  <span className={`pointer-events-none mb-3 text-[9px] ${feed ? "font-bold text-green-300" : "text-dim"}`}>
+                    {feed ? "nạp" : "chờ"}
+                  </span>
                 )}
               </div>
             );

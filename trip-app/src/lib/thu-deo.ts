@@ -256,10 +256,10 @@ export const SHOP_RIDES: Ride[] = [
   {
     bike: "mt09",
     name: "MT-09",
-    rate: 1,
+    rate: 1 / 1.2,
     range: ALL,
     skill: "Bóng tối",
-    info: "Luôn bắn cả bản đồ, 1 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); mỗi quái hạ gục +5 sát thương vĩnh viễn",
+    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); mỗi quái hạ gục +5 sát thương vĩnh viễn; có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
     bg: "#06b6d4",
     fg: "#0f172a",
   },
@@ -412,7 +412,7 @@ const SHOP_DPS = [
   3.2,
   1.5,
   3,
-  6,
+  125 / SHOP_TUNE.power, // (the MT-09 ★1: 150 a shot, one each 1.2 s)
   8,
 ]; // (the 2 cẳng ★1: 100 a shot)
 /** The Exciter ★1's hops hit this much harder (flat). */
@@ -427,8 +427,15 @@ export const GROW_TIER = 2;
 export const GROW = 0.5;
 export const GROW_CHANCE = 0.4;
 export const GROW_CAP = [30, 80, 160];
-/** The most harm a ride may have grown (GROW_TIER's: GROW_CAP; else no end). */
-export const bonusCap = (b: { lvl: number; star?: number }) => (SHOP_TIER[b.lvl - 1] === GROW_TIER ? GROW_CAP[b.star ?? 0] : Infinity);
+/** …on the story's levels, lower (foes there are far weaker: a 2⛽ team grown to the top would win them all, easily). */
+export const GROW_CAP_STORY = [10, 20, 40];
+/** The most harm a ride may have grown (GROW_TIER's: GROW_CAP, on the story's levels GROW_CAP_STORY; else no end). */
+export const bonusCap = (b: { lvl: number; star?: number }, story = false) =>
+  SHOP_TIER[b.lvl - 1] === GROW_TIER ? (story ? GROW_CAP_STORY : GROW_CAP)[b.star ?? 0] : Infinity;
+/** An MT-09 on the field: the ride on the bench's last spot (lit green) adds this share of its harm to the MT-09's, by the MT-09's stars. */
+export const MT09_FEED = [0.25, 0.5, 1];
+/** …and it shoots this much faster, by the stars of the ride feeding it (on top of a Z1000's boost). */
+export const MT09_FEED_RATE = [1.2, 1.4, 1.6];
 export const MT09_GROW = 5;
 /**
  * How far a shop ride shoots, by its stars: ★1 the roads next to it (each 50 px off), ★2 the ones past them too (150 px), ★3 the
@@ -457,6 +464,8 @@ export const SHOP_POINTS: Record<FoeKind, number> = {
   lead: 250,
   bo: 12000,
   khunglong: 20000,
+  noti: 50,
+  phone: 50000,
 };
 export const SHOP_POINTS_MINI = 500;
 export const SHOP_POINTS_RIDE = 300;
@@ -468,7 +477,8 @@ export const POINTS_MAX = 10_000_000;
 export const Z_BOOST = [1.25, 1.3, 1.35];
 /** What a ride does on the shop road, said as the game plays it (the story's 13 work a little differently there). */
 /** GROW_TIER's rides' rule, said once (on their tier and their cards), not in each one's own words. */
-export const GROW_RULE = "Mỗi phát kết liễu có 40% cộng +0,5 sát thương vĩnh viễn, tối đa +30 / +80 / +160 (★1/★2/★3)";
+export const GROW_RULE =
+  "Mỗi phát kết liễu có 40% cộng +0,5 sát thương vĩnh viễn, tối đa +30 / +80 / +160 (★1/★2/★3) ở Đèo vô tận, +10 / +20 / +40 ở màn chính tuyến";
 const SHOP_INFO: Record<number, string> = {
   1: "Hết mỗi đợt, mỗi Xe lăn trên bãi hồi 1 máu lều (tối đa 3)",
   2: "15% bắn thêm 1 phát",
@@ -543,7 +553,9 @@ export type FoeKind =
   | "khunglong"
   | "den"
   | "chet"
-  | "kimanh";
+  | "kimanh"
+  | "noti"
+  | "phone";
 type FoeSpec = { name: string; icon: string; hp: number; speed: number; reward: number; leak: number; size: number; boss?: boolean };
 export const FOES: Record<FoeKind, FoeSpec> = {
   ga: { name: "Gà", icon: "🐔", hp: 4, speed: 42, reward: 1, leak: 1, size: 18 },
@@ -568,7 +580,16 @@ export const FOES: Record<FoeKind, FoeSpec> = {
   // a cow: charges up the road now and then; a dinosaur: its roar slows the rides near it
   bo: { name: "Con Bò", icon: "🐄", hp: 1500, speed: 22, reward: 50, leak: 10, size: 36, boss: true },
   khunglong: { name: "Khủng long", icon: "🦖", hp: 4000, speed: 18, reward: 50, leak: 10, size: 42, boss: true },
+  // the endless road's last boss (wave ENDLESS_END only): a phone, and the notifications it sends out
+  noti: { name: "Thông báo", icon: "🔔", hp: 2, speed: 84, reward: 1, leak: 1, size: 16 },
+  phone: { name: "Điện thoại", icon: "📱", hp: 9000, speed: 16, reward: 100, leak: 20, size: 52, boss: true },
 };
+/**
+ * The phone (the endless road's last boss): every `noti` s it sends out `notis` notifications (fast, frail: `notiHp` of its
+ * health each); every `scroll` s it hooks `hooked` rides on the field (they stare at it, not shooting, for `hookS` s); once,
+ * under `low` of its health, it plugs in to charge: `chargeS` s it can't be hurt, and it gets `heal` of its health back.
+ */
+export const PHONE = { noti: 6, notis: 4, notiHp: 0.004, scroll: 9, hooked: 2, hookS: 2.5, low: 0.3, chargeS: 3, heal: 0.1 };
 /** MT-15's mark: the foe hit takes MARK.mul the harm for MARK.s s (the extra counted as the MT-15's own). */
 export const MARK = { mul: 1.35, s: 5 };
 /** Rebel 300's armour-piercing shots: the big ones (BIG, and every boss) take PIERCE× the harm, no armour. */
@@ -664,7 +685,7 @@ export const KA = {
 /** A foe just come down the pass can't be hurt for this many s (nor is it aimed at). */
 export const SPAWN_SAFE = 1;
 /** The endless road's last wave: past it, the bombers come (every ride blown up, each paying its rank in kills) and the run is over. */
-export const ENDLESS_END = 299;
+export const ENDLESS_END = 129;
 /** The system ("Hệ thống mê đi phượt"): switched on past this wave of the endless road, its wheel's prizes (one in five each). */
 export const SYSTEM_WAVE = 60;
 export const SYSTEM_PRIZES = ["⛽ +150 xăng", "🧬 Máy nhân bản", "🎁 Xe 4⛽ ★3", "⚡ Bắn nhanh +10%", "🌟 Xe 5⛽ ★2"];
@@ -684,9 +705,9 @@ export const ENDLESS_BOSSES: FoeKind[] = ["cat", "bo", "khunglong", "den", "chet
 /** Who comes as the boss on a wave (the endless road: one every 10 waves, in turn). */
 export function bossOn(level: LevelDef, w: number): FoeKind | undefined {
   if (level.endless) {
-    // (the last wave takes the boss that would come on the next: the road ends there)
-    const bw = w === ENDLESS_END ? w + 1 : w;
-    return bw % 10 === 0 ? ENDLESS_BOSSES[(bw / 10 - 1) % ENDLESS_BOSSES.length] : undefined;
+    // (the last wave: the phone, its own boss)
+    if (w === ENDLESS_END) return "phone";
+    return w % 10 === 0 ? ENDLESS_BOSSES[(w / 10 - 1) % ENDLESS_BOSSES.length] : undefined;
   }
   return w === wavesOf(level) ? level.boss : undefined;
 }
@@ -757,6 +778,14 @@ export const MAPS: Record<MapId, MapDef> = {
   C: makeMap(PATH_B, SLOTS_C, [330, 44], false),
   B2: makeMap(PATH_B, SLOTS_B, [330, 44], true),
 };
+
+/** A map turned half round (180°): its road starting at the other corner, the tent at the opposite one, the spots the same ones. */
+function turnMap(m: MapDef): MapDef {
+  const t = ([x, y]: Pt): Pt => [W - x, H - y];
+  return { ...m, path: m.path.map(t), slots: m.slots.map((s) => ({ ...s, x: W - s.x, y: H - s.y })), tent: t(m.tent), cum: [...m.cum] };
+}
+/** The endless road's map turned round (a new run takes it half the time: the foes come in from the lower right). */
+export const MAP_C_TURNED = turnMap(MAPS.C);
 
 export function posAt(m: MapDef, d: number): Pt {
   const p = m.path;
@@ -1263,6 +1292,8 @@ export type Foe = {
   nap: number;
   sleep: number;
   armourOff: number;
+  /** The phone: charging till then (can't be hurt: see PHONE). */
+  charge?: number;
   /** A small boss (Kim Anh's helpers): a fraction of the health, and of the harm. */
   mini?: boolean;
   /** Kim Anh: her phase (1-3), hidden till, her timers. */
@@ -1331,6 +1362,8 @@ export type Snapshot = {
     gifts?: number | [number, number][];
     dear?: number | null;
     mower?: boolean;
+    /** The endless road's map turned round (see MAP_C_TURNED). */
+    turned?: boolean;
     /** Presses paid toward the next level (see SHOP_UP_STEPS). */
     upStep?: number;
     /** The system: its wheel spun (`done`) or waiting (`due`), the cloners left, the rides' rate buff. */
@@ -1404,10 +1437,17 @@ export class Game {
   /** Shots in flight: their harm, when they land. */
   private pending: { at: number; run: () => void }[] = [];
   private seq = 0;
+  /** The endless road's map turned round this run (see MAP_C_TURNED). */
+  turned = false;
 
   constructor(level: LevelDef, rng: () => number = Math.random, snap?: Snapshot) {
     this.level = level;
     this.map = MAPS[level.map];
+    // the endless road: a new run, its map turned round half the time (a run kept, as it was)
+    if (level.endless) {
+      this.turned = snap ? !!snap.shop?.turned : rng() < 0.5;
+      if (this.turned) this.map = MAP_C_TURNED;
+    }
     this.hp = this.maxHp = level.tent ?? TENT_HP;
     this.rng = rng;
     this.bikes = Array(this.map.slots.length).fill(null);
@@ -1488,6 +1528,20 @@ export class Game {
   waveDone() {
     const all = this.total[this.wave];
     return all ? Math.min(1, Math.max(0, (all - (this.left[this.wave] ?? 0)) / all)) : null;
+  }
+  /** The bench's last spot feeds the MT-09s (shop road) while one is on the field: is it lit? */
+  feedOn() {
+    return this.bikes.some((b) => b?.shop && b.lvl === LV.mt09);
+  }
+  /** The harm the ride on the feeding spot adds to an MT-09's shots (see MT09_FEED). */
+  feedOf(b: Bike) {
+    const f = this.bench[this.bench.length - 1];
+    return b.shop && b.lvl === LV.mt09 && f ? MT09_FEED[b.star ?? 0] * bikeDamage(f) : 0;
+  }
+  /** How much faster an MT-09 shoots for the ride feeding it (see MT09_FEED_RATE). */
+  feedRate(b: Bike) {
+    const f = this.bench[this.bench.length - 1];
+    return b.shop && b.lvl === LV.mt09 && f ? MT09_FEED_RATE[f.star ?? 0] : 1;
   }
   /** Rides on the field now, and how many may be. */
   fieldCount() {
@@ -1643,7 +1697,7 @@ export class Game {
             bonus += this.at(i)!.bonus ?? 0;
             this.put(i, null);
           }
-          if (bonus) k.bonus = Math.min(bonusCap({ lvl, star: star + 1 }), bonus);
+          if (bonus) k.bonus = Math.min(bonusCap({ lvl, star: star + 1 }, !this.level.endless), bonus);
           if (xtra) extra = undefined;
           k.star = star + 1;
           k.spent = spent;
@@ -1770,6 +1824,7 @@ export class Game {
               sys: { due: this.sysDue, done: this.sysDone, cloners: this.cloners, buff: this.rateBuff },
               dear: this.dear,
               mower: this.mowerUsed,
+              turned: this.turned,
               upStep: this.upStep,
             },
           }
@@ -2219,7 +2274,7 @@ export class Game {
     const by = this.by;
     if (by?.shop) {
       const grow = SHOP_TIER[by.lvl - 1] === GROW_TIER ? (this.rng() < GROW_CHANCE ? GROW : 0) : by.lvl === LV.mt09 ? MT09_GROW : 0;
-      if (grow) by.bonus = Math.min(bonusCap(by), (by.bonus ?? 0) + grow);
+      if (grow) by.bonus = Math.min(bonusCap(by, !this.level.endless), (by.bonus ?? 0) + grow);
     }
     this.score += this.level.shop ? (f.mini ? SHOP_POINTS_MINI : SHOP_POINTS[f.kind]) : FOES[f.kind].boss && !f.mini ? 10 : 1;
     if (this.level.shop) {
@@ -2441,6 +2496,38 @@ export class Game {
           f.hop = 0;
           f.d += 60;
           this.fx.push({ k: "text", x: f.x, y: f.y - 30, text: "Ùm bò!", c: "#fde68a", until: t + 0.8, from: t });
+        }
+      }
+      // the phone: notifications sent out, rides hooked on it, and once, low, it charges
+      if (f.kind === "phone" && !f.mini && f.stun <= t) {
+        f.hop += dt;
+        f.nap += dt;
+        if (f.hop >= PHONE.noti) {
+          f.hop = 0;
+          for (let k = 0; k < PHONE.notis; k++) this.spawn("noti", f.w, Math.max(0, f.d - 12 - k * 16), f.max * PHONE.notiHp);
+          this.left[f.w] += PHONE.notis;
+          this.total[f.w] = (this.total[f.w] ?? 0) + PHONE.notis;
+          this.fx.push({ k: "text", x: f.x, y: f.y - 36, text: "🔔 Ting ting!", c: "#fde68a", until: t + 0.9, from: t });
+        }
+        if (f.nap >= PHONE.scroll) {
+          f.nap = 0;
+          const on = this.bikes.flatMap((b, j) => (b && !b.ghost ? [j] : []));
+          for (let k = 0; k < PHONE.hooked && on.length; k++) {
+            const j = on.splice(Math.floor(this.rng() * on.length), 1)[0];
+            this.bikes[j]!.dazed = Math.max(this.bikes[j]!.dazed ?? 0, t + PHONE.hookS);
+            const sl = this.map.slots[j];
+            this.fx.push({ k: "text", x: sl.x, y: sl.y - 24, text: "📱 lướt mạng…", c: "#93c5fd", until: t + PHONE.hookS, from: t });
+          }
+          this.say("📱 Điện thoại rung: 2 xe mải lướt mạng, quên bắn!");
+          this.sound("doom");
+        }
+        if (!f.split && f.hp <= f.max * PHONE.low) {
+          f.split = true;
+          f.safe = t + PHONE.chargeS;
+          f.charge = t + PHONE.chargeS;
+          f.hp = Math.min(f.max, f.hp + f.max * PHONE.heal);
+          this.say("🔋 Điện thoại cắm sạc: không bắn được 3 giây, hồi 10% pin!");
+          this.sound("boss");
         }
       }
       // the dinosaur: a roar every 8 s, the rides near it (150) shooting at half speed for 3 s
@@ -2744,7 +2831,7 @@ export class Game {
         if (o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1)
           zBoost = Math.max(zBoost, o.shop ? Z_BOOST[o.star ?? 0] : 1.25);
       });
-      rate *= zBoost * this.rateBuff * (zFull ? this.zRate(i) : 1);
+      rate *= zBoost * this.rateBuff * (zFull ? this.zRate(i) : 1) * this.feedRate(b);
       if (this.light === "green") rate *= 2;
       if ((b.slowed ?? 0) > t) rate *= 0.5;
       b.cd -= dt * rate;
@@ -2761,7 +2848,7 @@ export class Game {
         return;
       }
       b.cd += 1;
-      const dmg = bikeDamage(b) + (zFull ? Z_FULL[b.star ?? 0] : 0);
+      const dmg = bikeDamage(b) + (zFull ? Z_FULL[b.star ?? 0] : 0) + this.feedOf(b);
       const face = b.face ?? UP;
       const ox = s.x + Math.cos(face) * 13;
       const oy = s.y - 3 + Math.sin(face) * 13;
