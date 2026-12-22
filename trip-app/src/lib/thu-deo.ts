@@ -259,7 +259,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 1 / 1.2,
     range: ALL,
     skill: "Bóng tối",
-    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); mỗi quái hạ gục +6 sát thương vĩnh viễn, cứ 300 sát thương đã tích thì mỗi phát thêm 0,2% kết liễu ngay quái trúng đạn (trừ trùm); có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
+    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); luôn vượt đèn đỏ (Đèn Đỏ bật đỏ vẫn bắn); mỗi quái hạ gục +6 sát thương vĩnh viễn, cứ 300 sát thương đã tích thì mỗi phát thêm 0,2% kết liễu ngay quái trúng đạn (trừ trùm); có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
     bg: "#06b6d4",
     fg: "#0f172a",
   },
@@ -319,13 +319,10 @@ export const SHOP_TIER = [1, 1, 1, 2, 2, 2, 2, 3, 4, 4, 4, 5, 5, 1, 1, 1, 2, 3, 
 export const SHOP_POOL = [22, 19, 18, 12, 9];
 /** The 2 cẳng's copies (nine: a tractor's worth). */
 const POOL_TOP = 9;
-/** …and the Exciter one more than the rest of its tier (a ★2 is hard to carry past wave 70: an easier ★3). */
-const POOL_EXCITER = 10;
-/** The copies of ride `lvl` there are, all told. */
 /** …the MT-09's, 9 (one ★3 at most). */
 const POOL_MT09 = 9;
-export const poolOf = (lvl: number) =>
-  lvl === TOP ? POOL_TOP : lvl === LV.exciter ? POOL_EXCITER : lvl === LV.mt09 ? POOL_MT09 : SHOP_POOL[SHOP_TIER[lvl - 1] - 1];
+/** The copies of ride `lvl` there are, all told. */
+export const poolOf = (lvl: number) => (lvl === TOP ? POOL_TOP : lvl === LV.mt09 ? POOL_MT09 : SHOP_POOL[SHOP_TIER[lvl - 1] - 1]);
 /** By the shop's level: how likely each card is of tier 1…5 (%). */
 export const SHOP_ODDS = [
   [100, 0, 0, 0, 0],
@@ -2703,7 +2700,8 @@ export class Game {
         const d = turnTo(face, b.aim ?? UP);
         b.face = face + Math.sign(d) * Math.min(Math.abs(d), TURN * dt);
       }
-      if (b.lock > 0 || b.ghost || (b.dazed ?? 0) > t || red) return;
+      // (the MT-09 runs the red light: it shoots on)
+      if (b.lock > 0 || b.ghost || (b.dazed ?? 0) > t || (red && !(b.shop && b.lvl === LV.mt09))) return;
       // the skills on a timer
       // (the shop road: Rebel 300 dazes no more, Harley 48 waits 7 s)
       if ((b.lvl === 7 && !b.shop && b.sk >= 6) || (b.lvl === 10 && b.sk >= (b.shop ? 7 : 5))) {

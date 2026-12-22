@@ -150,7 +150,7 @@ const FOE_INFO: [FoeKind, string][] = [
   ["cat", "trùm màn 5: nhảy cóc, thỉnh thoảng nằm ngủ giữa đường (miễn sát thương, chặn quái phía sau). Bị choáng thì không nhảy được."],
   ["bo", "trùm ở Chợ xe: cứ 6 giây húc lao lên một đoạn đường. Bị choáng thì không húc được."],
   ["khunglong", "trùm ở Chợ xe: cứ 8 giây gầm, xe trong vòng gần nó bắn chậm một nửa trong 3 giây. Bị choáng thì không gầm được."],
-  ["den", "trùm màn 10: đèn đỏ thì cả bãi xe dừng bắn, đèn xanh thì bắn nhanh gấp đôi."],
+  ["den", "trùm màn 10: đèn đỏ thì cả bãi xe dừng bắn (trừ MT-09 luôn vượt đèn), đèn xanh thì bắn nhanh gấp đôi."],
   ["chet", "trùm màn 15: khoá lần lượt từng xe, mỗi xe đứng im 2 giây. Còn nửa máu thì tách ra 3 hồn ma 👻."],
   [
     "kimanh",
@@ -3670,8 +3670,8 @@ export default function ThuDeoGame({
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
               thứ 9 nhấp nháy ★3!; xe đã ★3 thì chợ ra ít đi một nửa); xe ★3 loại 1–4⛽ mạnh thêm 5% / 10% / 15% / 20%. Tầm bắn: ★1 tới
               đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ và MT-09 luôn cả bản đồ; Harley 48 và R 1250 GS: ★1 đã qua 2 đường, ★2 cả
-              bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc, riêng Exciter 10; MT-09 cũng chỉ 9); 2 cẳng ★3 hoá 🚜 Máy cày (🏆
-              Thành tựu nông dân).
+              bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc; MT-09 cũng chỉ 9); 2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông
+              dân).
             </li>
             <li>
               Bấm ⏫ Chợ để lên 1 cấp (lên cấp 7 phải bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn
