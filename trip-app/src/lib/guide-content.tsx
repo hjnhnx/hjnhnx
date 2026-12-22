@@ -504,7 +504,7 @@ export const MEMBER: Section[] = [
             sát ô, 2 sao qua 2 con đường, 3 sao cả bản đồ (xe 5 xăng và MT-09 luôn cả bản đồ; Harley 48 và R 1250 GS: 1 sao đã qua 2 con
             đường, 2 sao cả bản đồ). Kho có giới hạn số chiếc mỗi xe (22, 19, 18, 12, 9 theo bậc; riêng Exciter 10 chiếc); 2 cẳng 3 sao hoá{" "}
             <B>Máy cày</B> (thành tựu nông dân): cứ 0,7 giây phóng 1 tên lửa nhỏ, quả thứ 20 dọn sân. Bấm nâng chợ là lên 1 cấp (8, 16, 32,
-            48, 80, 105, 200, 350 xăng; lên cấp 8 phải bấm 4 lần, lên cấp 9 bấm 5 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5
+            48, 80, 105, 200, 348 xăng; lên cấp 8 phải bấm 5 lần, lên cấp 9 bấm 6 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5
             xăng chỉ ra từ cấp 8: 1%, cấp 9: 3%) và bãi chứa thêm xe. Xăng có khi qua đợt (6, tăng dần tới 15, cộng lãi mỗi 10 xăng đang giữ
             được thêm 1, tối đa 10), hạ trùm (+5) và can 🛢️ trên đường (+1); bán xe hoàn đủ tiền. Hàng chờ 8 ô, xe ở hàng chờ không đánh.
             Kéo xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 xem
