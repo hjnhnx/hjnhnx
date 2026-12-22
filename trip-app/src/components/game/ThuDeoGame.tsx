@@ -16,7 +16,6 @@ import {
   ARMOUR,
   BOSS_REWARD,
   CHAPTERS,
-  DOOM,
   type FoeKind,
   LIGHT,
   SHOP,
@@ -29,10 +28,13 @@ import {
   SYSTEM_WAVE,
   SHOP_RIDES,
   rideInfo,
+  GROW_RULE,
+  GROW_TIER,
   bonusCap,
   ALL_LVLS,
   infoOf,
   Z_FULL,
+  FAR,
   skillOf,
   bikeDamage,
   bikeRate,
@@ -134,15 +136,16 @@ const FOE_INFO: [FoeKind, string][] = [
   ["suong", `tàng hình: chỉ bắn được khi tới gần xe, hoặc khi nằm trong tầm đèn pha của R 1250 GS.`],
   ["xeben", `có giáp 🛡️: mỗi phát trừ ${ARMOUR.toLocaleString("vi-VN")} sát thương. Harley 48 nẹt pô phá giáp 4 giây.`],
   ["gio", "quái ở gần nó chạy nhanh thêm 40%."],
+  ["cub", "chỉ có ở Chợ xe: chạy rất nhanh, mỗi lần tới 3 chiếc nối đuôi nhau, máu yếu."],
+  ["lead", "chỉ có ở Chợ xe: máu khá trâu, chạy chậm, xe Rebel 300 bắn xuyên giáp đau gấp đôi."],
   ["cat", "trùm màn 5: nhảy cóc, thỉnh thoảng nằm ngủ giữa đường (miễn sát thương, chặn quái phía sau). Bị choáng thì không nhảy được."],
+  ["bo", "trùm ở Chợ xe: cứ 6 giây húc lao lên một đoạn đường. Bị choáng thì không húc được."],
+  ["khunglong", "trùm ở Chợ xe: cứ 8 giây gầm, xe trong vòng gần nó bắn chậm một nửa trong 3 giây. Bị choáng thì không gầm được."],
   [
     "den",
     `trùm màn 10: đèn đỏ thì cả bãi xe dừng bắn (bấm Vượt đèn thì vẫn bắn, mất ${LIGHT.runCost} xăng mỗi giây), đèn xanh thì bắn nhanh gấp đôi.`,
   ],
-  [
-    "chet",
-    `trùm màn 15: đánh dấu 💀 một xe (chỉ xe từ Rebel 300 trở xuống), ${DOOM} giây sau xe đó hoá ma tới hết đợt, trừ khi đem ghép hoặc bán. Còn nửa máu thì tách ra 3 hồn ma 👻.`,
-  ],
+  ["chet", "trùm màn 15: khoá lần lượt từng xe, mỗi xe đứng im 2 giây. Còn nửa máu thì tách ra 3 hồn ma 👻."],
   [
     "kimanh",
     "trùm cuối màn 20, ba giai đoạn: gọi mèo, đèn đỏ, thần chết bản nhỏ tới phá; dỗi thì tàng hình (chỉ xe GS soi thấy) và đấm choáng xe gần nhất; lên xe thì chạy nhanh gấp đôi, không bị bắn liên tục là uống trà sữa hồi máu.",
@@ -412,14 +415,233 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** Each chapter's land: its colours, and what grows on it. */
-const LANDS: Record<number, { top: string; bottom: string; road: string; deco: "pine" | "terrace" | "rock" | "forest" }> = {
-  1: { top: "#1e3b2c", bottom: "#2f5a3b", road: "#6b5844", deco: "pine" },
-  2: { top: "#244238", bottom: "#46714a", road: "#74624b", deco: "terrace" },
-  3: { top: "#34393f", bottom: "#4f5a52", road: "#6f6658", deco: "rock" },
-  4: { top: "#3b2f2a", bottom: "#5b4a3a", road: "#6b5844", deco: "pine" },
+const LANDS: Record<number, { top: string; bottom: string; road: string }> = {
+  1: { top: "#1e3b2c", bottom: "#2f5a3b", road: "#6b5844" },
+  2: { top: "#244238", bottom: "#46714a", road: "#74624b" },
+  3: { top: "#34393f", bottom: "#4f5a52", road: "#6f6658" },
+  4: { top: "#3b2f2a", bottom: "#5b4a3a", road: "#6b5844" },
 };
 /** The endless road's own land: a forest, thick with trees (it is looked at for a long time). */
-const FOREST = { top: "#1f3527", bottom: "#355a35", road: "#6b5844", deco: "forest" as const };
+const FOREST = { top: "#1f3527", bottom: "#355a35", road: "#6b5844" };
+
+/** What stands round the road. */
+type ThingKind =
+  | "tree"
+  | "pine"
+  | "bush"
+  | "rock"
+  | "karst"
+  | "house"
+  | "stilt"
+  | "stone"
+  | "bamboo"
+  | "palm"
+  | "peach"
+  | "plum"
+  | "tea"
+  | "lamp"
+  | "corn";
+/**
+ * A level's land, by the place it is: what stands there (kinds, by weight; `n` of them), the little flowers in the grass,
+ * rice or tea terraces, water (a river across, or a lake) and clouds low over the passes.
+ */
+type Scene = { things: [ThingKind, number][]; n: number; dots?: string[]; terrace?: boolean; water?: "river" | "lake"; clouds?: number };
+const SCENES: Record<number, Scene> = {
+  1: {
+    things: [
+      ["house", 4],
+      ["tree", 4],
+      ["lamp", 1.5],
+      ["bush", 1.5],
+    ],
+    n: 80,
+  }, // Rời Hà Nội
+  2: {
+    things: [
+      ["tree", 5],
+      ["lamp", 2],
+      ["bush", 2],
+      ["house", 1],
+    ],
+    n: 70,
+    terrace: true,
+  }, // Đại lộ Thăng Long
+  3: {
+    things: [
+      ["pine", 4.5],
+      ["tree", 2.5],
+      ["rock", 2],
+      ["bush", 1],
+    ],
+    n: 120,
+  }, // Dốc Cun
+  4: {
+    things: [
+      ["pine", 5],
+      ["rock", 3],
+      ["bush", 2],
+    ],
+    n: 110,
+    clouds: 4,
+  }, // Đèo Thung Khe
+  5: {
+    things: [
+      ["stilt", 2],
+      ["palm", 2.5],
+      ["bamboo", 2],
+      ["tree", 2],
+      ["bush", 1.5],
+    ],
+    n: 80,
+    terrace: true,
+  }, // Mai Châu
+  6: {
+    things: [
+      ["plum", 3.5],
+      ["tea", 3.5],
+      ["tree", 1.5],
+      ["pine", 1.5],
+    ],
+    n: 100,
+    dots: ["#f8fafc", "#fef9c3"],
+  }, // Mộc Châu
+  7: {
+    things: [
+      ["tea", 7],
+      ["tree", 1.5],
+      ["plum", 1.5],
+    ],
+    n: 150,
+    terrace: true,
+  }, // Đồi chè trái tim
+  8: {
+    things: [
+      ["pine", 5],
+      ["tree", 2.5],
+      ["rock", 2.5],
+    ],
+    n: 120,
+  }, // Bắc Yên
+  9: {
+    things: [
+      ["pine", 5.5],
+      ["rock", 2.5],
+      ["bush", 2],
+    ],
+    n: 110,
+    clouds: 6,
+  }, // Đường lên Tà Xùa
+  10: {
+    things: [
+      ["rock", 5],
+      ["bush", 3],
+      ["pine", 2],
+    ],
+    n: 80,
+    clouds: 8,
+  }, // Sống lưng khủng long
+  11: {
+    things: [
+      ["karst", 4],
+      ["corn", 3],
+      ["rock", 2],
+      ["pine", 1],
+    ],
+    n: 100,
+  }, // Dốc Bắc Sum
+  12: {
+    things: [
+      ["karst", 4.5],
+      ["pine", 3.5],
+      ["corn", 2],
+    ],
+    n: 100,
+    clouds: 3,
+  }, // Cổng trời Quản Bạ
+  13: {
+    things: [
+      ["pine", 7],
+      ["karst", 2],
+      ["rock", 1],
+    ],
+    n: 140,
+  }, // Yên Minh
+  14: {
+    things: [
+      ["stone", 3.5],
+      ["karst", 3],
+      ["tree", 2],
+      ["corn", 1.5],
+    ],
+    n: 90,
+    dots: ["#f9a8d4", "#e879f9", "#fbcfe8"],
+  }, // Đồng Văn: tam giác mạch
+  15: {
+    things: [
+      ["karst", 7],
+      ["rock", 3],
+    ],
+    n: 100,
+    water: "river",
+  }, // Mã Pí Lèng: sông Nho Quế
+  16: {
+    things: [
+      ["tree", 5],
+      ["bamboo", 3],
+      ["bush", 2],
+    ],
+    n: 140,
+  }, // Vị Xuyên
+  17: {
+    things: [
+      ["bamboo", 3.5],
+      ["palm", 2.5],
+      ["tree", 2.5],
+      ["stilt", 1.5],
+    ],
+    n: 100,
+    terrace: true,
+  }, // Tuyên Quang
+  18: {
+    things: [
+      ["tree", 4.5],
+      ["pine", 3.5],
+      ["rock", 2],
+    ],
+    n: 140,
+  }, // Đèo Khế
+  19: {
+    things: [
+      ["peach", 4.5],
+      ["house", 2.5],
+      ["lamp", 1.5],
+      ["tree", 1.5],
+    ],
+    n: 90,
+    water: "river",
+    dots: ["#f9a8d4", "#fda4af"],
+  }, // Cầu Nhật Tân
+  20: {
+    things: [
+      ["tree", 4],
+      ["house", 2.5],
+      ["lamp", 2],
+      ["peach", 1.5],
+    ],
+    n: 80,
+    water: "lake",
+  }, // Hồ Tây
+};
+/** The endless road's forest. */
+const FOREST_SCENE: Scene = {
+  things: [
+    ["tree", 38],
+    ["pine", 32],
+    ["bush", 20],
+    ["rock", 10],
+  ],
+  n: 220,
+};
 
 /** A small gold star (centred at x, y), outlined. */
 function starShape(ctx: CanvasRenderingContext2D, x: number, y: number, R: number, r: number) {
@@ -446,7 +668,7 @@ const xmas = () => {
 };
 
 /**
- * The sky over the endless road: now and then (every 4–9 s) a little plane, or a flock of birds, across it; moved
+ * The sky over the road (every level's): now and then (every 4–9 s) a little plane, or a flock of birds, across it; moved
  * by `dt` (real s: 0 while paused) and drawn over everything, each with its shadow on the ground below.
  */
 function flyBy(ctx: CanvasRenderingContext2D, sky: { list: Flyer[]; next: number }, now: number, dt: number) {
@@ -689,31 +911,302 @@ function drawBirdTop(ctx: CanvasRenderingContext2D, t: number, shadow: boolean) 
   ctx.fill();
 }
 
+/** One thing that stands, drawn at (0, 0) (its foot), its shadow first. */
+function drawThing(ctx: CanvasRenderingContext2D, k: ThingKind) {
+  const tall =
+    k === "tree" || k === "peach" || k === "plum" || k === "palm" || k === "karst" || k === "house" || k === "stilt" || k === "stone";
+  ctx.fillStyle = "rgba(0,0,0,0.25)"; // the shadow, to the lower right
+  ctx.beginPath();
+  ctx.ellipse(3, 2, tall ? 10 : k === "pine" ? 7 : 6, tall ? 4.5 : 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const blobs = (list: readonly (readonly [number, number, number, string])[]) => {
+    for (const [cx, cy, r, c] of list) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  const roof = (w: number, h: number, wall: string, tile: string, ridge: string) => {
+    ctx.fillStyle = wall;
+    ctx.fillRect(-w, -h, w * 2, h);
+    ctx.fillStyle = tile;
+    ctx.beginPath();
+    ctx.moveTo(-w - 2, -h);
+    ctx.lineTo(-w + 3, -h - 7);
+    ctx.lineTo(w - 3, -h - 7);
+    ctx.lineTo(w + 2, -h);
+    ctx.fill();
+    ctx.fillStyle = ridge;
+    ctx.fillRect(-w + 3, -h - 8, w * 2 - 6, 1.5);
+  };
+  if (k === "tree") {
+    ctx.fillStyle = "#4a3222";
+    ctx.fillRect(-1.5, -4, 3, 5);
+    blobs([
+      [0, -10, 9, "#166534"],
+      [-5, -7, 6, "#15803d"],
+      [5, -7, 6, "#15803d"],
+      [-2, -13, 4.5, "#22c55e"],
+    ]);
+  } else if (k === "peach" || k === "plum") {
+    // a tree in blossom: Nhật Tân's peach (pink), Mộc Châu's plum (white)
+    const [a, b, c] = k === "peach" ? ["#db2777", "#f472b6", "#fbcfe8"] : ["#d6d3d1", "#f5f5f4", "#ffffff"];
+    ctx.strokeStyle = "#4a3222";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 1);
+    ctx.lineTo(0, -6);
+    ctx.lineTo(-4, -10);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4, -11);
+    ctx.stroke();
+    blobs([
+      [0, -10, 7.5, a],
+      [-5, -8, 5, b],
+      [5, -9, 5, b],
+      [-1, -13, 4, c],
+      [3, -6, 2.5, c],
+    ]);
+  } else if (k === "pine") {
+    ctx.fillStyle = "#3f2a1d";
+    ctx.fillRect(-1, -2, 2, 3);
+    for (const [w, top, c] of [
+      [7, -9, "#14532d"],
+      [5.5, -13, "#166534"],
+      [4, -16.5, "#1d7a3e"],
+    ] as const) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(0, top - 5);
+      ctx.lineTo(-w, top + 6);
+      ctx.lineTo(w, top + 6);
+      ctx.fill();
+    }
+  } else if (k === "bush" || k === "tea") {
+    // a bush (with berries), or a round, clipped tea bush
+    blobs(
+      k === "tea"
+        ? [
+            [0, -3, 5, "#15803d"],
+            [-1.5, -4.5, 2.5, "#4ade80"],
+          ]
+        : [
+            [-3, -3, 3.5, "#166534"],
+            [3, -3, 3.5, "#166534"],
+            [0, -3, 4.5, "#166534"],
+          ],
+    );
+    if (k === "bush") {
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(-2, -5, 1.2, 1.2);
+      ctx.fillRect(2, -3, 1.2, 1.2);
+    }
+  } else if (k === "rock") {
+    ctx.fillStyle = "#78716c";
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 5, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#a8a29e";
+    ctx.beginPath();
+    ctx.ellipse(-1, -3, 2.5, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (k === "karst") {
+    // a grey limestone peak, green in its cracks
+    ctx.fillStyle = "#57534e";
+    ctx.beginPath();
+    ctx.moveTo(-9, 2);
+    ctx.quadraticCurveTo(-8, -9, -2, -18);
+    ctx.quadraticCurveTo(1, -20, 3, -15);
+    ctx.quadraticCurveTo(8, -8, 9, 2);
+    ctx.fill();
+    ctx.fillStyle = "#a8a29e";
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.quadraticCurveTo(-5, -9, -1, -16);
+    ctx.quadraticCurveTo(-1, -6, 0, 0);
+    ctx.fill();
+    blobs([
+      [4, -8, 2, "#3f6212"],
+      [-4, -4, 1.8, "#4d7c0f"],
+      [1, -14, 1.4, "#4d7c0f"],
+    ]);
+  } else if (k === "house") {
+    roof(7, 8, "#f5f5f4", "#b45309", "#7c2d12"); // a town house, its tiled roof
+    ctx.fillStyle = "#60a5fa";
+    ctx.fillRect(-4, -6, 2.5, 2.5);
+    ctx.fillRect(1.5, -6, 2.5, 2.5);
+  } else if (k === "stone") {
+    roof(7, 7, "#a8a29e", "#44403c", "#1c1917"); // Đồng Văn: stone walls, dark yin-yang tiles
+    ctx.fillStyle = "#292524";
+    ctx.fillRect(-1.5, -5, 3, 5);
+  } else if (k === "stilt") {
+    // a stilt house: its posts, the floor, the thatch
+    ctx.fillStyle = "#713f12";
+    for (const x of [-6, -2, 2, 6]) ctx.fillRect(x - 0.6, -4, 1.2, 5);
+    ctx.fillStyle = "#a16207";
+    ctx.fillRect(-8, -8, 16, 4);
+    ctx.fillStyle = "#ca8a04";
+    ctx.beginPath();
+    ctx.moveTo(-10, -8);
+    ctx.lineTo(-4, -16);
+    ctx.lineTo(4, -16);
+    ctx.lineTo(10, -8);
+    ctx.fill();
+  } else if (k === "bamboo") {
+    // a clump of bamboo: thin canes, leaves at the top
+    ctx.strokeStyle = "#65a30d";
+    ctx.lineWidth = 1.2;
+    for (const [x, h, lean] of [
+      [-3, 18, -3],
+      [-1, 21, -1],
+      [1, 20, 1.5],
+      [3, 17, 3],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(x, 1);
+      ctx.quadraticCurveTo(x, -h / 2, x + lean, -h);
+      ctx.stroke();
+      ctx.fillStyle = "#4d7c0f";
+      ctx.beginPath();
+      ctx.ellipse(x + lean, -h, 3.5, 1.4, lean / 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (k === "palm") {
+    // a palm (an areca, a coconut): a thin trunk, its fronds spread round the top
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 1);
+    ctx.quadraticCurveTo(2, -8, 1, -16);
+    ctx.stroke();
+    ctx.strokeStyle = "#16a34a";
+    ctx.lineWidth = 2;
+    for (let a = 0; a < 7; a++) {
+      const ang = (a / 7) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(1, -16);
+      ctx.quadraticCurveTo(1 + Math.cos(ang) * 5, -19 + Math.sin(ang) * 3, 1 + Math.cos(ang) * 9, -15 + Math.sin(ang) * 5);
+      ctx.stroke();
+    }
+  } else if (k === "lamp") {
+    // a street lamp, lit
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(-0.8, -16, 1.6, 17);
+    ctx.fillRect(-0.8, -16, 5, 1.4);
+    const glow = ctx.createRadialGradient(4, -14, 0, 4, -14, 7);
+    glow.addColorStop(0, "rgba(254,240,138,0.9)");
+    glow.addColorStop(1, "rgba(254,240,138,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(4, -14, 7, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // corn on the hillside: green stalks, a yellow cob
+    ctx.strokeStyle = "#65a30d";
+    ctx.lineWidth = 1.2;
+    for (const x of [-3, 0, 3]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 1);
+      ctx.lineTo(x, -9);
+      ctx.moveTo(x, -5);
+      ctx.lineTo(x + 3, -8);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(0.5, -7, 1.6, 3);
+  }
+}
+
 /**
- * A forest round the road (the endless road's land): grass tufts and flowers, rocks, bushes, then trees, round ones
- * and pines, each with a shadow, back to front; none on the road or the parking spots.
+ * The land round the road, by its scene: water first (under the road: a bridge), terraces, the grass (lighter patches,
+ * tufts, little flowers), then what stands (placed, then drawn from the back, the top, to the front), clouds over it
+ * all; nothing on the road, the parking spots or the water.
  */
-function drawForest(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number) {
+function drawScene(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number, sc: Scene, ground: CanvasGradient) {
   const pts: [number, number][] = [];
   for (let d = 0; d <= m.len; d += 8) pts.push(posAt(m, d));
-  const clear = (x: number, y: number, r: number) =>
-    !pts.some(([px, py]) => Math.hypot(px - x, py - y) < 17 + r) &&
-    !m.slots.some((s) => Math.abs(s.x - x) < 25 + r && Math.abs(s.y - y) < 22 + r);
-  // the ground: patches of lighter grass, tufts, little flowers
-  for (let i = 0; i < 40; i++) {
-    ctx.fillStyle = "rgba(132,204,22,0.07)";
-    ctx.beginPath();
-    ctx.ellipse(rnd() * W, rnd() * H, 18 + rnd() * 26, 8 + rnd() * 12, rnd() * 3, 0, Math.PI * 2);
+  // the water: a river across (a chain of ellipses), or a lake
+  const pools: [number, number, number, number][] = [];
+  if (sc.water === "river") {
+    const y0 = H * (0.3 + rnd() * 0.4);
+    for (let x = -20; x <= W + 20; x += 14) pools.push([x, y0 + Math.sin(x / 50) * 26, 16, 13]);
+  } else if (sc.water === "lake") {
+    const [lx, ly] = [W * (0.3 + rnd() * 0.4), H * (0.3 + rnd() * 0.4)];
+    for (let i = 0; i < 5; i++) pools.push([lx + (rnd() - 0.5) * 110, ly + (rnd() - 0.5) * 90, 36 + rnd() * 20, 26 + rnd() * 14]);
+  }
+  const wet = (x: number, y: number, r: number) =>
+    pools.some(([px, py, rx, ry]) => ((x - px) / (rx + r)) ** 2 + ((y - py) / (ry + r)) ** 2 < 1);
+  for (const [c, grow] of [
+    ["#1e3a5f", 3],
+    ["#2563eb", 0],
+  ] as const) {
+    ctx.fillStyle = c;
+    for (const [px, py, rx, ry] of pools) {
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx + grow, ry + grow, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // a parking spot in the water stands on a little landing of its own, a bank round it
+  for (const sl of m.slots) {
+    if (!wet(sl.x, sl.y, 30)) continue;
+    roundRect(ctx, sl.x - 29, sl.y - 26, 58, 52, 12);
+    ctx.fillStyle = "#1e3a5f";
+    ctx.fill();
+    roundRect(ctx, sl.x - 27, sl.y - 24, 54, 48, 11);
+    ctx.fillStyle = ground;
     ctx.fill();
   }
-  for (let i = 0; i < 160; i++) {
+  const pad = (x: number, y: number) => m.slots.some((sl) => Math.abs(sl.x - x) < 31 && Math.abs(sl.y - y) < 28);
+  if (pools.length) {
+    ctx.strokeStyle = "rgba(191,219,254,0.35)"; // ripples
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 40; i++) {
+      const x = rnd() * W;
+      const y = rnd() * H;
+      if (!wet(x, y, -6) || pad(x, y)) continue;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y);
+      ctx.quadraticCurveTo(x, y - 2, x + 4, y);
+      ctx.stroke();
+    }
+  }
+  const clear = (x: number, y: number, r: number) =>
+    !pts.some(([px, py]) => Math.hypot(px - x, py - y) < 17 + r) &&
+    !m.slots.some((s) => Math.abs(s.x - x) < 25 + r && Math.abs(s.y - y) < 22 + r) &&
+    !wet(x, y, r + 2);
+  if (sc.terrace) {
+    // rice terraces and tea rows: soft curved lines
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 26; i++) {
+      const y = (i / 26) * H + rnd() * 8;
+      ctx.strokeStyle = i % 2 ? "rgba(163,230,53,0.16)" : "rgba(20,83,45,0.35)";
+      ctx.beginPath();
+      ctx.moveTo(-10, y);
+      for (let x = 0; x <= W + 20; x += 40) ctx.quadraticCurveTo(x + 20, y + (rnd() - 0.5) * 16, x + 40, y + (rnd() - 0.5) * 6);
+      ctx.stroke();
+    }
+  }
+  // the grass: lighter patches, tufts, little flowers
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    if (wet(x, y, 0)) continue;
+    ctx.fillStyle = "rgba(132,204,22,0.07)";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 18 + rnd() * 26, 8 + rnd() * 12, rnd() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const dots = sc.dots ?? ["#fde047", "#f9a8d4", "#f8fafc", "#c4b5fd"];
+  for (let i = 0; i < (sc.dots ? 320 : 160); i++) {
     const x = rnd() * W;
     const y = rnd() * H;
     if (!clear(x, y, 0)) continue;
-    if (i % 4 === 0) {
-      ctx.fillStyle = ["#fde047", "#f9a8d4", "#f8fafc", "#c4b5fd"][(i % 16) >> 2];
+    if (i % 4 === 0 || sc.dots) {
+      ctx.fillStyle = dots[i % dots.length];
       ctx.beginPath();
-      ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+      ctx.arc(x, y, sc.dots ? 1.6 : 1.3, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.strokeStyle = "rgba(163,230,53,0.35)";
@@ -728,16 +1221,16 @@ function drawForest(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number)
       ctx.stroke();
     }
   }
-  // what stands: placed, then drawn from the back (top) to the front
-  type Thing = { x: number; y: number; k: "tree" | "pine" | "bush" | "rock"; s: number };
-  const things: Thing[] = [];
-  for (let i = 0; i < 1500 && things.length < 220; i++) {
+  // what stands
+  const total = sc.things.reduce((a, [, w]) => a + w, 0);
+  const things: { x: number; y: number; k: ThingKind; s: number }[] = [];
+  for (let i = 0; i < 1500 && things.length < sc.n; i++) {
     const x = rnd() * W;
     const y = rnd() * (H + 10);
-    const pick = rnd();
-    const k: Thing["k"] = pick < 0.38 ? "tree" : pick < 0.7 ? "pine" : pick < 0.9 ? "bush" : "rock";
+    let pick = rnd() * total;
+    const k = sc.things.find(([, w]) => (pick -= w) < 0)?.[0] ?? sc.things[0][0];
     const s = 0.75 + rnd() * 0.6;
-    if (!clear(x, y, (k === "tree" ? 4 : 2) * s)) continue;
+    if (!clear(x, y, (k === "tree" || k === "karst" || k === "house" || k === "stone" || k === "stilt" ? 4 : 2) * s)) continue;
     things.push({ x, y, k, s });
   }
   things.sort((a, b) => a.y - b.y);
@@ -745,70 +1238,26 @@ function drawForest(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number)
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s, s);
-    ctx.fillStyle = "rgba(0,0,0,0.25)"; // the shadow, to the lower right
-    ctx.beginPath();
-    ctx.ellipse(3, 2, k === "tree" ? 10 : k === "pine" ? 7 : 6, k === "tree" ? 4.5 : 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (k === "tree") {
-      ctx.fillStyle = "#4a3222";
-      ctx.fillRect(-1.5, -4, 3, 5);
-      for (const [cx, cy, r, c] of [
-        [0, -10, 9, "#166534"],
-        [-5, -7, 6, "#15803d"],
-        [5, -7, 6, "#15803d"],
-        [-2, -13, 4.5, "#22c55e"],
-      ] as const) {
-        ctx.fillStyle = c;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (k === "pine") {
-      ctx.fillStyle = "#3f2a1d";
-      ctx.fillRect(-1, -2, 2, 3);
-      for (const [w, top, c] of [
-        [7, -9, "#14532d"],
-        [5.5, -13, "#166534"],
-        [4, -16.5, "#1d7a3e"],
-      ] as const) {
-        ctx.fillStyle = c;
-        ctx.beginPath();
-        ctx.moveTo(0, top - 5);
-        ctx.lineTo(-w, top + 6);
-        ctx.lineTo(w, top + 6);
-        ctx.fill();
-      }
-    } else if (k === "bush") {
-      ctx.fillStyle = "#166534";
-      for (const [cx, r] of [
-        [-3, 3.5],
-        [3, 3.5],
-        [0, 4.5],
-      ] as const) {
-        ctx.beginPath();
-        ctx.arc(cx, -3, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = "#ef4444"; // berries
-      ctx.fillRect(-2, -5, 1.2, 1.2);
-      ctx.fillRect(2, -3, 1.2, 1.2);
-    } else {
-      ctx.fillStyle = "#78716c";
+    drawThing(ctx, k);
+    ctx.restore();
+  }
+  // clouds low over the pass (soft, see-through)
+  for (let i = 0; i < (sc.clouds ?? 0); i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    for (let j = 0; j < 4; j++) {
+      ctx.fillStyle = "rgba(241,245,249,0.13)";
       ctx.beginPath();
-      ctx.ellipse(0, -2, 5, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#a8a29e";
-      ctx.beginPath();
-      ctx.ellipse(-1, -3, 2.5, 1.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + (j - 1.5) * 14, y + (j % 2) * 5, 20, 10, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
   }
 }
 
 /** The map, drawn once: the land, the road, the parking spots, the tent. */
-function drawMap(m: MapDef, scale: number, chapter: number): HTMLCanvasElement {
+function drawMap(m: MapDef, scale: number, chapter: number, n: number): HTMLCanvasElement {
   const land = m === MAPS.C ? FOREST : (LANDS[chapter] ?? LANDS[1]);
+  const scene = m === MAPS.C ? FOREST_SCENE : (SCENES[n] ?? SCENES[1]);
   const c = document.createElement("canvas");
   c.width = W * scale;
   c.height = H * scale;
@@ -822,47 +1271,7 @@ function drawMap(m: MapDef, scale: number, chapter: number): HTMLCanvasElement {
   // what grows there, the same every time
   let seed = 7;
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-  if (land.deco === "terrace") {
-    // rice terraces and tea rows: soft curved lines
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 26; i++) {
-      const y = (i / 26) * H + rnd() * 8;
-      ctx.strokeStyle = i % 2 ? "rgba(163,230,53,0.16)" : "rgba(20,83,45,0.35)";
-      ctx.beginPath();
-      ctx.moveTo(-10, y);
-      for (let x = 0; x <= W + 20; x += 40) ctx.quadraticCurveTo(x + 20, y + (rnd() - 0.5) * 16, x + 40, y + (rnd() - 0.5) * 6);
-      ctx.stroke();
-    }
-  }
-  if (land.deco === "forest") drawForest(ctx, m, rnd);
-  for (let i = 0; i < (land.deco === "forest" ? 0 : 70); i++) {
-    const x = rnd() * W;
-    const y = rnd() * H;
-    if (land.deco === "rock") {
-      // grey karst peaks
-      const h = 8 + rnd() * 10;
-      ctx.fillStyle = i % 3 ? "rgba(30,33,36,0.7)" : "rgba(120,126,120,0.45)";
-      ctx.beginPath();
-      ctx.moveTo(x, y - h);
-      ctx.quadraticCurveTo(x - 7, y - h / 3, x - 8, y + 3);
-      ctx.lineTo(x + 8, y + 3);
-      ctx.quadraticCurveTo(x + 7, y - h / 3, x, y - h);
-      ctx.fill();
-    } else if (land.deco === "terrace") {
-      if (i % 2) continue;
-      ctx.fillStyle = "rgba(21,128,61,0.55)"; // round tea bushes
-      ctx.beginPath();
-      ctx.arc(x, y, 4 + rnd() * 3, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = i % 3 ? "rgba(20,60,35,0.8)" : "rgba(60,110,60,0.55)";
-      ctx.beginPath();
-      ctx.moveTo(x, y - 9);
-      ctx.lineTo(x - 5, y + 3);
-      ctx.lineTo(x + 5, y + 3);
-      ctx.fill();
-    }
-  }
+  drawScene(ctx, m, rnd, scene, g);
   // the road
   const road = (w: number, color: string, dash: number[] = []) => {
     ctx.beginPath();
@@ -1290,11 +1699,11 @@ function drawBeast(
   ctx.restore();
 }
 
-/** This wave's top five rides by the harm they've done (field and bench). */
+/** This wave's rides by the harm they've done, every one that has done any (field and bench). */
 function topDealers(g: Game) {
-  return ([...g.bikes, ...g.bench].filter((b) => b && (b.dealt ?? 0) > 0) as NonNullable<Game["bikes"][number]>[])
-    .sort((a, b) => (b.dealt ?? 0) - (a.dealt ?? 0))
-    .slice(0, 5);
+  return ([...g.bikes, ...g.bench].filter((b) => b && (b.dealt ?? 0) > 0) as NonNullable<Game["bikes"][number]>[]).sort(
+    (a, b) => (b.dealt ?? 0) - (a.dealt ?? 0),
+  );
 }
 function drawBigEmoji(ctx: CanvasRenderingContext2D, icon: string, size: number, right: boolean) {
   const sp = emojiSprite(icon, size);
@@ -1600,6 +2009,20 @@ function drawGame(
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
+
+  // the GSs' lamps (foes in one take 20% more): a faint warm light round each
+  g.bikes.forEach((b, i) => {
+    if (b?.lvl !== 11 || !b.shop || b.ghost) return;
+    const s = slots[i];
+    const glow = ctx.createRadialGradient(s.x, s.y, 20, s.x, s.y, FAR);
+    glow.addColorStop(0, "rgba(253,230,138,0.10)");
+    glow.addColorStop(0.8, "rgba(253,230,138,0.05)");
+    glow.addColorStop(1, "rgba(253,230,138,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, FAR, 0, Math.PI * 2);
+    ctx.fill();
+  });
 
   // the rides
   g.bikes.forEach((b, i) => {
@@ -2014,6 +2437,9 @@ function drawGame(
  * `bestCho`: my endless road best (0 as a guest), to send what was played offline. `climbers`: the others, and `me`
  * my avatar, shown on the map at the level each one is on.
  */
+/** The shop's rides, weakest to strongest (in each tier), as the menu lists them. */
+const RIDE_RANK = [1, 14, 15, 16, 2, 3, 7, 4, 17, 5, 6, 20, 21, 8, 19, 18, 11, 22, 10, 9, 12, 23, 13];
+
 export default function ThuDeoGame({
   guest,
   bestStory = 0,
@@ -2101,7 +2527,7 @@ export default function ThuDeoGame({
   const face = useRef<HTMLImageElement | null>(null);
   const bgs = useRef(new Map<string, HTMLCanvasElement>());
   const drag = useRef<Drag | null>(null);
-  /** The planes and birds crossing the endless road now and then (looks only). */
+  /** The planes and birds (and Santa, at Christmas) crossing the road now and then (looks only). */
   const flyers = useRef<{ list: Flyer[]; next: number }>({ list: [], next: 0 });
   /** A ride let go on a 2 cẳng, waiting for "eat or swap?" (the game stands still meanwhile). */
   const [ask, setAsk] = useState<{ from: number; to: number } | null>(null);
@@ -2368,8 +2794,8 @@ export default function ThuDeoGame({
     if (!cv || !g) return;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    const key = `${g.level.map}-${g.level.chapter}`;
-    if (!bgs.current.has(key)) bgs.current.set(key, drawMap(MAPS[g.level.map], 2, g.level.chapter));
+    const key = `${g.level.map}-${g.level.n}`;
+    if (!bgs.current.has(key)) bgs.current.set(key, drawMap(MAPS[g.level.map], 2, g.level.chapter, g.level.n));
     const bg = bgs.current.get(key)!;
     let raf = 0;
     let last = performance.now();
@@ -2430,7 +2856,7 @@ export default function ThuDeoGame({
         return;
       }
       drawGame(ctx, g, bg, thumbs.current, drag.current, infoRef.current, face.current);
-      if (g.level.endless) flyBy(ctx, flyers.current, now / 1000, playing && !pausedRef.current ? dt : 0);
+      flyBy(ctx, flyers.current, now / 1000, playing && !pausedRef.current ? dt : 0);
       if (now - lastHud > 120) {
         lastHud = now;
         // (the rest left, in real seconds: the game runs at PACE × the speed)
@@ -2447,7 +2873,9 @@ export default function ThuDeoGame({
           merge: g.hasPair(),
           bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(","),
           score: g.score,
-          shop: g.level.shop ? `${g.cards.join(",")}|${g.shopLv}|${g.shopLocked}|${g.fieldCount()}|${g.cloners}|${g.rateBuff}` : "",
+          shop: g.level.shop
+            ? `${g.cards.join(",")}|${g.shopLv}.${g.upStep}|${g.shopLocked}|${g.fieldCount()}|${g.cloners}|${g.rateBuff}`
+            : "",
           top: meterRef.current
             ? topDealers(g)
                 .map((b) => `${b.id}:${Math.round(b.dealt ?? 0)}`)
@@ -2795,38 +3223,32 @@ export default function ThuDeoGame({
           <summary className="cursor-pointer text-sm font-semibold text-gold">📖 Cách chơi</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink/85">
             <li>
-              Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí, dùng ở cửa hàng Bốc Đầu: Mèo {BOSS_REWARD.cat?.toLocaleString("vi-VN")}
-              , Đèn Đỏ {BOSS_REWARD.den?.toLocaleString("vi-VN")}, Thần Chết {BOSS_REWARD.chet?.toLocaleString("vi-VN")}, trùm cuối{" "}
-              {BOSS_REWARD.kimanh?.toLocaleString("vi-VN")}.
-            </li>
-            <li>
               Quái đi theo đường đèo tới lều ⛺. Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây (vòng khiên xanh). Lọt 1 con mất 1 máu
               lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu; còn từ 18 máu: ⭐⭐⭐, từ 10 máu: ⭐⭐. Màn 1 có 10 đợt, mỗi màn sau thêm 1
               đợt (màn 20 có 29 đợt), trùm ra ở đợt cuối. Dọn sạch một đợt thì được nghỉ 5 giây (bấm ⏩ Vào luôn để bỏ qua).
             </li>
             <li>
-              <b>🛒 Chợ</b>: không gọi xe, không kéo ghép, xe mua ở chợ. Chợ có {SHOP.cards} thẻ, roll {SHOP.roll}⛽, 70% có 1 thẻ đắt gấp
-              đôi (nhãn đỏ ×2). Xe 1⛽: Xe lăn, Xe đạp, TFX, Xe máy điện, CBR150R, Suzuki R150 (mỗi phát kết liễu có 40% cộng +0,5 sát
-              thương vĩnh viễn, tối đa +30 / +90 / +180 theo sao); 2⛽: MT-15, R15, XR190L, Rebel 300, XSR155; 3⛽: CL500, Duke 790, CB650R,
-              Trident 660, Monster 821; 4⛽: Harley 48, R 1250 GS, Z1000, MT-09 (mỗi quái hạ gục +5 sát thương); 5⛽: Exciter, 2 cẳng,
-              Hayabusa. Chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
+              <b>🛒 Chợ</b>: mọi xe đều mua ở chợ. Mỗi màn bắt đầu với {SHOP.start}⛽, chợ cấp 1 và 1 Xe lăn miễn phí. Chợ có {SHOP.cards}{" "}
+              thẻ, roll {SHOP.roll}⛽, 70% có 1 thẻ đắt gấp đôi (nhãn đỏ ×2). Xe chia 5 bậc giá 1–5⛽ (xem mục {ALL_LVLS} xe ở chợ bên
+              dưới); chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
             </li>
             <li>
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
               thứ 9 nhấp nháy ★3!; xe đã ★3 thì chợ ra ít đi một nửa); xe ★3 loại 1–4⛽ mạnh thêm 5% / 10% / 15% / 20%. Tầm bắn: ★1 tới
-              đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ luôn cả bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc, riêng
-              Exciter 10); 2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông dân).
+              đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ và MT-09 luôn cả bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc,
+              riêng Exciter 10); 2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông dân).
             </li>
             <li>
-              Bấm ⏫ Chợ để lên 1 cấp: tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ cấp 8) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng
-              dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can
-              xăng 🛢️ (+{SHOP.can}⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống
-              để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem 5 xe gây sát thương nhiều nhất đợt.
+              Bấm ⏫ Chợ để lên 1 cấp (lên cấp 8 và cấp 9 phải bấm 4 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ
+              cấp 8) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽,
+              tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng
+              chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem
+              sát thương từng xe trong đợt (kèm % trên tổng).
             </li>
             <li>
-              Trùm: Mèo nhảy cóc và ngủ (miễn sát thương); Đèn Đỏ bật đỏ thì xe dừng bắn (trừ khi bấm Vượt đèn, mất xăng), xanh thì bắn gấp
-              đôi; Thần Chết khoá lần lượt từng xe, mỗi xe đứng im 2 giây; ở Chợ xe còn có Bò (cứ 6 giây húc lên một đoạn) và Khủng long (cứ
-              8 giây gầm, xe quanh nó bắn chậm một nửa 3 giây).
+              Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí, dùng ở cửa hàng Bốc Đầu: Mèo {BOSS_REWARD.cat?.toLocaleString("vi-VN")}
+              , Đèn Đỏ {BOSS_REWARD.den?.toLocaleString("vi-VN")}, Thần Chết {BOSS_REWARD.chet?.toLocaleString("vi-VN")}, trùm cuối{" "}
+              {BOSS_REWARD.kimanh?.toLocaleString("vi-VN")}.
             </li>
             <li>
               <b>♾️ Đèo vô tận: Chợ xe</b> (luôn mở): {ENDLESS_END} đợt (thêm Honda Cub, Honda Lead), cứ 10 đợt một trùm, bãi 18 ô, lều 1
@@ -2858,34 +3280,32 @@ export default function ThuDeoGame({
           {[1, 2, 3, 4, 5].map((tier) => (
             <div key={tier} className="mt-2">
               <p className="text-xs font-bold" style={{ color: TIER_COLOUR[tier - 1] }}>
-                {tier}⛽
+                {tier}⛽{tier === GROW_TIER && <span className="font-normal text-dim"> · cả nhóm: {GROW_RULE}</span>}
               </p>
               <ol className="mt-1 space-y-1.5">
-                {Array.from({ length: ALL_LVLS }, (_, i) => i + 1)
-                  .filter((lvl) => SHOP_TIER[lvl - 1] === tier)
-                  .map((lvl) => {
-                    const r = rideInfo(lvl);
-                    const b = { lvl, star: 0, shop: true };
-                    return (
-                      <li key={r.bike} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: r.bg, color: r.fg }}>
-                        {thumbUrls[thumbIx(b)] && (
-                          <span
-                            className="block h-8 w-10 shrink-0 bg-contain bg-center bg-no-repeat"
-                            style={{ backgroundImage: `url(${thumbUrls[thumbIx(b)]})` }}
-                          />
-                        )}
-                        <div className="min-w-0 text-xs leading-snug">
-                          <p className="font-bold">
-                            {r.name} · ★1: {bikeDamage(b).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} sát thương/phát ·{" "}
-                            {bikeRate(b).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây
-                          </p>
-                          <p>
-                            <b>{skillOf(b)}:</b> {infoOf(b)}
-                          </p>
-                        </div>
-                      </li>
-                    );
-                  })}
+                {RIDE_RANK.filter((lvl) => SHOP_TIER[lvl - 1] === tier).map((lvl) => {
+                  const r = rideInfo(lvl);
+                  const b = { lvl, star: 0, shop: true };
+                  return (
+                    <li key={r.bike} className="flex items-center gap-2 rounded-lg p-1.5" style={{ background: r.bg, color: r.fg }}>
+                      {thumbUrls[thumbIx(b)] && (
+                        <span
+                          className="block h-8 w-10 shrink-0 bg-contain bg-center bg-no-repeat"
+                          style={{ backgroundImage: `url(${thumbUrls[thumbIx(b)]})` }}
+                        />
+                      )}
+                      <div className="min-w-0 text-xs leading-snug">
+                        <p className="font-bold">
+                          {r.name} · ★1: {bikeDamage(b).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} sát thương/phát ·{" "}
+                          {bikeRate(b).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây
+                        </p>
+                        <p>
+                          <b>{skillOf(b)}:</b> {infoOf(b)}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
             </div>
           ))}
@@ -3085,31 +3505,33 @@ export default function ThuDeoGame({
           </button>
         )}
 
-        {/* the damage board: this wave's top five rides */}
+        {/* the damage board: this wave's rides, every one that has done harm, and its share of it all */}
         {meter && screen === "play" && g && (
-          <div className="pointer-events-none absolute left-2 top-2 z-10 w-44 rounded-xl bg-black/70 p-2 text-[10px] leading-tight text-white ring-1 ring-white/15">
+          <div className="pointer-events-none absolute left-2 top-2 z-10 w-48 rounded-xl bg-black/75 p-2 text-[10px] leading-tight text-white ring-1 ring-white/15">
             <p className="mb-1 font-bold text-gold">📊 Sát thương đợt {Math.max(1, hud.wave)}</p>
-            {topDealers(g).length ? (
-              topDealers(g).map((b, k) => {
-                const most = topDealers(g)[0].dealt ?? 1;
-                return (
-                  <div key={b.id} className="mb-0.5">
-                    <div className="flex justify-between gap-1">
-                      <span className="truncate">
-                        {k + 1}. {rideOf(b).name}
-                        {b.shop && rideOf(b) !== TRACTOR ? ` ${"★".repeat((b.star ?? 0) + 1)}` : ""}
-                      </span>
-                      <span className="tabular-nums text-gold">{Math.round(b.dealt ?? 0).toLocaleString("vi-VN")}</span>
-                    </div>
-                    <div className="h-1 rounded bg-white/10">
-                      <div className="h-1 rounded" style={{ width: `${((b.dealt ?? 0) / most) * 100}%`, background: rideOf(b).bg }} />
-                    </div>
+            {(() => {
+              const rows = topDealers(g);
+              if (!rows.length) return <p className="text-white/60">Chưa có sát thương</p>;
+              const sum = rows.reduce((a, b) => a + (b.dealt ?? 0), 0) || 1;
+              const most = rows[0].dealt ?? 1;
+              return rows.map((b, k) => (
+                <div key={b.id} className="mb-0.5">
+                  <div className="flex justify-between gap-1">
+                    <span className="truncate">
+                      {k + 1}. {rideOf(b).name}
+                      {b.shop && rideOf(b) !== TRACTOR ? ` ${"★".repeat((b.star ?? 0) + 1)}` : ""}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      <span className="text-gold">{Math.round(b.dealt ?? 0).toLocaleString("vi-VN")}</span>{" "}
+                      <span className="text-white/70">{(((b.dealt ?? 0) / sum) * 100).toFixed(0)}%</span>
+                    </span>
                   </div>
-                );
-              })
-            ) : (
-              <p className="text-white/60">Chưa có sát thương</p>
-            )}
+                  <div className="h-1 rounded bg-white/10">
+                    <div className="h-1 rounded" style={{ width: `${((b.dealt ?? 0) / most) * 100}%`, background: rideOf(b).bg }} />
+                  </div>
+                </div>
+              ));
+            })()}
           </div>
         )}
 
@@ -3167,6 +3589,11 @@ export default function ThuDeoGame({
               )}
               <p className="text-ink/85">
                 <b>{skillOf(infoBike)}:</b> {infoOf(infoBike)}
+                {infoBike.shop && SHOP_TIER[infoBike.lvl - 1] === GROW_TIER && (
+                  <span className="block text-[11px] text-dim">
+                    Xe {GROW_TIER}⛽: {GROW_RULE}
+                  </span>
+                )}
                 {!!infoBike.bonus && (
                   <b className="text-gold">
                     {" "}
@@ -3368,7 +3795,7 @@ export default function ThuDeoGame({
               )}
               {end.win && level.boss === "kimanh" && (
                 <p className="text-sm font-semibold text-gold">
-                  🏁 Hoàn thành hành trình! Cả đoàn dắt bộ về đích. Đã mở 🛒 Chợ xe (Đèo vô tận).
+                  🏁 Hoàn thành hành trình! Cả đoàn dắt bộ về đích an toàn. Còn sức thì vào 🛒 Chợ xe đua điểm với cả đoàn!
                 </p>
               )}
               {end.win && !level.endless && !LEVELS[level.n]?.endless && LEVELS[level.n]?.chapter !== level.chapter && (
@@ -3426,6 +3853,7 @@ export default function ThuDeoGame({
                 className="h-12 w-[4.6rem] shrink-0 rounded-xl text-[11px] font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40"
               >
                 ⏫ Chợ {g.shopLv + (g.upCost() === null ? 0 : 1)}
+                {(g.upSteps() ?? 1) > 1 && ` · ${g.upStep}/${g.upSteps()}`}
                 <br />
                 {g.upCost() === null ? "tối đa" : `${g.upCost()}⛽`}
               </button>
