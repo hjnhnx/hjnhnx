@@ -29,6 +29,7 @@ import {
   SYSTEM_WAVE,
   SHOP_RIDES,
   rideInfo,
+  bonusCap,
   ALL_LVLS,
   infoOf,
   Z_FULL,
@@ -2633,7 +2634,12 @@ export default function ThuDeoGame({
   const infoBike = info !== null && g ? g.at(info) : null;
   const total = totalOf(progress);
   const starsAll = progress.stars.reduce((a, b) => a + b, 0);
-  const width = { maxWidth: `min(28rem, calc((100dvh - 11.75rem) * ${W} / ${H}))` };
+  // the map as wide as fits: the rest of the screen (the header, the controls, the bench; the shop's line and cards; the
+  // phone's notch and its home bar) above and under it
+  const around = level.shop ? 18.25 : 11.75;
+  const width = {
+    maxWidth: `min(28rem, calc((100dvh - ${around}rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * ${W} / ${H}))`,
+  };
 
   // ---------- the map of levels ----------
   if (screen === "menu")
@@ -2737,10 +2743,10 @@ export default function ThuDeoGame({
             </li>
             <li>
               <b>🛒 Chợ</b>: không gọi xe, không kéo ghép, xe mua ở chợ. Chợ có {SHOP.cards} thẻ, roll {SHOP.roll}⛽, 50% có 1 thẻ đắt gấp
-              đôi (nhãn đỏ ×2). Xe 1⛽: Xe lăn, Xe đạp, TFX, Xe máy điện, CBR150R, Suzuki R150 (mỗi quái hạ gục +0,5 sát thương vĩnh viễn);
-              2⛽: MT-15, R15, XR190L, Rebel 300, XSR155; 3⛽: CL500, Duke 790, CB650R, Trident 660, Monster 821; 4⛽: Harley 48, R 1250 GS,
-              Z1000, MT-09 (mỗi quái hạ gục +5 sát thương); 5⛽: Exciter, 2 cẳng, Hayabusa. Chạm vào xe để xem đúng tầm bắn và kỹ năng của
-              nó.
+              đôi (nhãn đỏ ×2). Xe 1⛽: Xe lăn, Xe đạp, TFX, Xe máy điện, CBR150R, Suzuki R150 (mỗi phát kết liễu có 40% cộng +0,5 sát
+              thương vĩnh viễn, tối đa +30 / +90 / +180 theo sao); 2⛽: MT-15, R15, XR190L, Rebel 300, XSR155; 3⛽: CL500, Duke 790, CB650R,
+              Trident 660, Monster 821; 4⛽: Harley 48, R 1250 GS, Z1000, MT-09 (mỗi quái hạ gục +5 sát thương); 5⛽: Exciter, 2 cẳng,
+              Hayabusa. Chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
             </li>
             <li>
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
@@ -2829,7 +2835,7 @@ export default function ThuDeoGame({
   const who = line ? SPEAKERS[line[0]] : null;
   return (
     <div
-      className="fixed inset-0 z-[60] flex touch-none select-none flex-col items-center justify-center gap-2 bg-bg px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]"
+      className="fixed inset-0 z-[60] flex touch-none select-none flex-col items-center justify-center-safe gap-2 overflow-y-auto bg-bg px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]"
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -3098,7 +3104,13 @@ export default function ThuDeoGame({
               )}
               <p className="text-ink/85">
                 <b>{skillOf(infoBike)}:</b> {infoOf(infoBike)}
-                {!!infoBike.bonus && <b className="text-gold"> · Đã tích +{infoBike.bonus.toLocaleString("vi-VN")} sát thương.</b>}
+                {!!infoBike.bonus && (
+                  <b className="text-gold">
+                    {" "}
+                    · Đã tích +{infoBike.bonus.toLocaleString("vi-VN")}
+                    {Number.isFinite(bonusCap(infoBike)) ? `/${bonusCap(infoBike)}` : ""} sát thương.
+                  </b>
+                )}
               </p>
             </div>
             {info !== null && !level.shop && (

@@ -177,7 +177,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 2.2,
     range: ALL,
     skill: "Êm ru",
-    info: "Xe 1⛽: mỗi quái hạ gục +0,5 sát thương vĩnh viễn",
+    info: "Xe 1⛽: mỗi phát kết liễu có 40% cộng +0,5 sát thương vĩnh viễn, tối đa +30 / +90 / +180 (★1/★2/★3)",
     bg: "#5eead4",
     fg: "#042f2e",
   },
@@ -187,7 +187,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 2.6,
     range: ALL,
     skill: "Vào cua",
-    info: "Xe 1⛽: mỗi quái hạ gục +0,5 sát thương vĩnh viễn",
+    info: "Xe 1⛽: mỗi phát kết liễu có 40% cộng +0,5 sát thương vĩnh viễn, tối đa +30 / +90 / +180 (★1/★2/★3)",
     bg: "#ef4444",
     fg: "#fff",
   },
@@ -197,7 +197,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 2.8,
     range: ALL,
     skill: "Gió xanh",
-    info: "Xe 1⛽: mỗi quái hạ gục +0,5 sát thương vĩnh viễn",
+    info: "Xe 1⛽: mỗi phát kết liễu có 40% cộng +0,5 sát thương vĩnh viễn, tối đa +30 / +90 / +180 (★1/★2/★3)",
     bg: "#3b82f6",
     fg: "#fff",
   },
@@ -388,6 +388,12 @@ const EXCITER_ONE = 10;
 export const Z_FULL = [20, 60, 150];
 /** The 1⛽ rides grow this much harder for each foe they take down; the MT-09, MT09_GROW. */
 export const TIER1_GROW = 0.5;
+/** …a kill this likely to grow it at all. */
+export const TIER1_CHANCE = 0.4;
+/** …up to this much, by their stars (one lucky ★3 would carry a team alone else). */
+export const TIER1_CAP = [30, 90, 180];
+/** The most harm a ride may have grown (the 1⛽ ones: TIER1_CAP; else no end). */
+export const bonusCap = (b: { lvl: number; star?: number }) => (SHOP_TIER[b.lvl - 1] === 1 ? TIER1_CAP[b.star ?? 0] : Infinity);
 export const MT09_GROW = 5;
 /**
  * How far a shop ride shoots, by its stars: ★1 the roads next to it (each 50 px off), ★2 the ones past them too (150 px), ★3 the
@@ -424,7 +430,7 @@ export const POINTS_MAX = 10_000_000;
 /** A Z1000's neighbours shoot this much faster, by its stars (the shop road's). */
 export const Z_BOOST = [1.25, 1.3, 1.35];
 /** What a ride does on the shop road, said as the game plays it (the story's 13 work a little differently there). */
-const T1 = "Xe 1⛽: mỗi quái hạ gục +0,5 sát thương vĩnh viễn";
+const T1 = "Xe 1⛽: mỗi phát kết liễu có 40% cộng +0,5 sát thương vĩnh viễn, tối đa +30 / +90 / +180 (★1/★2/★3)";
 const SHOP_INFO: Record<number, string> = {
   1: `Hết mỗi đợt, mỗi Xe lăn trên bãi hồi 1 máu lều (tối đa 3). ${T1}`,
   2: `15% bắn thêm 1 phát. ${T1}`,
@@ -1546,7 +1552,7 @@ export class Game {
             bonus += this.at(i)!.bonus ?? 0;
             this.put(i, null);
           }
-          if (bonus) k.bonus = bonus;
+          if (bonus) k.bonus = Math.min(bonusCap({ lvl, star: star + 1 }), bonus);
           if (xtra) extra = undefined;
           k.star = star + 1;
           k.spent = spent;
@@ -2117,8 +2123,8 @@ export class Game {
     // the shop road: a 1⛽ ride grows TIER1_GROW harm for its kill, the MT-09 MT09_GROW
     const by = this.by;
     if (by?.shop) {
-      const grow = SHOP_TIER[by.lvl - 1] === 1 ? TIER1_GROW : by.lvl === LV.mt09 ? MT09_GROW : 0;
-      if (grow) by.bonus = (by.bonus ?? 0) + grow;
+      const grow = SHOP_TIER[by.lvl - 1] === 1 ? (this.rng() < TIER1_CHANCE ? TIER1_GROW : 0) : by.lvl === LV.mt09 ? MT09_GROW : 0;
+      if (grow) by.bonus = Math.min(bonusCap(by), (by.bonus ?? 0) + grow);
     }
     this.score += this.level.shop ? (f.mini ? SHOP_POINTS_MINI : SHOP_POINTS[f.kind]) : FOES[f.kind].boss && !f.mini ? 10 : 1;
     if (this.level.shop) {
