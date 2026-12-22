@@ -30,7 +30,8 @@ async function saveSoloScore(game: SoloGameId, score: number, ms: number, varian
   const user = await requireUser();
   if (!isSoloGame(game)) return { error: "Không có game này" };
   const g = SOLO_GAMES[game];
-  if (!Number.isInteger(score) || score < 0 || score > 1_000_000 || !Number.isFinite(ms) || ms < 0) return { error: "Điểm không hợp lệ" };
+  if (!Number.isInteger(score) || score < 0 || score > (g.maxScore ?? 1_000_000) || !Number.isFinite(ms) || ms < 0)
+    return { error: "Điểm không hợp lệ" };
   if (g.timed) {
     // a time: not under what a hand can do, nor under the run's own length (a little slack)
     if (score < g.timed.min || score * 100 < ms - 1500) return { error: "Thời gian không hợp lệ" };

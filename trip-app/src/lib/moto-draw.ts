@@ -9,7 +9,12 @@ type Kind =
 /** `jacket`: the rider's (bright, to stand out from the dusk sky and the dark road). */
 type Spec = { kind: Kind; main: string; accent: string; rim: string; helmet: string; jacket: string; extra?: string };
 
-export const BIKE_SPECS: Record<MotoBike, Spec> = {
+/** Rides drawn but not in Bốc Đầu's garage: Thủ Đèo's shop road has them too. */
+export type ExtraBike = "ebike" | "cbr150" | "r150" | "xsr155" | "duke790" | "cb650r" | "trident660" | "monster821" | "mt09" | "hayabusa";
+/** Any ride that can be drawn. */
+export type ArtBike = MotoBike | ExtraBike;
+
+export const BIKE_SPECS: Record<ArtBike, Spec> = {
   r15: { kind: "sport", main: "#1d4ed8", accent: "#e5e7eb", rim: "#60a5fa", helmet: "#3b82f6", jacket: "#38bdf8" },
   mt15: { kind: "naked", main: "#334155", accent: "#22d3ee", rim: "#22d3ee", helmet: "#94a3b8", jacket: "#a3e635" },
   exciter: {
@@ -32,6 +37,17 @@ export const BIKE_SPECS: Record<MotoBike, Spec> = {
   tractor: { kind: "tractor", main: "#b91c1c", accent: "#fde047", rim: "#facc15", helmet: "#a16207", jacket: "#60a5fa" },
   wheelchair: { kind: "wheelchair", main: "#64748b", accent: "#f59e0b", rim: "#cbd5e1", helmet: "#f59e0b", jacket: "#fbbf24" },
   dibo: { kind: "walk", main: "#22c55e", accent: "#f8fafc", rim: "#e5e7eb", helmet: "#fde68a", jacket: "#34d399" },
+  // the shop road's own
+  ebike: { kind: "underbone", main: "#f8fafc", accent: "#14b8a6", rim: "#94a3b8", helmet: "#2dd4bf", extra: "#14b8a6", jacket: "#5eead4" },
+  cbr150: { kind: "sport", main: "#dc2626", accent: "#1d4ed8", rim: "#f8fafc", helmet: "#f8fafc", jacket: "#ef4444" },
+  r150: { kind: "sport", main: "#1e3a8a", accent: "#f8fafc", rim: "#93c5fd", helmet: "#60a5fa", jacket: "#93c5fd" },
+  xsr155: { kind: "scrambler", main: "#9ca3af", accent: "#111827", rim: "#e5e7eb", helmet: "#4b5563", jacket: "#d6d3d1" },
+  duke790: { kind: "naked", main: "#f97316", accent: "#111827", rim: "#fb923c", helmet: "#fdba74", jacket: "#fb923c" },
+  cb650r: { kind: "naked", main: "#b91c1c", accent: "#1f2937", rim: "#fca5a5", helmet: "#f87171", jacket: "#fecaca" },
+  trident660: { kind: "naked", main: "#e5e7eb", accent: "#dc2626", rim: "#d1d5db", helmet: "#f8fafc", jacket: "#e2e8f0" },
+  monster821: { kind: "naked", main: "#ef4444", accent: "#fde047", rim: "#fca5a5", helmet: "#fde047", jacket: "#fca5a5" },
+  mt09: { kind: "naked", main: "#1f2937", accent: "#06b6d4", rim: "#06b6d4", helmet: "#0e7490", jacket: "#67e8f9" },
+  hayabusa: { kind: "sport", main: "#57534e", accent: "#d4af37", rim: "#a8a29e", helmet: "#d4af37", jacket: "#fcd34d" },
 };
 
 /** The rider's head centre (local drawing units, before scaling), for things worn over it. */
@@ -49,10 +65,10 @@ const HEADS: Record<Kind, [number, number]> = {
   wheelchair: [-11, -59],
   walk: [3, -63],
 };
-export const headOf = (bike: MotoBike): [number, number] => HEADS[BIKE_SPECS[bike].kind];
+export const headOf = (bike: ArtBike): [number, number] => HEADS[BIKE_SPECS[bike].kind];
 
 /** Wheels: centre x, radius (the centre sits at y = -r). */
-export function wheelsOf(bike: MotoBike): { x: number; r: number }[] {
+export function wheelsOf(bike: ArtBike): { x: number; r: number }[] {
   switch (BIKE_SPECS[bike].kind) {
     case "cruiser":
       return [
@@ -198,7 +214,7 @@ function rider(ctx: CanvasRenderingContext2D, p: Record<"hip" | "sh" | "head" | 
  * Draw a ride at the current transform (origin on the ground, centre of the wheelbase).
  * `spin`: wheel angle (rad). `withRider: false`: the ride alone (its rider was knocked off).
  */
-export function drawBike(ctx: CanvasRenderingContext2D, bike: MotoBike, spin: number, withRider = true) {
+export function drawBike(ctx: CanvasRenderingContext2D, bike: ArtBike, spin: number, withRider = true) {
   noRider = !withRider;
   const s = BIKE_SPECS[bike];
   const [rw, fw] = wheelsOf(bike);
@@ -449,7 +465,7 @@ export function drawBike(ctx: CanvasRenderingContext2D, bike: MotoBike, spin: nu
 }
 
 /** A ride's rider alone, curled up mid-air (origin at the hip), for when they fly off. */
-export function drawRider(ctx: CanvasRenderingContext2D, bike: MotoBike) {
+export function drawRider(ctx: CanvasRenderingContext2D, bike: ArtBike) {
   ctx.save();
   ctx.shadowColor = "rgba(255,255,255,0.45)";
   ctx.shadowBlur = 3;

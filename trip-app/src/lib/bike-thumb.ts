@@ -1,13 +1,13 @@
 "use client";
 
 import { drawBike } from "@/lib/moto-draw";
-import type { MotoBike } from "@/lib/solo-games";
+import type { ArtBike } from "@/lib/moto-draw";
 
 /**
  * A ride (with its biker) as a little picture, cropped to what was drawn: drawn on a roomy canvas first,
  * so a tall one (XR190L, the GS…) keeps its rider's head. Client only (a canvas).
  */
-export function bikeThumb(bike: MotoBike, scale = 2): string {
+export function bikeThumb(bike: ArtBike, scale = 2): string {
   const S = 160; // logical size of the scratch canvas, the bike stood near its middle
   const c = document.createElement("canvas");
   c.width = c.height = S * scale;

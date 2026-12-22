@@ -1,8 +1,7 @@
 // The rides seen from above (Thủ Đèo's parking spots): each kind its own shape, in its Bốc Đầu colours.
 // Local space: the ride faces +x (rotate the context to aim it), centred on 0, about 44 long and 20 wide.
 
-import { BIKE_SPECS } from "./moto-draw";
-import type { MotoBike } from "./solo-games";
+import { BIKE_SPECS, type ArtBike } from "./moto-draw";
 
 type Ctx = CanvasRenderingContext2D;
 const TYRE = "#111113";
@@ -90,7 +89,7 @@ function rider(ctx: Ctx, x: number, jacket: string, helmet: string, grip: [numbe
  * One ride from above, facing +x. `t` (s) moves what moves (the walker's legs). Drawn about 44 × 20:
  * scale to fit.
  */
-export function drawTopBike(ctx: Ctx, bike: MotoBike, t = 0) {
+export function drawTopBike(ctx: Ctx, bike: ArtBike, t = 0) {
   const s = BIKE_SPECS[bike];
   ctx.save();
   // a soft shadow under it all

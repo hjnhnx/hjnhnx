@@ -2,7 +2,7 @@
 
 /**
  * The game's 8-bit music, played by Web Audio (no file): a pulse-wave lead, a thinner pulse arpeggio, a triangle bass and
- * noise drums, the way an old console would. Three tunes, each looped for about SONG_FOR s, then the next.
+ * noise drums, the way an old console would. Five tunes, each looped for about SONG_FOR s, then the next.
  */
 
 /**
@@ -91,6 +91,60 @@ const SONGS: Song[] = [
     ],
     arp: "down",
     kick: [0, 8, 10],
+    snare: [4, 12],
+  },
+  // "Mưa rừng": G minor, slow and low (Gm Eb Bb F, Gm Cm, then D to come home; flats written as sharps)
+  {
+    bpm: 118,
+    lead: [
+      "G4 - A#4 . D5 - C5 A#4",
+      "D#5 - - . D5 C5 A#4 .",
+      "F5 - D5 . A#4 - C5 D5",
+      "C5 - A4 . F4 . A4 C5",
+      "D5 . G5 . F5 D5 A#4 G4",
+      "C5 - D#5 . G5 - F5 D#5",
+      "D5 - F#5 . A5 - F#5 D5",
+      "D5 - - . A4 - F#4 .",
+    ],
+    chords: [
+      ["G2", ["G4", "A#4", "D5"]],
+      ["D#3", ["D#4", "G4", "A#4"]],
+      ["A#2", ["A#3", "D4", "F4"]],
+      ["F2", ["F4", "A4", "C5"]],
+      ["G2", ["G4", "A#4", "D5"]],
+      ["C3", ["C4", "D#4", "G4"]],
+      ["D3", ["D4", "F#4", "A4"]],
+      ["D3", ["D4", "F#4", "A4"]],
+    ],
+    arp: "bounce",
+    kick: [0, 10],
+    snare: [8],
+  },
+  // "Chợ đêm": C major, quick and busy (C G Am F, C G F, then G to start again)
+  {
+    bpm: 160,
+    lead: [
+      "C5 E5 G5 E5 C6 - G5 E5",
+      "D5 G5 B5 G5 D6 - B5 G5",
+      "A5 - E5 . C5 E5 A5 .",
+      "F5 A5 C6 A5 F5 . E5 D5",
+      "E5 . G5 . C6 . G5 E5",
+      "D5 . B4 . G4 . B4 D5",
+      "C5 . F5 . A5 . F5 C5",
+      "D5 - G5 - B5 - D6 .",
+    ],
+    chords: [
+      ["C3", ["C4", "E4", "G4"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["A2", ["A4", "C5", "E5"]],
+      ["F2", ["F4", "A4", "C5"]],
+      ["C3", ["C4", "E4", "G4"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["F2", ["F4", "A4", "C5"]],
+      ["G2", ["G4", "B4", "D5"]],
+    ],
+    arp: "up",
+    kick: [0, 4, 8, 12],
     snare: [4, 12],
   },
 ];

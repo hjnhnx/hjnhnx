@@ -11,6 +11,8 @@ type SoloGame = {
   pitch: string;
   /** The most points an honest run can make per second (and a little slack): more is rejected. */
   maxPerSecond: number;
+  /** The most points a run may send (1 000 000 if not said). */
+  maxScore?: number;
   slack: number;
   /** What the player can choose (e.g. the bike), stored with the score. */
   variants?: Record<string, string>;
@@ -101,6 +103,7 @@ export const SOLO_GAMES: Record<SoloGameId, SoloGame> = {
     icon: "🏕️",
     url: "/game/thu-deo",
     pitch: "Thủ thành 20 màn có cốt truyện: gọi xe, ghép lên đời, giữ lều trại qua đêm trên đèo. Trùm cuối là… bí mật!",
+    maxScore: 10_000_000, // (the endless road has no end now)
     maxPerSecond: 1500, // (the endless road's points: a whole run at ×4 makes about 500 a second)
     slack: 3500,
     variants: { cho: "🛒 Chợ xe", votan: "♾️ Đèo vô tận (cũ)", man: "Tiến độ 20 màn" },
