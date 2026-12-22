@@ -326,12 +326,12 @@ export const SHOP_ODDS = [
   [100, 0, 0, 0, 0],
   [75, 25, 0, 0, 0],
   [55, 30, 15, 0, 0],
-  [45, 32, 20, 3, 0],
-  [40, 32, 22, 6, 0],
-  [37, 30, 23, 10, 0],
-  [35, 28, 24, 13, 0],
+  [45, 33, 22, 0, 0],
+  [40, 35, 25, 0, 0],
+  [37, 32, 26, 5, 0],
+  [35, 30, 26, 9, 0],
   [35, 26, 24, 14, 1],
-  [35, 20, 20, 15, 10],
+  [35, 21, 23, 18, 3],
 ];
 /** What the next level of the shop costs (from level 1: one press, one level). */
 // (dearer level by level: one saving for the top gets two 5⛽ ★3 about wave 65, not 35)
@@ -343,7 +343,7 @@ export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
  * `can`: a fuel can holds; `interestPer`: a wave dealt with pays 1 more for each this much fuel kept (`interestMax` at most);
  * `dearChance`: how likely a new shop has one card at double the price.
  */
-export const SHOP = { roll: 2, cards: 5, bench: 8, start: 10, boss: 5, can: 1, interestPer: 10, interestMax: 10, dearChance: 0.5 };
+export const SHOP = { roll: 2, cards: 5, bench: 8, start: 10, boss: 5, can: 1, interestPer: 10, interestMax: 10, dearChance: 0.7 };
 /** A wave dealt with pays this (it grows a little, then stops). */
 export const SHOP_INCOME = { base: 6, every: 4, cap: 15 };
 export const shopIncome = (w: number) => Math.min(SHOP_INCOME.cap, SHOP_INCOME.base + Math.floor(w / SHOP_INCOME.every));

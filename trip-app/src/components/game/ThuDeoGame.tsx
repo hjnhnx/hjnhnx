@@ -2805,7 +2805,7 @@ export default function ThuDeoGame({
               đợt (màn 20 có 29 đợt), trùm ra ở đợt cuối. Dọn sạch một đợt thì được nghỉ 5 giây (bấm ⏩ Vào luôn để bỏ qua).
             </li>
             <li>
-              <b>🛒 Chợ</b>: không gọi xe, không kéo ghép, xe mua ở chợ. Chợ có {SHOP.cards} thẻ, roll {SHOP.roll}⛽, 50% có 1 thẻ đắt gấp
+              <b>🛒 Chợ</b>: không gọi xe, không kéo ghép, xe mua ở chợ. Chợ có {SHOP.cards} thẻ, roll {SHOP.roll}⛽, 70% có 1 thẻ đắt gấp
               đôi (nhãn đỏ ×2). Xe 1⛽: Xe lăn, Xe đạp, TFX, Xe máy điện, CBR150R, Suzuki R150 (mỗi phát kết liễu có 40% cộng +0,5 sát
               thương vĩnh viễn, tối đa +30 / +90 / +180 theo sao); 2⛽: MT-15, R15, XR190L, Rebel 300, XSR155; 3⛽: CL500, Duke 790, CB650R,
               Trident 660, Monster 821; 4⛽: Harley 48, R 1250 GS, Z1000, MT-09 (mỗi quái hạ gục +5 sát thương); 5⛽: Exciter, 2 cẳng,

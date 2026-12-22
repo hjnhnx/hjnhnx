@@ -494,7 +494,7 @@ export const MEMBER: Section[] = [
             <B>🏕️ Thủ Đèo</B> (chơi một mình): thủ thành 20 màn có cốt truyện, cả đoàn giữ lều trại trên đèo. Quái đi theo đường đèo tới
             lều; lọt 1 con mất 1 máu lều (trâu, xe ben mất 2, trùm mất nhiều hơn), lều có 20 máu; lều còn từ 18 máu được 3 sao, từ 10 máu 2
             sao. Màn 1 có 10 đợt, mỗi màn sau thêm 1 đợt (màn 20 có 29 đợt), trùm ra ở đợt cuối màn 5, 10, 15, 20. Không gọi xe, không kéo
-            ghép: xe mua ở <B>chợ</B>. Chợ có 5 thẻ, roll 2 xăng, mỗi lần ra thẻ mới có 50% một thẻ đắt gấp đôi. Xe chia 5 bậc giá: 1 xăng
+            ghép: xe mua ở <B>chợ</B>. Chợ có 5 thẻ, roll 2 xăng, mỗi lần ra thẻ mới có 70% một thẻ đắt gấp đôi. Xe chia 5 bậc giá: 1 xăng
             (Xe lăn, Xe đạp, TFX, Xe máy điện, CBR150R, Suzuki R150: mỗi phát kết liễu có 40% được +0,5 sát thương vĩnh viễn, tối đa +30,
             +90, +180 theo 1, 2, 3 sao), 2 xăng (MT-15, R15, XR190L, Rebel 300, XSR155), 3 xăng (CL500, Duke 790, CB650R, Trident 660,
             Monster 821), 4 xăng (Harley 48, R 1250 GS, Z1000, MT-09: mỗi quái hạ gục +5 sát thương) và 5 xăng (Exciter, 2 cẳng, Hayabusa);
@@ -504,7 +504,7 @@ export const MEMBER: Section[] = [
             sát ô, 2 sao qua 2 con đường, 3 sao cả bản đồ (xe 5 xăng luôn cả bản đồ). Kho có giới hạn số chiếc mỗi xe (22, 19, 18, 12, 9
             theo bậc; riêng Exciter 10 chiếc); 2 cẳng 3 sao hoá <B>Máy cày</B> (thành tựu nông dân): cứ 0,7 giây phóng 1 tên lửa nhỏ, quả
             thứ 20 dọn sân. Bấm nâng chợ là lên 1 cấp (8, 16, 32, 48, 80, 105, 200, 350 xăng): tỉ lệ ra xe xịn cao hơn (xe 5 xăng chỉ ra từ
-            cấp 8: 1%, cấp 9: 10%) và bãi chứa thêm xe. Xăng có khi qua đợt (6, tăng dần tới 15, cộng lãi mỗi 10 xăng đang giữ được thêm 1,
+            cấp 8: 1%, cấp 9: 3%) và bãi chứa thêm xe. Xăng có khi qua đợt (6, tăng dần tới 15, cộng lãi mỗi 10 xăng đang giữ được thêm 1,
             tối đa 10), hạ trùm (+5) và can 🛢️ trên đường (+1); bán xe hoàn đủ tiền. Hàng chờ 8 ô, xe ở hàng chờ không đánh. Kéo xe vào ô
             trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 xem 5 xe gây sát
             thương nhiều nhất đợt. Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây. Quái: gà, chó, muỗi (cả đàn), trâu, sương mù (tàng
