@@ -19,6 +19,7 @@ import {
   type FoeKind,
   SHOP,
   SHOP_ODDS,
+  SHOP_STAR_MAX,
   SHOP_TIER,
   SHOP_UP_STEPS,
   Z_FULL,
@@ -2186,9 +2187,9 @@ function drawGame(
   for (const j of lit) {
     const o = slots[j];
     roundRect(ctx, o.x - 26, o.y - 23, 52, 46, 10);
-    ctx.fillStyle = "rgba(134,239,172,0.22)";
+    ctx.fillStyle = "rgba(248,113,113,0.2)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(134,239,172,0.85)";
+    ctx.strokeStyle = "rgba(239,68,68,0.9)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -4146,6 +4147,8 @@ export default function ThuDeoGame({
               const ninth = have >= 2 && mine.filter((b) => b!.star === 1).length >= 2;
               // the third: bought, it makes a ★2 — a softer hint, the same way
               const third = !ninth && have >= 2;
+              // already at ★3 on the field or the bench (the tractor too): a little red O, not to buy it by mistake
+              const done = [...g.bikes, ...g.bench].some((b) => b && b.lvl === c && (b.star ?? 0) >= SHOP_STAR_MAX);
               return (
                 <button
                   key={k}
@@ -4173,6 +4176,13 @@ export default function ThuDeoGame({
                     have > 0 && (
                       <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[8px] font-bold text-gold">{have}/3</span>
                     )
+                  )}
+                  {done && (
+                    <span
+                      className="absolute right-1.5 top-1.5 z-10 h-2 w-2 rounded-full ring-[1.5px] ring-red-500"
+                      aria-label="Đã có ★3"
+                      title="Đã có ★3"
+                    />
                   )}
                   <span className="relative w-full truncate px-0.5 text-center text-[9px] font-bold leading-tight text-ink">
                     {rideInfo(c).name}
