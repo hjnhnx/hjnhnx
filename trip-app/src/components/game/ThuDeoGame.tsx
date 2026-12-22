@@ -3674,10 +3674,10 @@ export default function ThuDeoGame({
               dân).
             </li>
             <li>
-              Bấm ⏫ Chợ để lên 1 cấp (lên cấp 7 phải bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn
-              cao hơn (xe 5⛽ chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới
-              15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️
-              (+{SHOP.can}
+              Bấm ⏫ Chợ để lên 1 cấp (lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần):
+              tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt
+              (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+
+              {SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}
               ⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe
               khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
             </li>
@@ -4090,8 +4090,11 @@ export default function ThuDeoGame({
                             : " (ô nạp trống)"}
                         </b>
                         <br />
-                        💀 Kết liễu ngay quái: {(mt09Exec(infoBike) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}% mỗi phát
-                        (+0,2% mỗi 300 sát thương đã tích)
+                        💀 Kết liễu ngay quái:{" "}
+                        <b className="text-red-500">
+                          {(mt09Exec(infoBike) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%
+                        </b>{" "}
+                        mỗi phát (+0,2% mỗi 300 sát thương đã tích)
                         <br />
                         <span className="text-dim">
                           💡 Gợi ý ô nạp (xe ★3 từ 3⛽ trở xuống): Duke 790 hoặc CB650R tốt nhất; Rebel 300 ★3 đã tích đầy +160 còn nhỉnh
