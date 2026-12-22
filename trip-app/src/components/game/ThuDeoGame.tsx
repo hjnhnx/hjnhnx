@@ -23,6 +23,9 @@ import {
   SHOP_TIER,
   SHOP_UP_STEPS,
   Z_FULL,
+  MT09_FEED,
+  mt09Exec,
+  LV,
   POINTS_MAX,
   ENDLESS_BOSSES,
   ENDLESS_END,
@@ -2638,13 +2641,26 @@ function drawGame(
       ctx.lineTo(x, y);
       ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.arc(x, y, e.r, 0, Math.PI * 2);
-      ctx.fillStyle = e.c;
-      ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,0.55)";
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
+      if (e.icon) {
+        // (an emoji for a shot: the MT-09's skull, as big as the shot, turning as it flies)
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.sin((t - e.from) * 12) * 0.35);
+        ctx.font = `${Math.max(8, e.r * 2.6)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#000";
+        ctx.fillText(e.icon, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, e.r, 0, Math.PI * 2);
+        ctx.fillStyle = e.c;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.55)";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
     } else if (e.k === "missile") {
       drawMissile(ctx, e.x1, e.y1, e.x2, e.y2, (t - e.from) / (e.until - e.from), t, e.bend, e.wob, e.big ?? e.wob === undefined);
     } else if (e.k === "nuke") {
@@ -3654,13 +3670,14 @@ export default function ThuDeoGame({
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
               thứ 9 nhấp nháy ★3!; xe đã ★3 thì chợ ra ít đi một nửa); xe ★3 loại 1–4⛽ mạnh thêm 5% / 10% / 15% / 20%. Tầm bắn: ★1 tới
               đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ và MT-09 luôn cả bản đồ; Harley 48 và R 1250 GS: ★1 đã qua 2 đường, ★2 cả
-              bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc, riêng Exciter 10); 2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông
-              dân).
+              bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc, riêng Exciter 10; MT-09 cũng chỉ 9); 2 cẳng ★3 hoá 🚜 Máy cày (🏆
+              Thành tựu nông dân).
             </li>
             <li>
-              Bấm ⏫ Chợ để lên 1 cấp (lên cấp 8 phải bấm 5 lần, lên cấp 9 bấm 6 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5⛽
-              chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi
-              mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}
+              Bấm ⏫ Chợ để lên 1 cấp (lên cấp 7 phải bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn
+              cao hơn (xe 5⛽ chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới
+              15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️
+              (+{SHOP.can}
               ⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe
               khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
             </li>
@@ -4002,7 +4019,9 @@ export default function ThuDeoGame({
                     maximumFractionDigits: 1,
                   })}{" "}
                   sát thương/phát ·{" "}
-                  {(bikeRate(infoBike) * (info !== null && g ? g.zRate(info) : 1)).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}{" "}
+                  {(g && info !== null ? g.rateParts(info).total : bikeRate(infoBike)).toLocaleString("vi-VN", {
+                    maximumFractionDigits: 2,
+                  })}{" "}
                   phát/giây · tầm{" "}
                   {info !== null && g?.zFull(info)
                     ? "cả bản đồ (đủ 4 xe quanh)"
@@ -4027,6 +4046,60 @@ export default function ThuDeoGame({
                     {Number.isFinite(bonusCap(infoBike, !level.endless)) ? `/${bonusCap(infoBike, !level.endless)}` : ""} sát thương.
                   </b>
                 )}
+                {/* its shots a second, piece by piece: its own, and what makes it faster or slower now (a Z1000 next door…) */}
+                {g &&
+                  info !== null &&
+                  (() => {
+                    const { base, parts, total } = g.rateParts(info);
+                    const pct = (k: number) => `${k >= 1 ? "+" : "−"}${Math.round(Math.abs(k - 1) * 100)}%`;
+                    return (
+                      <span className="mt-1 block text-[11px] leading-snug">
+                        ⚡ Tốc bắn: gốc {base.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
+                        {parts.map(([label, k]) => (
+                          <span key={label} className={k >= 1 ? "text-green-300" : "text-danger"}>
+                            {" "}
+                            · {label} {pct(k)}
+                          </span>
+                        ))}
+                        {parts.length > 0 && (
+                          <b className="text-ink"> = {total.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây</b>
+                        )}
+                        {g.onBench(info) && <span className="text-dim"> (đang ở hàng chờ: không bắn)</span>}
+                      </span>
+                    );
+                  })()}
+                {/* the MT-09 on the field: its shot's harm, piece by piece (its own, grown, fed, the Z1000's), and its rate */}
+                {g &&
+                  info !== null &&
+                  infoBike.shop &&
+                  infoBike.lvl === LV.mt09 &&
+                  !g.onBench(info) &&
+                  (() => {
+                    const fed = g.bench[g.bench.length - 1];
+                    const own = bikeDamage(infoBike) - (infoBike.bonus ?? 0);
+                    const z = g.zFull(info) ? Z_FULL[infoBike.star ?? 0] : 0;
+                    const n = (v: number) => v.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+                    return (
+                      <span className="mt-1 block rounded-lg bg-black/25 p-1.5 text-[11px] leading-snug">
+                        💥 Mỗi phát: gốc {n(own)} + tích {n(infoBike.bonus ?? 0)}
+                        {z ? ` + Z1000 ${n(z)}` : ""} +{" "}
+                        <b className="text-green-300">
+                          nạp {n(g.feedOf(infoBike))}
+                          {fed
+                            ? ` (${rideOf(fed).name} ${"★".repeat((fed.star ?? 0) + 1)} × ${MT09_FEED[infoBike.star ?? 0] * 100}%)`
+                            : " (ô nạp trống)"}
+                        </b>
+                        <br />
+                        💀 Kết liễu ngay quái: {(mt09Exec(infoBike) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}% mỗi phát
+                        (+0,2% mỗi 300 sát thương đã tích)
+                        <br />
+                        <span className="text-dim">
+                          💡 Gợi ý ô nạp (xe ★3 từ 3⛽ trở xuống): Duke 790 hoặc CB650R tốt nhất; Rebel 300 ★3 đã tích đầy +160 còn nhỉnh
+                          hơn Monster 821, Trident 660.
+                        </span>
+                      </span>
+                    );
+                  })()}
               </p>
             </div>
             {info !== null && !level.shop && (

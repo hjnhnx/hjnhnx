@@ -259,7 +259,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 1 / 1.2,
     range: ALL,
     skill: "Bóng tối",
-    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); mỗi quái hạ gục +5 sát thương vĩnh viễn; có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
+    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); mỗi quái hạ gục +6 sát thương vĩnh viễn, cứ 300 sát thương đã tích thì mỗi phát thêm 0,2% kết liễu ngay quái trúng đạn (trừ trùm); có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
     bg: "#06b6d4",
     fg: "#0f172a",
   },
@@ -322,7 +322,10 @@ const POOL_TOP = 9;
 /** …and the Exciter one more than the rest of its tier (a ★2 is hard to carry past wave 70: an easier ★3). */
 const POOL_EXCITER = 10;
 /** The copies of ride `lvl` there are, all told. */
-export const poolOf = (lvl: number) => (lvl === TOP ? POOL_TOP : lvl === LV.exciter ? POOL_EXCITER : SHOP_POOL[SHOP_TIER[lvl - 1] - 1]);
+/** …the MT-09's, 9 (one ★3 at most). */
+const POOL_MT09 = 9;
+export const poolOf = (lvl: number) =>
+  lvl === TOP ? POOL_TOP : lvl === LV.exciter ? POOL_EXCITER : lvl === LV.mt09 ? POOL_MT09 : SHOP_POOL[SHOP_TIER[lvl - 1] - 1];
 /** By the shop's level: how likely each card is of tier 1…5 (%). */
 export const SHOP_ODDS = [
   [100, 0, 0, 0, 0],
@@ -338,8 +341,8 @@ export const SHOP_ODDS = [
 /** What the next level of the shop costs (from level 1: one press, one level). */
 // (dearer level by level: one saving for the top gets two 5⛽ ★3 about wave 65, not 35)
 export const SHOP_UP = [8, 16, 32, 48, 80, 105, 200, 348];
-/** Presses each of those takes (the price split among them): to level 8, 5; to level 9, 6. */
-export const SHOP_UP_STEPS = [1, 1, 1, 1, 1, 1, 5, 6];
+/** Presses each of those takes (the price split among them): to level 7, 3; to level 8, 5; to level 9, 6. */
+export const SHOP_UP_STEPS = [1, 1, 1, 1, 1, 3, 5, 6];
 /** How many rides may be on the field, by the shop's level. */
 export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
 /**
@@ -436,7 +439,13 @@ export const bonusCap = (b: { lvl: number; star?: number }, story = false) =>
 export const MT09_FEED = [0.25, 0.5, 1];
 /** …and it shoots this much faster, by the stars of the ride feeding it (on top of a Z1000's boost). */
 export const MT09_FEED_RATE = [1.2, 1.4, 1.6];
-export const MT09_GROW = 5;
+export const MT09_GROW = 6;
+/** …and for each MT09_EXEC_PER harm it has grown, MT09_EXEC more of its shots finish the foe outright (not a boss). */
+export const MT09_EXEC = 0.002;
+export const MT09_EXEC_PER = 300;
+/** The chance an MT-09's shot finishes its foe outright (see MT09_EXEC). */
+export const mt09Exec = (b: { lvl: number; bonus?: number; shop?: boolean }) =>
+  b.shop && b.lvl === LV.mt09 ? Math.floor((b.bonus ?? 0) / MT09_EXEC_PER) * MT09_EXEC : 0;
 /**
  * How far a shop ride shoots, by its stars: ★1 the roads next to it (each 50 px off), ★2 the ones past them too (150 px), ★3 the
  * whole map. The Exciter and the 2 cẳng (and the tractor) reach the whole map at any star.
@@ -485,9 +494,9 @@ const SHOP_INFO: Record<number, string> = {
   3: "Cứ 10 giây có 2 giây bắn nhanh gấp đôi",
   4: "Đánh dấu quái trúng đạn: quái đó mất thêm 35% sát thương từ mọi xe trong 5 giây (phần thêm tính cho MT-15)",
   5: "Luôn nhắm quái nhiều máu nhất; quái trúng đạn còn dưới 10% máu thì bị kết liễu ngay, và mỗi phát có 0,75% kết liễu luôn (trừ trùm)",
-  6: "Hất bùn: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 2 giây (+0,5 giây mỗi sao)",
+  6: "Quái quanh chỗ trúng (55) mất máu và chậm 30% trong 2 giây (+0,5 giây mỗi sao)",
   7: "Ưu tiên nhắm quái to hoặc trùm trong tầm, không có thì nhắm quái chạy nhanh nhất; đạn xuyên giáp: bắn quái to (trâu, xe ben, Lead, bò, khủng long và mọi trùm) đau gấp đôi, bỏ qua giáp",
-  8: "Hất bùn đặc: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 1 giây (+0,5 giây mỗi sao)",
+  8: "Quái quanh chỗ trúng (55) mất máu và chậm 30% trong 1 giây (+0,5 giây mỗi sao)",
   9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3); đủ 4 xe quanh nó thì bắn cả bản đồ, +20 / 60 / 150 sát thương và tự bắn nhanh thêm theo xe đắt nhất trong 4 xe đó: 1⛽ 5%, 2⛽ 8%, 3⛽ 11%, 4⛽ 17%, 5⛽ 22%",
   10: "Cứ 7 giây làm choáng mọi quái trong tầm 1,5 giây (+30% mỗi sao) và phá giáp xe ben 4 giây",
   11: "Bắn 3 quái một lúc, quái trúng đạn chậm 15% trong 1,5 giây; đèn pha: quái trong vùng đèn (220) bị mọi xe bắn đau thêm 20% (phần thêm tính cho GS), soi rõ sương mù",
@@ -1310,7 +1319,19 @@ export type Foe = {
 };
 export type Can = { id: number; x: number; y: number; until: number };
 export type Fx =
-  | { k: "bolt"; x1: number; y1: number; x2: number; y2: number; to?: Foe; c: string; from: number; until: number; r: number }
+  | {
+      k: "bolt";
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      to?: Foe;
+      c: string;
+      from: number;
+      until: number;
+      r: number;
+      icon?: string;
+    }
   | { k: "ring"; x: number; y: number; r: number; c: string; until: number; from: number }
   | { k: "text"; x: number; y: number; text: string; c: string; until: number; from: number }
   /** The tractor's missile, flying in an arc to where its bomb goes off. */
@@ -1542,6 +1563,33 @@ export class Game {
   feedRate(b: Bike) {
     const f = this.bench[this.bench.length - 1];
     return b.shop && b.lvl === LV.mt09 && f ? MT09_FEED_RATE[f.star ?? 0] : 1;
+  }
+  /**
+   * The shots a second of the ride on field spot i, piece by piece: its own, then each thing making it faster or slower now
+   * (a label, a factor), and all of it together. On the bench: its own only (it doesn't fight).
+   */
+  rateParts(i: number) {
+    const b = this.at(i);
+    const base = b ? bikeRate(b) : 0;
+    const parts: [string, number][] = [];
+    if (!b || this.onBench(i)) return { base, parts, total: base };
+    const t = this.t;
+    const slots = this.map.slots;
+    const s = slots[i];
+    if (b.lvl === 3 && b.sk % 10 >= 8) parts.push(["Lên ga", 2]);
+    // (a Z1000 next door: 25% faster; on the shop road by its stars, the best of them if more than one)
+    let zBoost = 1;
+    this.bikes.forEach((o, j) => {
+      if (o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1)
+        zBoost = Math.max(zBoost, o.shop ? Z_BOOST[o.star ?? 0] : 1.25);
+    });
+    if (zBoost > 1) parts.push(["cạnh Z1000", zBoost]);
+    if (this.zFull(i)) parts.push(["Z1000 đủ 4 xe", this.zRate(i)]);
+    if (this.feedRate(b) > 1) parts.push(["ô nạp MT-09", this.feedRate(b)]);
+    if (this.rateBuff > 1) parts.push(["hệ thống", this.rateBuff]);
+    if (this.light === "green") parts.push(["đèn xanh", 2]);
+    if ((b.slowed ?? 0) > t) parts.push(["khủng long gầm", 0.5]);
+    return { base, parts, total: parts.reduce((v, [, k]) => v * k, base) };
   }
   /** Rides on the field now, and how many may be. */
   fieldCount() {
@@ -2823,18 +2871,7 @@ export class Game {
         return;
       }
       // how fast: the TFX's bursts, a Z1000 next door
-      let rate = bikeRate(b);
-      if (b.lvl === 3 && b.sk % 10 >= 8) rate *= 2;
-      // (a Z1000 next door: 25% faster; on the shop road by its stars, the best of them if more than one)
-      let zBoost = 1;
-      this.bikes.forEach((o, j) => {
-        if (o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1)
-          zBoost = Math.max(zBoost, o.shop ? Z_BOOST[o.star ?? 0] : 1.25);
-      });
-      rate *= zBoost * this.rateBuff * (zFull ? this.zRate(i) : 1) * this.feedRate(b);
-      if (this.light === "green") rate *= 2;
-      if ((b.slowed ?? 0) > t) rate *= 0.5;
-      b.cd -= dt * rate;
+      b.cd -= dt * this.rateParts(i).total;
       if (b.cd > 0) return;
       const near = inRange(s, range);
       if (!near.length) {
@@ -2872,6 +2909,8 @@ export class Game {
           r: b.shop
             ? 1.6 + SHOP_TIER[b.lvl - 1] * 0.55 + (b.lvl === LV.mt09 ? Math.floor((b.bonus ?? 0) / 300) * 0.5 : 0)
             : 1.8 + b.lvl * 0.22,
+          // (the MT-09 shoots skulls)
+          icon: b.lvl === LV.mt09 && b.shop ? "💀" : undefined,
         }); // (bigger shots, dearer rides
         this.pending.push({ at: t + land, run: onHit });
         return land;
@@ -3008,6 +3047,12 @@ export class Game {
           shot(target, () => {
             const alive = !target.dead;
             hit(target, dmg);
+            // (the shop road's MT-09: a share of its shots, growing with its grown harm, finish the foe outright: not a boss)
+            const exec = mt09Exec(b);
+            if (exec && !target.dead && !(FOES[target.kind].boss && !target.mini) && this.rng() < exec) {
+              hit(target, target.hp, false, true);
+              this.fx.push({ k: "text", x: target.x, y: target.y - 18, text: "💀", c: "#67e8f9", until: this.t + 0.6, from: this.t });
+            }
             // (the shop road's MT-09: each foe it finishes, 10–99 points more, at random)
             if (b.shop && this.level.endless && b.lvl === LV.mt09 && alive && target.dead) {
               const pts = 10 + Math.floor(this.rng() * 90);
