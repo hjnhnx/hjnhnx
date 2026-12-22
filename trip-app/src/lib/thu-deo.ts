@@ -492,7 +492,10 @@ export const skillOf = (b: { lvl: number; star?: number; shop?: boolean }) =>
   b.shop && b.lvl === 7 ? "Xuyên giáp" : b.shop && isTractor(b) ? "☢️ Tên lửa" : rideOf(b).skill;
 /** How far a ride shoots (the shop road's: by its stars). */
 export const rangeOf = (b: { lvl: number; star?: number; shop?: boolean }) =>
-  !b.shop ? RIDES[b.lvl - 1].range : SHOP_TIER[b.lvl - 1] === 5 || b.lvl === LV.mt09 ? ALL : SHOP_RANGE[b.star ?? 0];
+  !b.shop ? RIDES[b.lvl - 1].range : SHOP_TIER[b.lvl - 1] === 5 || b.lvl === LV.mt09 ? ALL : SHOP_RANGE[rangeStar(b)];
+/** The stars a ride's range goes by (the shop road's): its own, but a star more for the Harley 48 and the GS (★1 as far as ★2, ★2 the whole map). */
+export const rangeStar = (b: { lvl: number; star?: number }) =>
+  Math.min(SHOP_RANGE.length - 1, (b.star ?? 0) + (b.lvl === LV.harley || b.lvl === LV.gs ? 1 : 0));
 /** How many copies a ride is made of (★1 one, ★2 three, ★3 nine). */
 export const copiesOf = (star: number) => 3 ** star;
 /** Is it a tractor (a 2 cẳng at the top: STAR_MAX stars; on the shop road, ★3)? */
@@ -1450,7 +1453,7 @@ export class Game {
   /** How far a ride shoots on this map (see MapDef's `reach`). */
   reach(b: Bike) {
     const r = rangeOf(b);
-    return b.shop && r < ALL && this.map.reach ? this.map.reach[b.star ?? 0] : r;
+    return b.shop && r < ALL && this.map.reach ? this.map.reach[rangeStar(b)] : r;
   }
   /** Is the ride on field spot i a shop road Z1000 with a ride on all four sides (the whole map, and harder)? */
   zFull(i: number) {

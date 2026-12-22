@@ -53,6 +53,7 @@ import {
   posAt,
   rangeLabel,
   rangeOf,
+  rangeStar,
   RIDES,
   TOP,
   TRACTOR,
@@ -2136,6 +2137,24 @@ function drawGame(
   }
   ctx.drawImage(bg, 0, 0, W, H);
   ctx.globalAlpha = 1;
+  // the tent still has its tractor (the endless road's, once a run): a shield by it, softly glowing
+  if (g.level.endless && !g.mowerUsed) {
+    const [tx, ty] = g.map.tent;
+    const sx = tx - 24;
+    const sy = ty - 22;
+    const glow = ctx.createRadialGradient(sx, sy, 2, sx, sy, 14);
+    glow.addColorStop(0, `rgba(125,211,252,${0.45 + 0.2 * Math.sin(t * 3)})`);
+    glow.addColorStop(1, "rgba(125,211,252,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = "15px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#000";
+    ctx.fillText("🛡️", sx, sy);
+  }
   const slots = g.map.slots;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -3421,8 +3440,9 @@ export default function ThuDeoGame({
             <li>
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
               thứ 9 nhấp nháy ★3!; xe đã ★3 thì chợ ra ít đi một nửa); xe ★3 loại 1–4⛽ mạnh thêm 5% / 10% / 15% / 20%. Tầm bắn: ★1 tới
-              đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ và MT-09 luôn cả bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc,
-              riêng Exciter 10); 2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông dân).
+              đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ và MT-09 luôn cả bản đồ; Harley 48 và R 1250 GS: ★1 đã qua 2 đường, ★2 cả
+              bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc, riêng Exciter 10); 2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông
+              dân).
             </li>
             <li>
               Bấm ⏫ Chợ để lên 1 cấp (lên cấp 8 và cấp 9 phải bấm 4 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ
@@ -3769,7 +3789,7 @@ export default function ThuDeoGame({
                   {info !== null && g?.zFull(info)
                     ? "cả bản đồ (đủ 4 xe quanh)"
                     : infoBike.shop && g && g.reach(infoBike) < 2000
-                      ? infoBike.star
+                      ? rangeStar(infoBike)
                         ? "qua 2 đường"
                         : "sát đường"
                       : rangeLabel(g ? g.reach(infoBike) : rangeOf(infoBike))}
