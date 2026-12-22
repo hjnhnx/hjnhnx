@@ -439,7 +439,7 @@ const SHOP_INFO: Record<number, string> = {
   5: "Luôn nhắm quái nhiều máu nhất",
   6: "Hất bùn: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 2 giây (+0,5 giây mỗi sao)",
   7: "Ở Chợ xe chỉ bắn thường, không làm choáng",
-  8: "Hất bùn đặc: quái quanh chỗ trúng (55) mất máu và chậm 40% trong 2 giây (+0,5 giây mỗi sao)",
+  8: "Hất bùn đặc: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 1 giây (+0,5 giây mỗi sao)",
   9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3); đủ 4 xe quanh nó thì bắn cả bản đồ và +20 / 60 / 150 sát thương",
   10: "Cứ 7 giây làm choáng mọi quái trong tầm 1,5 giây (+30% mỗi sao) và phá giáp xe ben 4 giây",
   11: "Bắn 3 quái một lúc, quái trúng đạn chậm 15% trong 1,5 giây; soi rõ sương mù quanh xe",
@@ -2683,11 +2683,12 @@ export class Game {
           shot(target, () => {
             // the mud lands where the foe is now: all round it slowed and hurt
             const now = this.t;
-            const slowF = b.lvl === 8 ? 0.4 : 0.3;
+            // (the CL500's mud thicker: 40% slower; the shop's way, 30% like the XR190L's, and shorter)
+            const slowF = b.lvl === 8 && !b.shop ? 0.4 : 0.3;
             for (const f of this.foes)
               if (!f.dead && Math.hypot(f.x - target.x, f.y - target.y) <= 55) {
                 f.slowF = Math.max(f.slow > now ? f.slowF : 0, slowF);
-                f.slow = now + 2 + (b.shop ? (b.star ?? 0) * 0.5 : 0);
+                f.slow = now + (b.shop && b.lvl === 8 ? 1 : 2) + (b.shop ? (b.star ?? 0) * 0.5 : 0);
                 hit(f, dmg, b.lvl === 8);
               }
             this.fx.push({ k: "ring", x: target.x, y: target.y, r: 55, c: "#92400e", until: now + 0.25, from: now });

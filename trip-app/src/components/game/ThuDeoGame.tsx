@@ -1215,10 +1215,81 @@ function drawBossAt(ctx: CanvasRenderingContext2D, boss: FoeKind, t: number, fac
   if (boss === "den") drawLight(ctx, 0, 0, t, ["green", "yellow", "red"][Math.floor(t / 1.2) % 3], false);
   else if (boss === "chet") drawDeath(ctx, 0, 0, t, false, false);
   else if (boss === "kimanh") drawBossKA(ctx, t, 1, true, false, false, face);
-  else if (boss === "bo" || boss === "khunglong") drawBigEmoji(ctx, FOES[boss].icon, 40, false);
+  else if (boss === "bo" || boss === "khunglong") drawBeast(ctx, boss, 40, t, t * 30, false, 9, false);
   else drawCat(ctx, 0, 0, t, false, false, false);
 }
 /** A boss drawn as its emoji, big, facing the way it goes (the cow, the dinosaur). */
+/**
+ * The cow or the dinosaur, alive: a shadow, a bob and a sway with its steps (`d`: the road it has covered), facing its way.
+ * `since`: s since its move (the cow's charge: leaning in, dust behind, speed lines; the dinosaur's roar: swelling, shaking,
+ * rings of sound ahead of it). Dazed: no steps.
+ */
+function drawBeast(
+  ctx: CanvasRenderingContext2D,
+  kind: "bo" | "khunglong",
+  size: number,
+  t: number,
+  d: number,
+  right: boolean,
+  since: number,
+  dazed: boolean,
+) {
+  const dino = kind === "khunglong";
+  const step = dazed ? 0 : d / (dino ? 9 : 6);
+  const lift = Math.abs(Math.sin(step)) * (dino ? 4 : 3);
+  const sway = Math.sin(step) * (dino ? 0.06 : 0.09);
+  const dir = right ? 1 : -1;
+  // the shadow, smaller as it lifts
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.42, size * 0.42 - lift, size * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  if (dino && !dazed && lift < 0.6) ctx.translate(Math.sin(t * 60) * 0.8, 0); // (a stomp: the ground shakes)
+  if (kind === "bo" && since < 0.45) {
+    // the charge: leaning into it, dust behind, speed lines
+    const k = 1 - since / 0.45;
+    ctx.globalAlpha = 0.55 * k;
+    ctx.fillStyle = "#d6d3d1";
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(-dir * (size * 0.5 + i * 7), size * 0.3 - i * 2, 4 + i * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 1.5;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-dir * size * 0.45, i * 8);
+      ctx.lineTo(-dir * size * 0.95, i * 8);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.rotate(dir * 0.28 * k);
+  }
+  if (dino && since < 0.7) {
+    // the roar: swelling and shaking, rings of sound ahead of it
+    const k = 1 - since / 0.7;
+    ctx.translate(Math.sin(t * 90) * 1.5 * k, 0);
+    ctx.strokeStyle = "#bef264";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const r = size * 0.35 + ((since * 90 + i * 14) % 42);
+      ctx.globalAlpha = 0.7 * k * (1 - ((since * 90 + i * 14) % 42) / 42);
+      ctx.beginPath();
+      ctx.arc(dir * size * 0.3, -size * 0.15, r, dir > 0 ? -0.6 : Math.PI - 0.6, dir > 0 ? 0.6 : Math.PI + 0.6);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    const swell = 1 + 0.14 * k;
+    ctx.scale(swell, swell);
+  }
+  ctx.translate(0, -lift);
+  ctx.rotate(sway);
+  drawBigEmoji(ctx, FOES[kind].icon, size, right);
+  ctx.restore();
+}
+
 /** This wave's top five rides by the harm they've done (field and bench). */
 function topDealers(g: Game) {
   return ([...g.bikes, ...g.bench].filter((b) => b && (b.dealt ?? 0) > 0) as NonNullable<Game["bikes"][number]>[])
@@ -1689,7 +1760,9 @@ function drawGame(
       else if (f.kind === "chet") drawDeath(ctx, 0, 0, t, right, f.stun > t);
       else if (f.kind === "kimanh")
         drawBossKA(ctx, t, f.phase ?? 1, (f.hide ?? 0) <= t || g.seenFog.has(f), f.phase === 2 && (f.punchT ?? 9) < 0.3, right, face);
-      else if (f.kind === "bo" || f.kind === "khunglong") drawBigEmoji(ctx, FOES[f.kind].icon, FOES[f.kind].size, right);
+      else if (f.kind === "bo" || f.kind === "khunglong")
+        // (its charge or roar: not the moment it comes in, while it can't be hurt yet)
+        drawBeast(ctx, f.kind, FOES[f.kind].size, t, f.d, right, (f.safe ?? 0) > t - 0.5 ? 9 : f.kind === "bo" ? f.hop : f.nap, f.stun > t);
       else drawCat(ctx, 0, 0, t, f.sleep > t, right, f.stun > t);
       ctx.restore();
       if (f.mini && f.hp < f.max) {
