@@ -20,6 +20,7 @@ import {
   SHOP,
   SHOP_ODDS,
   SHOP_TIER,
+  Z_FULL,
   POINTS_MAX,
   ENDLESS_BOSSES,
   ENDLESS_END,
@@ -32,7 +33,6 @@ import {
   bonusCap,
   ALL_LVLS,
   infoOf,
-  Z_FULL,
   FAR,
   skillOf,
   bikeDamage,
@@ -3567,7 +3567,9 @@ export default function ThuDeoGame({
                   {(bikeDamage(infoBike) + (info !== null && g?.zFull(info) ? Z_FULL[infoBike.star ?? 0] : 0)).toLocaleString("vi-VN", {
                     maximumFractionDigits: 1,
                   })}{" "}
-                  sát thương/phát · {bikeRate(infoBike).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} phát/giây · tầm{" "}
+                  sát thương/phát ·{" "}
+                  {(bikeRate(infoBike) * (info !== null && g ? g.zRate(info) : 1)).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}{" "}
+                  phát/giây · tầm{" "}
                   {info !== null && g?.zFull(info)
                     ? "cả bản đồ (đủ 4 xe quanh)"
                     : infoBike.shop && g && g.reach(infoBike) < 2000

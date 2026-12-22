@@ -393,8 +393,10 @@ const growTo = (w: number) => SHOP_TUNE.grow ** (Math.min(w, SHOP_TUNE.bend) - 1
 const SHOP_DPS = [1, 1.1, 1.2, 1.8, 50 / SHOP_TUNE.power, 2, 2.2, 2.6, 4.5, 5, 2.4, 5.5, 6.5, 1.1, 1.2, 1.25, 2, 3, 3.2, 1.5, 3, 6, 8];
 /** The Exciter ★1's hops hit this much harder (flat). */
 const EXCITER_ONE = 10;
-/** A Z1000 with a ride on every side of it: the whole map, and this much harder, by its stars. */
+/** A Z1000 with a ride on every side of it: the whole map, this much harder (by its stars), and Z_FULL_RATE faster for each ⛽
+ * of the dearest of the four (10%–50%). */
 export const Z_FULL = [20, 60, 150];
+export const Z_FULL_RATE = 0.1;
 /** The tier whose rides grow harder by their kills: GROW a kill, GROW_CHANCE of the time, up to GROW_CAP by their stars (one
  * lucky ★3 would carry a team alone else); the MT-09 grows too, MT09_GROW a kill, with no end. */
 export const GROW_TIER = 2;
@@ -450,7 +452,7 @@ const SHOP_INFO: Record<number, string> = {
   6: "Hất bùn: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 2 giây (+0,5 giây mỗi sao)",
   7: "Ưu tiên nhắm quái to hoặc trùm trong tầm, không có thì nhắm quái chạy nhanh nhất; đạn xuyên giáp: bắn quái to (trâu, xe ben, Lead, bò, khủng long và mọi trùm) đau gấp đôi, bỏ qua giáp",
   8: "Hất bùn đặc: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 1 giây (+0,5 giây mỗi sao)",
-  9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3); đủ 4 xe quanh nó thì bắn cả bản đồ và +20 / 60 / 150 sát thương",
+  9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3); đủ 4 xe quanh nó thì bắn cả bản đồ, +20 / 60 / 150 sát thương và tự bắn nhanh thêm theo xe đắt nhất trong 4 xe đó: 1⛽ 10%, 2⛽ 20%, 3⛽ 30%, 4⛽ 40%, 5⛽ 50%",
   10: "Cứ 7 giây làm choáng mọi quái trong tầm 1,5 giây (+30% mỗi sao) và phá giáp xe ben 4 giây",
   11: "Bắn 3 quái một lúc, quái trúng đạn chậm 15% trong 1,5 giây; đèn pha: quái trong vùng đèn (220) bị mọi xe bắn đau thêm 20% (phần thêm tính cho GS), soi rõ sương mù",
   12: "Đạn nảy sang 3 quái gần đó; mỗi cú nảy 20% làm choáng 0,8 giây và 2% / 4% / 6% (★1/★2/★3) làm quái mất ngay 70% máu tối đa (trùm: chỉ ★3, mất 10%); ★1 mỗi cú nảy +10 sát thương",
@@ -1436,6 +1438,18 @@ export class Game {
       b.lvl === LV.z1000 &&
       this.map.slots.filter((o, j) => Math.abs(o.r - s.r) + Math.abs(o.c - s.c) === 1 && this.bikes[j]).length === 4
     );
+  }
+  /** How much faster the Z1000 on field spot i shoots: with a ride on all four sides, by the dearest of them (1⛽ 10% … 5⛽ 50%). */
+  zRate(i: number) {
+    if (!this.zFull(i)) return 1;
+    const s = this.map.slots[i];
+    const top = Math.max(
+      ...this.map.slots.flatMap((o, j) => {
+        const n = this.bikes[j];
+        return Math.abs(o.r - s.r) + Math.abs(o.c - s.c) === 1 && n ? [n.shop ? SHOP_TIER[n.lvl - 1] : 1] : [];
+      }),
+    );
+    return 1 + Z_FULL_RATE * top;
   }
   /** Rides on the field now, and how many may be. */
   fieldCount() {
@@ -2683,7 +2697,7 @@ export class Game {
         if (o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1)
           zBoost = Math.max(zBoost, o.shop ? Z_BOOST[o.star ?? 0] : 1.25);
       });
-      rate *= zBoost * this.rateBuff;
+      rate *= zBoost * this.rateBuff * (zFull ? this.zRate(i) : 1);
       if (this.light === "green") rate *= 2;
       if ((b.slowed ?? 0) > t) rate *= 0.5;
       b.cd -= dt * rate;
