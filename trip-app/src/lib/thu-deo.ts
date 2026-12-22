@@ -2758,8 +2758,10 @@ export class Game {
           c: ride.bg,
           from: t + after,
           until: t + land,
-          // (an MT-09's shots 2 px wider, i.e. 1 px more radius, for each 1000 harm it has grown)
-          r: b.shop ? 1.6 + SHOP_TIER[b.lvl - 1] * 0.55 + (b.lvl === LV.mt09 ? Math.floor((b.bonus ?? 0) / 1000) : 0) : 1.8 + b.lvl * 0.22,
+          // (an MT-09's shots 1 px wider (half a px more radius) for each 300 harm it has grown)
+          r: b.shop
+            ? 1.6 + SHOP_TIER[b.lvl - 1] * 0.55 + (b.lvl === LV.mt09 ? Math.floor((b.bonus ?? 0) / 300) * 0.5 : 0)
+            : 1.8 + b.lvl * 0.22,
         }); // (bigger shots, dearer rides
         this.pending.push({ at: t + land, run: onHit });
         return land;
