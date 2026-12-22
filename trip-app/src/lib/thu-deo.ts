@@ -259,7 +259,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 1,
     range: ALL,
     skill: "Bóng tối",
-    info: "Luôn bắn cả bản đồ, 1 giây 1 phát, sát thương rất to, mỗi viên trúng được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); mỗi quái hạ gục +5 sát thương vĩnh viễn",
+    info: "Luôn bắn cả bản đồ, 1 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); mỗi quái hạ gục +5 sát thương vĩnh viễn",
     bg: "#06b6d4",
     fg: "#0f172a",
   },
@@ -460,6 +460,8 @@ export const SHOP_POINTS: Record<FoeKind, number> = {
 };
 export const SHOP_POINTS_MINI = 500;
 export const SHOP_POINTS_RIDE = 300;
+/** The tent's shield still whole when the bombers come (its tractor never needed): this many points. */
+export const SHIELD_BONUS = 100_000;
 /** The most points a run can send (the boards' cap). */
 export const POINTS_MAX = 10_000_000;
 /** A Z1000's neighbours shoot this much faster, by its stars (the shop road's). */
@@ -1376,6 +1378,8 @@ export class Game {
   /** When the bombers came (past the endless road's last wave; null: not yet), and the kills the rides they blew up paid. */
   raid: number | null = null;
   raidBonus = 0;
+  /** The points for the tent's shield still whole at the bombers (see SHIELD_BONUS). */
+  shieldBonus = 0;
   /** The foe the most rides aim at now (null: none). */
   focus: Foe | null = null;
   cans: Can[] = [];
@@ -2067,6 +2071,12 @@ export class Game {
         }
         this.raidBonus = bonus;
         this.score += bonus;
+        // (the tent never let a foe in: its shield still whole, a prize)
+        if (this.level.endless && !this.mowerUsed) {
+          this.shieldBonus = SHIELD_BONUS;
+          this.score += SHIELD_BONUS;
+          this.say(`🛡️ Khiên lều còn nguyên: +${SHIELD_BONUS.toLocaleString("vi-VN")} điểm!`);
+        }
         this.fx.push({ k: "ring", x: W / 2, y: H / 2, r: 520, c: "#f97316", until: now + 0.8, from: now });
         this.sound("boss");
       },
@@ -2911,8 +2921,8 @@ export class Game {
           shot(target, () => {
             const alive = !target.dead;
             hit(target, dmg);
-            // (the shop road's MT-09: each shot that lands, 10–99 points more, at random)
-            if (b.shop && this.level.endless && b.lvl === LV.mt09) {
+            // (the shop road's MT-09: each foe it finishes, 10–99 points more, at random)
+            if (b.shop && this.level.endless && b.lvl === LV.mt09 && alive && target.dead) {
               const pts = 10 + Math.floor(this.rng() * 90);
               this.score += pts;
               this.fx.push({ k: "text", x: target.x, y: target.y - 30, text: `+${pts}`, c: "#67e8f9", until: this.t + 0.7, from: this.t });

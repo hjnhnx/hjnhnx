@@ -2708,6 +2708,7 @@ export default function ThuDeoGame({
     score?: number;
     bk?: number;
     raid?: number;
+    shield?: number;
     /** The shop road: a tractor made ("Thành tựu nông dân"). */
     farmer?: boolean;
   } | null>(null);
@@ -2930,7 +2931,17 @@ export default function ThuDeoGame({
         }
         store(p);
         keepBk();
-        setEnd({ win, hp: g.hp, wave: g.wave, best, score: held, bk: g.bk, raid: win ? g.raidBonus : undefined, farmer: g.farmer });
+        setEnd({
+          win,
+          hp: g.hp,
+          wave: g.wave,
+          best,
+          score: held,
+          bk: g.bk,
+          raid: win ? g.raidBonus : undefined,
+          shield: win ? g.shieldBonus : undefined,
+          farmer: g.farmer,
+        });
         sound(win ? "win" : "lose");
         setScreen("end");
         if (best && held > 0 && !guest) {
@@ -3480,9 +3491,9 @@ export default function ThuDeoGame({
               1 bản ★1 của xe bất kỳ, nút trong thẻ xe), 1 xe 4⛽ ★3, mọi xe bắn nhanh +10% tới hết ván, hoặc 1 xe 5⛽ ★2. Qua đợt{" "}
               {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá trị của nó (giá × số chiếc) × 300, rồi
               ván kết thúc. Lần đầu có quái chạm lều, 🚜 máy cày chui ra từ lều chạy ngược cả con đường, cán chết mọi quái (kể cả trùm, vẫn
-              tính điểm); chỉ 1 lần mỗi ván. Điểm: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead
-              250, trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long
-              20.000, Kim Anh 30.000.
+              tính điểm); chỉ 1 lần mỗi ván. Lều còn máy cày thì có khiên 🛡️ bên cạnh: tới lúc phi đội tới mà khiên còn nguyên thì +100.000
+              điểm. Điểm: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250, trâu 300, xe ben 400,
+              trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim Anh 30.000.
             </li>
           </ul>
         </details>
@@ -3953,7 +3964,9 @@ export default function ThuDeoGame({
                   <p className="text-xl font-black text-gold">{(end.score ?? 0).toLocaleString("vi-VN")} điểm</p>
                   {end.raid !== undefined && (
                     <p className="text-sm text-dim">
-                      Đánh quái {((end.score ?? 0) - end.raid).toLocaleString("vi-VN")} · ✈️ bom nổ xe +{end.raid.toLocaleString("vi-VN")}
+                      Đánh quái {((end.score ?? 0) - end.raid - (end.shield ?? 0)).toLocaleString("vi-VN")} · ✈️ bom nổ xe +
+                      {end.raid.toLocaleString("vi-VN")}
+                      {end.shield ? ` · 🛡️ khiên còn nguyên +${end.shield.toLocaleString("vi-VN")}` : ""}
                     </p>
                   )}
                   <p className="text-sm text-dim">
