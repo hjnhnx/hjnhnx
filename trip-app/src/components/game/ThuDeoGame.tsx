@@ -4475,6 +4475,8 @@ export default function ThuDeoGame({
               const third = !ninth && have >= 2;
               // already at ★3 on the field or the bench (the tractor too): a little red O, not to buy it by mistake
               const done = [...g.bikes, ...g.bench].some((b) => b && b.lvl === c && (b.star ?? 0) >= SHOP_STAR_MAX);
+              // (pieces of it owned below ★3, beside any ★3 too: the same soft glow as the ★2 hint, without its label)
+              const some = !ninth && !third && mine.some((b) => (b!.star ?? 0) < SHOP_STAR_MAX);
               return (
                 <button
                   key={k}
@@ -4482,7 +4484,7 @@ export default function ThuDeoGame({
                   className={`relative flex h-[4.25rem] flex-1 flex-col items-center justify-end overflow-hidden rounded-lg ring-2 ${
                     ninth
                       ? "animate-pulse bg-gold/35 shadow-[0_0_14px_rgba(250,204,21,0.9)]"
-                      : third
+                      : third || some
                         ? "bg-gold/15 shadow-[0_0_6px_rgba(250,204,21,0.45)]"
                         : "bg-surface"
                   } ${g.fuel < price && !ninth ? "opacity-45" : ""}`}
