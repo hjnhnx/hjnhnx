@@ -343,7 +343,7 @@ export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
  * `can`: a fuel can holds; `interestPer`: a wave dealt with pays 1 more for each this much fuel kept (`interestMax` at most);
  * `dearChance`: how likely a new shop has one card at double the price.
  */
-export const SHOP = { roll: 2, cards: 5, bench: 7, start: 10, boss: 5, can: 1, interestPer: 10, interestMax: 10, dearChance: 0.5 };
+export const SHOP = { roll: 2, cards: 5, bench: 8, start: 10, boss: 5, can: 1, interestPer: 10, interestMax: 10, dearChance: 0.5 };
 /** A wave dealt with pays this (it grows a little, then stops). */
 export const SHOP_INCOME = { base: 6, every: 4, cap: 15 };
 export const shopIncome = (w: number) => Math.min(SHOP_INCOME.cap, SHOP_INCOME.base + Math.floor(w / SHOP_INCOME.every));

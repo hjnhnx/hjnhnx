@@ -2140,16 +2140,6 @@ export default function ThuDeoGame({
         if (p.snap.shop) p.snap = { ...p.snap, level: SHOP_LEVEL.n };
         else p.snap = undefined;
       }
-      // (one kept when the shop road's field had 18 spots: the 3 last ones' rides to the bench, where there's room)
-      if (p.snap?.shop && p.snap.bikes.length === 18 + SHOP.bench) {
-        const field = p.snap.bikes.slice(0, 15);
-        const bench = p.snap.bikes.slice(18);
-        for (const b of p.snap.bikes.slice(15, 18)) {
-          const k = bench.indexOf(null);
-          if (b && k >= 0) bench[k] = b;
-        }
-        p.snap = { ...p.snap, bikes: [...field, ...bench] };
-      }
     } catch {
       /* none */
     }
@@ -3564,7 +3554,7 @@ export default function ThuDeoGame({
         </div>
       )}
       {screen === "play" && g && (
-        <div className="flex w-full justify-center gap-1.5" style={width} aria-label="Hàng chờ">
+        <div className="flex w-full max-w-md justify-center gap-1" aria-label="Hàng chờ">
           {g.bench.map((b, k) => {
             const lifted = dragging && drag.current?.from === g.bikes.length + k;
             return (
@@ -3574,7 +3564,7 @@ export default function ThuDeoGame({
                 ref={(el) => {
                   benchCells.current[k] = el;
                 }}
-                className={`relative flex h-11 ${g.bench.length > 6 ? "w-11" : "w-12"} flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
+                className={`relative flex h-11 min-w-0 max-w-12 flex-1 flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
                   info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : "ring-line"
                 } ${b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
               >
