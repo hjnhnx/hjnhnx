@@ -1545,7 +1545,9 @@ function drawGame(
     roundRect(ctx, -24, -21, 48, 42, 8);
     ctx.fillStyle = "rgba(15,23,42,0.55)";
     ctx.fill();
-    ctx.strokeStyle = b.lvl >= 11 ? `rgba(250,204,21,${0.6 + 0.4 * Math.sin(t * 5)})` : ride.bg;
+    // (the top rides' rim glows gold: on the shop's way, the 5⛽ ones; else the story's top three)
+    const top = b.shop ? SHOP_TIER[b.lvl - 1] === 5 : b.lvl >= 11 && b.lvl <= TOP;
+    ctx.strokeStyle = top ? `rgba(250,204,21,${0.6 + 0.4 * Math.sin(t * 5)})` : ride.bg;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.save();

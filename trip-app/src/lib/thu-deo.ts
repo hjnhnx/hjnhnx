@@ -2644,7 +2644,18 @@ export class Game {
        */
       const shot = (f: Foe, onHit: () => void, x1 = ox, y1 = oy, after = 0) => {
         const land = after + Math.min(BOLT_MAX, Math.hypot(f.x - x1, f.y - y1) / BOLT_SPEED);
-        this.fx.push({ k: "bolt", x1, y1, x2: f.x, y2: f.y, to: f, c: ride.bg, from: t + after, until: t + land, r: 1.8 + b.lvl * 0.22 });
+        this.fx.push({
+          k: "bolt",
+          x1,
+          y1,
+          x2: f.x,
+          y2: f.y,
+          to: f,
+          c: ride.bg,
+          from: t + after,
+          until: t + land,
+          r: b.shop ? 1.6 + SHOP_TIER[b.lvl - 1] * 0.55 : 1.8 + b.lvl * 0.22,
+        }); // (bigger shots, dearer rides
         this.pending.push({ at: t + land, run: onHit });
         return land;
       };
