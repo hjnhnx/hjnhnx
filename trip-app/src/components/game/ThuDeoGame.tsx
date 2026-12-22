@@ -128,6 +128,8 @@ type Hud = {
   top: string;
   next: number;
   light: string | null;
+  /** The roll button shut (late in a wave). */
+  shut: boolean;
 };
 
 const SPEAKERS: Record<Speaker, { name: string; img?: string }> = {
@@ -2871,6 +2873,7 @@ export default function ThuDeoGame({
     top: "",
     next: 0,
     light: null,
+    shut: false,
   });
   const [speed, setSpeed] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -3319,6 +3322,7 @@ export default function ThuDeoGame({
             : "",
           next,
           light: g.light,
+          shut: !!g.level.shop && g.rollShut(),
         };
         setHud((o) =>
           o.fuel === h.fuel &&
@@ -3331,7 +3335,8 @@ export default function ThuDeoGame({
           o.shop === h.shop &&
           o.top === h.top &&
           o.next === h.next &&
-          o.light === h.light
+          o.light === h.light &&
+          o.shut === h.shut
             ? o
             : h,
         );
@@ -3462,7 +3467,8 @@ export default function ThuDeoGame({
   const rollShop = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (!g.roll()) flash(`Không đủ xăng ⛽ (cần ${SHOP.roll})`);
+    if (g.rollShut()) flash("🔒 Đợt sắp xong: chợ khoá roll tới đợt sau");
+    else if (!g.roll()) flash(`Không đủ xăng ⛽ (cần ${SHOP.roll})`);
   };
   const upShop = () => {
     const g = game.current;
@@ -3663,8 +3669,8 @@ export default function ThuDeoGame({
             </li>
             <li>
               <b>🛒 Chợ</b>: mọi xe đều mua ở chợ. Mỗi màn bắt đầu với {SHOP.start}⛽, chợ cấp 1 và 1 Xe lăn miễn phí. Chợ có {SHOP.cards}{" "}
-              thẻ, roll {SHOP.roll}⛽, 70% có 1 thẻ đắt gấp đôi (nhãn đỏ ×2). Xe chia 5 bậc giá 1–5⛽ (xem mục {ALL_LVLS} xe ở chợ bên
-              dưới); chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
+              thẻ, roll {SHOP.roll}⛽ (khoá roll khi đợt đã xong 80%, mở lại ở đợt sau), 70% có 1 thẻ đắt gấp đôi (nhãn đỏ ×2). Xe chia 5
+              bậc giá 1–5⛽ (xem mục {ALL_LVLS} xe ở chợ bên dưới); chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
             </li>
             <li>
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
@@ -4116,22 +4122,25 @@ export default function ThuDeoGame({
                 hết
               </button>
             )}
-            {info !== null && g && g.cloners > 0 && (
-              <button
-                onClick={() => {
-                  if (g.clone(info)) setHud((o) => ({ ...o, shop: `${o.shop}+` }));
-                }}
-                className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold text-sky-300 ring-1 ring-sky-400/60"
-              >
-                🧬 Nhân bản
-                <br />
-                còn {g.cloners}
+            {/* sell, and under it the cloner (when there is one) */}
+            <div className="flex shrink-0 flex-col gap-1.5">
+              <button onClick={sellInfo} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-gold ring-1 ring-gold/40">
+                Bán
+                <br />+{g?.sellPrice(info!) ?? 0}⛽
               </button>
-            )}
-            <button onClick={sellInfo} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-gold ring-1 ring-gold/40">
-              Bán
-              <br />+{g?.sellPrice(info!) ?? 0}⛽
-            </button>
+              {info !== null && g && g.cloners > 0 && (
+                <button
+                  onClick={() => {
+                    if (g.clone(info)) setHud((o) => ({ ...o, shop: `${o.shop}+` }));
+                  }}
+                  className="rounded-lg px-2 py-1.5 text-xs font-bold text-sky-300 ring-1 ring-sky-400/60"
+                >
+                  🧬 Nhân bản
+                  <br />
+                  còn {g.cloners}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -4348,8 +4357,12 @@ export default function ThuDeoGame({
             </button>
           ) : level.shop && g ? (
             <>
-              <Button className="h-12 flex-1 whitespace-nowrap px-2 text-sm" onClick={rollShop} disabled={paused || g.fuel < SHOP.roll}>
-                Roll {SHOP.roll}⛽
+              <Button
+                className="h-12 flex-1 whitespace-nowrap px-2 text-sm"
+                onClick={rollShop}
+                disabled={paused || g.fuel < SHOP.roll || hud.shut}
+              >
+                {hud.shut ? "🔒 " : ""}Roll {SHOP.roll}⛽
               </Button>
               <button
                 onClick={upShop}

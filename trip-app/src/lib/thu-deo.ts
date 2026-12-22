@@ -339,6 +339,8 @@ export const SHOP_ODDS = [
 // (dearer level by level: one saving for the top gets two 5⛽ ★3 about wave 65, not 35)
 export const SHOP_UP = [8, 16, 32, 48, 80, 105, 200, 348];
 /** Presses each of those takes (the price split among them): to level 6, 2; to level 7, 3; to level 8, 5; to level 9, 6. */
+/** How far into a wave (its foes dealt with) the roll button shuts till the next. */
+export const ROLL_SHUT = 0.8;
 export const SHOP_UP_STEPS = [1, 1, 1, 1, 2, 3, 5, 6];
 /** How many rides may be on the field, by the shop's level. */
 export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
@@ -1632,9 +1634,13 @@ export class Game {
   private get shopOpen() {
     return !!this.level.shop && this.status === "play" && this.raid === null;
   }
+  /** Rolling is shut late in a wave (ROLL_SHUT of it dealt with): the shop's last look comes before. */
+  rollShut() {
+    return (this.waveDone() ?? 0) >= ROLL_SHUT;
+  }
   /** A new shop, for SHOP.roll fuel. */
   roll() {
-    if (!this.shopOpen || this.fuel < SHOP.roll) return false;
+    if (!this.shopOpen || this.fuel < SHOP.roll || this.rollShut()) return false;
     this.fuel -= SHOP.roll;
     this.refill();
     this.sound("coin");
@@ -1665,6 +1671,8 @@ export class Game {
     }
     this.upStep = 0;
     this.shopLv++;
+    // (a new level: the shop's cards new at once, by its odds, free; not when it's locked)
+    if (!this.shopLocked) this.refill();
     this.say(`⏫ Chợ lên cấp ${this.shopLv}: ${this.cap()} xe trên bãi`);
     this.sound("up");
     return true;
