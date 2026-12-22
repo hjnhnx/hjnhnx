@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { submitSoloScore, type SoloResult } from "@/app/actions/games";
 import { motoBank, thudeoBossReward } from "@/app/actions/moto";
 import Avatar from "@/components/Avatar";
@@ -20,6 +20,7 @@ import {
   SHOP,
   SHOP_ODDS,
   SHOP_TIER,
+  SHOP_UP_STEPS,
   Z_FULL,
   POINTS_MAX,
   ENDLESS_BOSSES,
@@ -73,6 +74,8 @@ import InviteButton from "./InviteButton";
 
 const LOCAL = "thudeo-progress";
 const STEP = 1 / 60;
+/** What the speed button's ×1 and ×2 really run at (the game's clock, before PACE). */
+const SPEED_REAL: Record<number, number> = { 1: 1.75, 2: 3.3 };
 const PACE = 0.64; // the whole game runs slower than its clock (×1 and ×2 alike): the same fight, more time to think
 const TOTAL_LEVELS = 20;
 
@@ -435,12 +438,27 @@ type ThingKind =
   | "plum"
   | "tea"
   | "lamp"
-  | "corn";
+  | "corn"
+  | "fall"
+  | "gold"
+  | "bare"
+  | "snowpine"
+  | "snowman";
 /**
  * A level's land, by the place it is: what stands there (kinds, by weight; `n` of them), the little flowers in the grass,
  * rice or tea terraces, water (a river across, or a lake) and clouds low over the passes.
  */
-type Scene = { things: [ThingKind, number][]; n: number; dots?: string[]; terrace?: boolean; water?: "river" | "lake"; clouds?: number };
+type Scene = {
+  things: [ThingKind, number][];
+  n: number;
+  dots?: string[];
+  terrace?: boolean;
+  water?: "river" | "lake";
+  clouds?: number;
+  /** The grass's lighter patches and its tufts (default: green). */
+  patch?: string;
+  tuft?: string;
+};
 const SCENES: Record<number, Scene> = {
   1: {
     things: [
@@ -637,6 +655,64 @@ const FOREST_SCENE: Scene = {
   ],
   n: 220,
 };
+/** The endless road's land by the season, turning every SEASON_WAVES waves: spring, summer (the forest), autumn, winter. */
+const SEASON_WAVES = 10;
+const SEASONS: { name: string; land: { top: string; bottom: string; road: string }; scene: Scene }[] = [
+  {
+    name: "🌸 Mùa xuân",
+    land: { top: "#24432f", bottom: "#3f6b3d", road: "#6b5844" },
+    scene: {
+      things: [
+        ["tree", 28],
+        ["peach", 18],
+        ["plum", 12],
+        ["bush", 16],
+        ["pine", 18],
+        ["rock", 8],
+      ],
+      n: 220,
+      dots: ["#f9a8d4", "#fde047", "#f8fafc", "#fbcfe8"],
+    },
+  },
+  { name: "☀️ Mùa hạ", land: FOREST, scene: FOREST_SCENE },
+  {
+    name: "🍂 Mùa thu",
+    land: { top: "#3b3020", bottom: "#5e4b2a", road: "#6b5844" },
+    scene: {
+      things: [
+        ["fall", 34],
+        ["gold", 24],
+        ["pine", 16],
+        ["bush", 12],
+        ["rock", 10],
+      ],
+      n: 220,
+      dots: ["#ea580c", "#dc2626", "#facc15", "#b45309"],
+      patch: "rgba(217,119,6,0.09)",
+      tuft: "rgba(202,138,4,0.4)",
+    },
+  },
+  {
+    name: "❄️ Mùa đông",
+    land: { top: "#c7d2de", bottom: "#e7edf3", road: "#57534e" },
+    scene: {
+      things: [
+        ["snowpine", 46],
+        ["bare", 26],
+        ["rock", 14],
+        ["snowman", 3],
+      ],
+      n: 200,
+      dots: ["#ffffff", "#dbeafe"],
+      patch: "rgba(255,255,255,0.45)",
+      tuft: "rgba(100,116,139,0.35)",
+      clouds: 4,
+    },
+  },
+];
+/** How long the land takes to turn to the next season (real ms). */
+const SEASON_FADE = 3500;
+const seasonOf = (wave: number) => Math.floor(Math.max(0, wave - 1) / SEASON_WAVES) % SEASONS.length;
 
 /** A small gold star (centred at x, y), outlined. */
 function starShape(ctx: CanvasRenderingContext2D, x: number, y: number, R: number, r: number) {
@@ -909,7 +985,17 @@ function drawBirdTop(ctx: CanvasRenderingContext2D, t: number, shadow: boolean) 
 /** One thing that stands, drawn at (0, 0) (its foot), its shadow first. */
 function drawThing(ctx: CanvasRenderingContext2D, k: ThingKind) {
   const tall =
-    k === "tree" || k === "peach" || k === "plum" || k === "palm" || k === "karst" || k === "house" || k === "stilt" || k === "stone";
+    k === "tree" ||
+    k === "peach" ||
+    k === "plum" ||
+    k === "palm" ||
+    k === "karst" ||
+    k === "house" ||
+    k === "stilt" ||
+    k === "stone" ||
+    k === "fall" ||
+    k === "gold" ||
+    k === "bare";
   ctx.fillStyle = "rgba(0,0,0,0.25)"; // the shadow, to the lower right
   ctx.beginPath();
   ctx.ellipse(3, 2, tall ? 10 : k === "pine" ? 7 : 6, tall ? 4.5 : 3, 0, 0, Math.PI * 2);
@@ -944,6 +1030,82 @@ function drawThing(ctx: CanvasRenderingContext2D, k: ThingKind) {
       [5, -7, 6, "#15803d"],
       [-2, -13, 4.5, "#22c55e"],
     ]);
+  } else if (k === "fall" || k === "gold") {
+    // autumn's trees: red and orange, or gold
+    ctx.fillStyle = "#4a3222";
+    ctx.fillRect(-1.5, -4, 3, 5);
+    blobs(
+      k === "fall"
+        ? [
+            [0, -10, 9, "#9a3412"],
+            [-5, -7, 6, "#c2410c"],
+            [5, -7, 6, "#dc2626"],
+            [-2, -13, 4.5, "#f97316"],
+          ]
+        : [
+            [0, -10, 9, "#a16207"],
+            [-5, -7, 6, "#ca8a04"],
+            [5, -7, 6, "#d97706"],
+            [-2, -13, 4.5, "#facc15"],
+          ],
+    );
+  } else if (k === "bare") {
+    // winter's bare tree: its branches, a little snow on them
+    ctx.strokeStyle = "#57412f";
+    ctx.lineCap = "round";
+    for (const [w, x1, y1, x2, y2] of [
+      [2.4, 0, 1, 0, -12],
+      [1.4, 0, -5, -6, -11],
+      [1.4, 0, -7, 6, -13],
+      [1, 0, -11, -3, -16],
+      [1, 0, -11, 3, -17],
+    ] as const) {
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    blobs([
+      [-6, -11.5, 1.3, "#f8fafc"],
+      [6, -13.5, 1.3, "#f8fafc"],
+      [0, -12.5, 1.4, "#f8fafc"],
+    ]);
+  } else if (k === "snowpine") {
+    // a pine under snow
+    ctx.fillStyle = "#3f2a1d";
+    ctx.fillRect(-1, -2, 2, 3);
+    for (const [w, top] of [
+      [7, -9],
+      [5.5, -13],
+      [4, -16.5],
+    ] as const) {
+      ctx.fillStyle = "#166534";
+      ctx.beginPath();
+      ctx.moveTo(0, top - 5);
+      ctx.lineTo(-w, top + 6);
+      ctx.lineTo(w, top + 6);
+      ctx.fill();
+      ctx.fillStyle = "#f1f5f9";
+      ctx.beginPath();
+      ctx.moveTo(0, top - 5);
+      ctx.lineTo(-w * 0.55, top + 1);
+      ctx.lineTo(w * 0.55, top + 1);
+      ctx.fill();
+    }
+  } else if (k === "snowman") {
+    // a snowman: two balls, coal eyes, a carrot nose, a red scarf
+    blobs([
+      [0, -4, 5, "#f8fafc"],
+      [0, -11, 3.6, "#ffffff"],
+    ]);
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(-3.5, -8.2, 7, 1.6);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-1.6, -12.4, 0.9, 0.9);
+    ctx.fillRect(0.8, -12.4, 0.9, 0.9);
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(-0.2, -11.2, 2.4, 0.9);
   } else if (k === "peach" || k === "plum") {
     // a tree in blossom: Nhật Tân's peach (pink), Mộc Châu's plum (white)
     const [a, b, c] = k === "peach" ? ["#db2777", "#f472b6", "#fbcfe8"] : ["#d6d3d1", "#f5f5f4", "#ffffff"];
@@ -1188,7 +1350,7 @@ function drawScene(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number, 
     const x = rnd() * W;
     const y = rnd() * H;
     if (wet(x, y, 0)) continue;
-    ctx.fillStyle = "rgba(132,204,22,0.07)";
+    ctx.fillStyle = sc.patch ?? "rgba(132,204,22,0.07)";
     ctx.beginPath();
     ctx.ellipse(x, y, 18 + rnd() * 26, 8 + rnd() * 12, rnd() * 3, 0, Math.PI * 2);
     ctx.fill();
@@ -1204,7 +1366,7 @@ function drawScene(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number, 
       ctx.arc(x, y, sc.dots ? 1.6 : 1.3, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.strokeStyle = "rgba(163,230,53,0.35)";
+      ctx.strokeStyle = sc.tuft ?? "rgba(163,230,53,0.35)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x - 2, y);
@@ -1250,9 +1412,9 @@ function drawScene(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number, 
 }
 
 /** The map, drawn once: the land, the road, the parking spots, the tent. */
-function drawMap(m: MapDef, scale: number, chapter: number, n: number): HTMLCanvasElement {
-  const land = m === MAPS.C ? FOREST : (LANDS[chapter] ?? LANDS[1]);
-  const scene = m === MAPS.C ? FOREST_SCENE : (SCENES[n] ?? SCENES[1]);
+function drawMap(m: MapDef, scale: number, chapter: number, n: number, season = 1): HTMLCanvasElement {
+  const land = m === MAPS.C ? SEASONS[season].land : (LANDS[chapter] ?? LANDS[1]);
+  const scene = m === MAPS.C ? SEASONS[season].scene : (SCENES[n] ?? SCENES[1]);
   const c = document.createElement("canvas");
   c.width = W * scale;
   c.height = H * scale;
@@ -1964,9 +2126,16 @@ function drawGame(
   drag: Drag | null,
   info: number | null,
   face: HTMLImageElement | null,
+  fade?: { from: HTMLCanvasElement; a: number },
 ) {
   const t = g.t;
+  // (the endless road's season turning: the old land, the new one coming in over it)
+  if (fade) {
+    ctx.drawImage(fade.from, 0, 0, W, H);
+    ctx.globalAlpha = fade.a;
+  }
   ctx.drawImage(bg, 0, 0, W, H);
+  ctx.globalAlpha = 1;
   const slots = g.map.slots;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -2037,7 +2206,7 @@ function drawGame(
     ctx.fill();
     // (the top rides' rim glows gold: on the shop's way, the 5⛽ ones; else the story's top three)
     const top = b.shop ? SHOP_TIER[b.lvl - 1] === 5 : b.lvl >= 11 && b.lvl <= TOP;
-    ctx.strokeStyle = top ? `rgba(250,204,21,${0.6 + 0.4 * Math.sin(t * 5)})` : ride.bg;
+    ctx.strokeStyle = top ? `rgba(250,204,21,${0.6 + 0.4 * Math.sin(t * 5)})` : b.shop ? TIER_COLOUR[SHOP_TIER[b.lvl - 1] - 1] : ride.bg; // (the rim: the ride's tier colour, its name card keeps its own)
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.save();
@@ -2543,7 +2712,7 @@ export default function ThuDeoGame({
   useEffect(() => {
     progressRef.current = progress;
     infoRef.current = info;
-    speedRef.current = Math.min(speed, maxSpeed);
+    speedRef.current = SPEED_REAL[Math.min(speed, maxSpeed)] ?? 1;
     pausedRef.current = paused;
   });
 
@@ -2786,9 +2955,18 @@ export default function ThuDeoGame({
     if (!cv || !g) return;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    const key = `${g.level.map}-${g.level.n}`;
-    if (!bgs.current.has(key)) bgs.current.set(key, drawMap(MAPS[g.level.map], 2, g.level.chapter, g.level.n));
-    const bg = bgs.current.get(key)!;
+    // the land (the endless road's: one by the season, all four drawn now, so a turn doesn't stutter)
+    const seasonal = g.level.map === "C";
+    const bgOf = (season: number) => {
+      const key = `${g.level.map}-${g.level.n}${seasonal ? `-${season}` : ""}`;
+      if (!bgs.current.has(key)) bgs.current.set(key, drawMap(MAPS[g.level.map], 2, g.level.chapter, g.level.n, season));
+      return bgs.current.get(key)!;
+    };
+    if (seasonal) SEASONS.forEach((_, k) => bgOf(k));
+    let season = seasonal ? seasonOf(g.wave) : 0;
+    let bg = bgOf(season);
+    /** The land turning to the next season: the old one, and when the turn began (real ms). */
+    let turn: { from: HTMLCanvasElement; at: number } | null = null;
     let raf = 0;
     let last = performance.now();
     let acc = 0;
@@ -2847,7 +3025,25 @@ export default function ThuDeoGame({
         raf = requestAnimationFrame(frame);
         return;
       }
-      drawGame(ctx, g, bg, thumbs.current, drag.current, infoRef.current, face.current);
+      if (seasonal && seasonOf(g.wave) !== season) {
+        season = seasonOf(g.wave);
+        turn = { from: bg, at: now };
+        bg = bgOf(season);
+        flash(SEASONS[season].name);
+      }
+      // (the turn: over SEASON_FADE ms, eased)
+      const p = turn ? Math.min(1, (now - turn.at) / SEASON_FADE) : 1;
+      if (p >= 1) turn = null;
+      drawGame(
+        ctx,
+        g,
+        bg,
+        thumbs.current,
+        drag.current,
+        infoRef.current,
+        face.current,
+        turn ? { from: turn.from, a: p * p * (3 - 2 * p) } : undefined,
+      );
       flyBy(ctx, flyers.current, now / 1000, playing && !pausedRef.current ? dt : 0);
       if (now - lastHud > 120) {
         lastHud = now;
@@ -3107,8 +3303,8 @@ export default function ThuDeoGame({
   }, [full]);
 
   const level = LEVELS[levelN - 1];
-  // the speeds the button goes through (the endless road may run ×3 and ×4)
-  const speeds = [1, 2, 3];
+  // the speeds the button goes through (see SPEED_REAL)
+  const speeds = [1, 2];
   const maxSpeed = speeds[speeds.length - 1];
   const shownSpeed = Math.min(speed, maxSpeed);
   const g = game.current;
@@ -3842,11 +4038,21 @@ export default function ThuDeoGame({
               <button
                 onClick={upShop}
                 disabled={paused || g.upCost() === null || g.fuel < (g.upCost() ?? 0)}
-                className={`h-12 w-[4.6rem] shrink-0 whitespace-nowrap rounded-xl font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40 ${(g.upSteps() ?? 1) > 1 ? "text-[9px]" : "text-[11px]"}`}
+                className="flex h-12 w-[4.6rem] shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-xl text-[11px] font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40"
               >
                 ⏫ Chợ {g.shopLv + (g.upCost() === null ? 0 : 1)}
-                {(g.upSteps() ?? 1) > 1 && ` · ${g.upStep}/${g.upSteps()}`}
-                <br />
+                {/* (the levels bought in presses: a bar of them, one lit a press; the top level, all lit) */}
+                {((g.upSteps() ?? 1) > 1 || (g.upCost() === null && SHOP_UP_STEPS[SHOP_UP_STEPS.length - 1] > 1)) && (
+                  <span className="mx-auto my-0.5 flex w-12 gap-0.5">
+                    {Array.from({ length: g.upSteps() ?? SHOP_UP_STEPS[SHOP_UP_STEPS.length - 1] }, (_, k) => (
+                      <span
+                        key={k}
+                        className={`h-1.5 flex-1 rounded-sm ring-1 ring-gold/70 ${g.upCost() === null || k < g.upStep ? "bg-gold" : ""}`}
+                      />
+                    ))}
+                  </span>
+                )}
+                {(g.upSteps() ?? 1) <= 1 && g.upCost() !== null && <br />}
                 {g.upCost() === null ? "tối đa" : `${g.upCost()}⛽`}
               </button>
               <button
@@ -3975,8 +4181,14 @@ export default function ThuDeoGame({
                   benchCells.current[k] = el;
                 }}
                 className={`relative flex h-11 min-w-0 max-w-12 flex-1 flex-col items-center justify-end overflow-hidden rounded-lg ring-1 ${
-                  info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : "ring-line"
+                  info === g.bikes.length + k ? "ring-2 ring-gold" : dragging ? "ring-white/40" : b?.shop ? "ring-2" : "ring-line"
                 } ${b ? "bg-surface" : "bg-surface/40"} ${lifted ? "opacity-40" : ""}`}
+                // (a ride's rim, as on the field: its tier's colour)
+                style={
+                  b?.shop && info !== g.bikes.length + k && !dragging
+                    ? ({ "--tw-ring-color": TIER_COLOUR[SHOP_TIER[b.lvl - 1] - 1] } as CSSProperties)
+                    : undefined
+                }
               >
                 {b ? (
                   <>

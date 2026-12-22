@@ -517,11 +517,11 @@ export const MEMBER: Section[] = [
             bất kỳ, 1 xe 4 xăng 3 sao, mọi xe bắn nhanh hơn 10%, hoặc 1 xe 5 xăng 2 sao; qua đợt 299 (trùm của đợt 300 ra ở đợt 299) thì phi
             đội máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá trị của nó × 300, rồi ván kết thúc), cứ 10 đợt một trùm (Mèo, Bò
             húc lên, Khủng long gầm làm xe gần nó bắn chậm, Đèn Đỏ, Thần Chết, Kim Anh), lều chỉ 1 máu nhưng lần đầu có quái chạm lều thì
-            máy cày chui ra chạy ngược cả con đường cán chết mọi quái (1 lần mỗi ván); tua nhanh tới ×3. Bảng xếp hạng của Thủ Đèo tính điểm
-            ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250, trâu 300, xe ben 400, trùm
-            con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim Anh 30.000. Đang chơi mà
-            đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc
-            offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
+            máy cày chui ra chạy ngược cả con đường cán chết mọi quái (1 lần mỗi ván); có nút tua nhanh ×2. Bảng xếp hạng của Thủ Đèo tính
+            điểm ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250, trâu 300, xe ben 400,
+            trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim Anh 30.000. Đang chơi
+            mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi
+            lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua

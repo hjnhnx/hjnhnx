@@ -390,13 +390,37 @@ export const STORY = {
 /** The shop road's foes' health at wave w, × (1 at wave 1). */
 const growTo = (w: number) => SHOP_TUNE.grow ** (Math.min(w, SHOP_TUNE.bend) - 1) * SHOP_TUNE.late ** Math.max(0, w - SHOP_TUNE.bend);
 /** The harm a second, as a Xe lăn's (★1; the R15: 10 a shot, 5 shots a second) — per foe hit: the mud, the GS's three shots and the Exciter's hops hit more. */
-const SHOP_DPS = [1, 1.1, 1.2, 1.8, 50 / SHOP_TUNE.power, 2, 2.2, 2.6, 4.5, 5, 2.4, 5.5, 6.5, 1.1, 1.2, 1.25, 2, 3, 3.2, 1.5, 3, 6, 8];
+const SHOP_DPS = [
+  1,
+  1.1,
+  1.2,
+  1.8,
+  50 / SHOP_TUNE.power,
+  2,
+  2.2,
+  2.6,
+  4.5,
+  5,
+  2.4,
+  5.5,
+  200 / SHOP_TUNE.power,
+  1.1,
+  1.2,
+  1.25,
+  2,
+  3,
+  3.2,
+  1.5,
+  3,
+  6,
+  8,
+]; // (the 2 cẳng ★1: 100 a shot)
 /** The Exciter ★1's hops hit this much harder (flat). */
 const EXCITER_ONE = 10;
-/** A Z1000 with a ride on every side of it: the whole map, this much harder (by its stars), and Z_FULL_RATE faster for each ⛽
- * of the dearest of the four (10%–50%). */
+/** A Z1000 with a ride on every side of it: the whole map, this much harder (by its stars), and Z_FULL_RATE faster by the
+ * dearest of the four (1⛽ … 5⛽). */
 export const Z_FULL = [20, 60, 150];
-export const Z_FULL_RATE = 0.1;
+export const Z_FULL_RATE = [0.05, 0.08, 0.11, 0.17, 0.22];
 /** The tier whose rides grow harder by their kills: GROW a kill, GROW_CHANCE of the time, up to GROW_CAP by their stars (one
  * lucky ★3 would carry a team alone else); the MT-09 grows too, MT09_GROW a kill, with no end. */
 export const GROW_TIER = 2;
@@ -452,11 +476,11 @@ const SHOP_INFO: Record<number, string> = {
   6: "Hất bùn: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 2 giây (+0,5 giây mỗi sao)",
   7: "Ưu tiên nhắm quái to hoặc trùm trong tầm, không có thì nhắm quái chạy nhanh nhất; đạn xuyên giáp: bắn quái to (trâu, xe ben, Lead, bò, khủng long và mọi trùm) đau gấp đôi, bỏ qua giáp",
   8: "Hất bùn đặc: quái quanh chỗ trúng (55) mất máu và chậm 30% trong 1 giây (+0,5 giây mỗi sao)",
-  9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3); đủ 4 xe quanh nó thì bắn cả bản đồ, +20 / 60 / 150 sát thương và tự bắn nhanh thêm theo xe đắt nhất trong 4 xe đó: 1⛽ 10%, 2⛽ 20%, 3⛽ 30%, 4⛽ 40%, 5⛽ 50%",
+  9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3); đủ 4 xe quanh nó thì bắn cả bản đồ, +20 / 60 / 150 sát thương và tự bắn nhanh thêm theo xe đắt nhất trong 4 xe đó: 1⛽ 5%, 2⛽ 8%, 3⛽ 11%, 4⛽ 17%, 5⛽ 22%",
   10: "Cứ 7 giây làm choáng mọi quái trong tầm 1,5 giây (+30% mỗi sao) và phá giáp xe ben 4 giây",
   11: "Bắn 3 quái một lúc, quái trúng đạn chậm 15% trong 1,5 giây; đèn pha: quái trong vùng đèn (220) bị mọi xe bắn đau thêm 20% (phần thêm tính cho GS), soi rõ sương mù",
   12: "Đạn nảy sang 3 quái gần đó; mỗi cú nảy 20% làm choáng 0,8 giây và 2% / 4% / 6% (★1/★2/★3) làm quái mất ngay 70% máu tối đa (trùm: chỉ ★3, mất 10%); ★1 mỗi cú nảy +10 sát thương",
-  13: "Bắn cả bản đồ; cứ 10 giây quét cả đường: mọi quái mất sát thương ×2 (hoặc 5% / 20% máu tối đa ở ★1/★2 nếu nhiều hơn; trùm 1/5) và bị đẩy lùi (mỗi quái tối đa 1 lần mỗi 10 giây, dính thêm thì choáng 0,8 giây); ★3 hoá Máy cày",
+  13: "Bắn cả bản đồ. Cứ 10 giây quét cả con đường một lần: mọi quái nhận gấp đôi sát thương của xe, hoặc mất 5% (★1) / 20% (★2) máu tối đa nếu con số này lớn hơn (trùm chỉ mất 1/5 phần này). Quái trúng quét bị đẩy lùi về phía đầu đèo; quái vừa bị đẩy trong 10 giây trước thì không lùi nữa mà đứng khựng 0,5 giây. Lên ★3 hoá 🚜 Máy cày",
 };
 const SHOP_TRACTOR =
   "Cứ 0,7 giây phóng 1 tên lửa nhỏ bay lượn vào một quái ngẫu nhiên: quái đó mất 10% máu (trùm 2%), mọi quái mất 3,5% máu (trùm 2%); quả thứ 20 là quả dọn sân: quái nào còn dưới 35% máu chết ngay, kể cả trùm; không nổ xe mình";
@@ -609,7 +633,7 @@ const PUSH_EVERY = 7;
 /** …on the shop road, 10. */
 const PUSH_EVERY_SHOP = 10;
 /** …and swept again before that: dazed this long instead. */
-const SWEEP_STUN = 0.8;
+const SWEEP_STUN = 0.5;
 /** A 2 cẳng's finishing shot: this likely to find this much fuel, and always this much bá khí (an account's). */
 export const TOP_LOOT = { chance: 0.65, fuel: 15, bk: 2 };
 /** Death marks only the rides up to Rebel 300 (bậc 7): the big ones are too tough for it. */
@@ -1439,7 +1463,7 @@ export class Game {
       this.map.slots.filter((o, j) => Math.abs(o.r - s.r) + Math.abs(o.c - s.c) === 1 && this.bikes[j]).length === 4
     );
   }
-  /** How much faster the Z1000 on field spot i shoots: with a ride on all four sides, by the dearest of them (1⛽ 10% … 5⛽ 50%). */
+  /** How much faster the Z1000 on field spot i shoots: with a ride on all four sides, by the dearest of them (see Z_FULL_RATE). */
   zRate(i: number) {
     if (!this.zFull(i)) return 1;
     const s = this.map.slots[i];
@@ -1449,7 +1473,7 @@ export class Game {
         return Math.abs(o.r - s.r) + Math.abs(o.c - s.c) === 1 && n ? [n.shop ? SHOP_TIER[n.lvl - 1] : 1] : [];
       }),
     );
-    return 1 + Z_FULL_RATE * top;
+    return 1 + Z_FULL_RATE[top - 1];
   }
   /** Rides on the field now, and how many may be. */
   fieldCount() {
