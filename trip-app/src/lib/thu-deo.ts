@@ -554,7 +554,7 @@ const SEEN_NEAR = 100;
 const SEEN_FOR = 1.5;
 const WIND_R = 55;
 // the red light: green (rides ×2), yellow, red (rides stop, unless the light is run, for fuel)
-export const LIGHT = { green: 6, yellow: 1.5, red: 4, runCost: 3 };
+export const LIGHT = { green: 6, yellow: 1.5, red: 4 };
 // Death marks a ride every DOOM_EVERY s; DOOM s later, a ride still marked turns ghost (no shooting) till the wave is over
 const DOOM_EVERY = 7;
 export const DOOM = 5;
@@ -918,7 +918,7 @@ export const LEVELS: LevelDef[] = [
     intro: [
       ["hjnhnx", "Ơ… ai cắm đèn giao thông trên đỉnh núi thế này?"],
       ["vinh", "Nó đi được kìa! Đèn đỏ thì cả bãi xe phải dừng bắn, đèn xanh thì bắn nhanh gấp đôi."],
-      ["hjnhnx", "Gấp thì bấm Vượt đèn, nhưng mỗi giây bị phạt 3 xăng. Đèn đỏ thì tranh thủ ghép xe!"],
+      ["hjnhnx", "Đèn đỏ thì tranh thủ mua xe, xếp lại bãi. Đèn xanh là xả hết sức!"],
     ],
     outro: [
       ["vinh", "Đèn tắt rồi! Dưới chân cột đèn có tờ giấy…"],
@@ -1361,7 +1361,6 @@ export class Game {
   /** The red light's colour while it's on the road (null: not), and whether it's being run. */
   light: "green" | "yellow" | "red" | null = null;
   lightT = 0;
-  runRed = false;
   /** The fog that can be seen (and shot) now. */
   seenFog = new Set<Foe>();
   private doomT = 0;
@@ -2044,10 +2043,6 @@ export class Game {
   }
 
   /** Run the red light (or stop running it). */
-  toggleRunRed() {
-    this.runRed = !this.runRed;
-    return this.runRed;
-  }
   /** What the level's kills and waves give. */
   private gain(n: number) {
     return Math.round(n * (this.level.fuel ?? 1));
@@ -2127,7 +2122,6 @@ export class Game {
     const w = f.w;
     if (f.kind === "den" && !this.foes.some((o) => o !== f && !o.dead && o.kind === "den")) {
       this.light = null;
-      this.runRed = false;
     }
     this.left[w]--;
     if (this.left[w] === 0) {
@@ -2263,7 +2257,7 @@ export class Game {
       this.foes[this.foes.length - 1].safe = t + SPAWN_SAFE;
     }
 
-    // the red light turns; running a red costs fuel by the second
+    // the red light turns
     if (this.light) {
       this.lightT += dt;
       const { green, yellow, red } = LIGHT;
@@ -2274,13 +2268,6 @@ export class Game {
         this.sound("light");
         if (this.light === "red") this.say("🔴 Đèn đỏ! Xe dừng bắn");
         if (this.light === "green") this.say("🟢 Đèn xanh: bắn gấp đôi!");
-      }
-      if (this.light === "red" && this.runRed) {
-        this.fuel -= LIGHT.runCost * dt;
-        if (this.fuel <= 0) {
-          this.fuel = 0;
-          this.runRed = false;
-        }
       }
     }
     // Death marks a ride; one still marked when the time's up turns ghost
@@ -2474,7 +2461,7 @@ export class Game {
     for (const f of this.foes) if ((f.hide ?? 0) > t && lamps.some((s) => near(f, s, FAR))) this.seenFog.add(f);
     const seen = (f: Foe) => (f.kind !== "suong" && (f.hide ?? 0) <= t) || this.seenFog.has(f);
     const inRange = (s: Slot, r: number) => this.foes.filter((f) => !f.dead && (f.safe ?? 0) <= t && seen(f) && near(f, s, r));
-    const red = this.light === "red" && !this.runRed;
+    const red = this.light === "red";
     // the foe the most rides aim at (its health shown above its bar)
     const aimed = new Map<Foe, number>();
     this.bikes.forEach((b, i) => {

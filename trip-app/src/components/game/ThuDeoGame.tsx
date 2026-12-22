@@ -17,7 +17,6 @@ import {
   BOSS_REWARD,
   CHAPTERS,
   type FoeKind,
-  LIGHT,
   SHOP,
   SHOP_ODDS,
   SHOP_TIER,
@@ -118,7 +117,6 @@ type Hud = {
   top: string;
   next: number;
   light: string | null;
-  run: boolean;
 };
 
 const SPEAKERS: Record<Speaker, { name: string; img?: string }> = {
@@ -141,10 +139,7 @@ const FOE_INFO: [FoeKind, string][] = [
   ["cat", "trùm màn 5: nhảy cóc, thỉnh thoảng nằm ngủ giữa đường (miễn sát thương, chặn quái phía sau). Bị choáng thì không nhảy được."],
   ["bo", "trùm ở Chợ xe: cứ 6 giây húc lao lên một đoạn đường. Bị choáng thì không húc được."],
   ["khunglong", "trùm ở Chợ xe: cứ 8 giây gầm, xe trong vòng gần nó bắn chậm một nửa trong 3 giây. Bị choáng thì không gầm được."],
-  [
-    "den",
-    `trùm màn 10: đèn đỏ thì cả bãi xe dừng bắn (bấm Vượt đèn thì vẫn bắn, mất ${LIGHT.runCost} xăng mỗi giây), đèn xanh thì bắn nhanh gấp đôi.`,
-  ],
+  ["den", "trùm màn 10: đèn đỏ thì cả bãi xe dừng bắn, đèn xanh thì bắn nhanh gấp đôi."],
   ["chet", "trùm màn 15: khoá lần lượt từng xe, mỗi xe đứng im 2 giây. Còn nửa máu thì tách ra 3 hồn ma 👻."],
   [
     "kimanh",
@@ -2325,7 +2320,7 @@ function drawGame(
 
   // the red light tints the whole road
   if (g.light === "red" || g.light === "green") {
-    ctx.fillStyle = g.light === "green" ? "rgba(34,197,94,0.07)" : g.runRed ? "rgba(239,68,68,0.06)" : "rgba(239,68,68,0.16)";
+    ctx.fillStyle = g.light === "green" ? "rgba(34,197,94,0.07)" : "rgba(239,68,68,0.16)";
     ctx.fillRect(0, 0, W, H);
   }
 
@@ -2346,9 +2341,7 @@ function drawGame(
         ? " (đang ngủ, miễn sát thương)"
         : boss.kind === "den"
           ? g.light === "red"
-            ? g.runRed
-              ? " · 🚨 đang vượt đèn"
-              : " · 🔴 đỏ: xe dừng bắn"
+            ? " · 🔴 đỏ: xe dừng bắn"
             : g.light === "green"
               ? " · 🟢 xanh: bắn ×2"
               : " · 🟡 vàng"
@@ -2472,7 +2465,6 @@ export default function ThuDeoGame({
     top: "",
     next: 0,
     light: null,
-    run: false,
   });
   const [speed, setSpeed] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -2883,7 +2875,6 @@ export default function ThuDeoGame({
             : "",
           next,
           light: g.light,
-          run: g.runRed,
         };
         setHud((o) =>
           o.fuel === h.fuel &&
@@ -2896,8 +2887,7 @@ export default function ThuDeoGame({
           o.shop === h.shop &&
           o.top === h.top &&
           o.next === h.next &&
-          o.light === h.light &&
-          o.run === h.run
+          o.light === h.light
             ? o
             : h,
         );
@@ -3845,12 +3835,12 @@ export default function ThuDeoGame({
           ) : level.shop && g ? (
             <>
               <Button className="h-12 flex-1 whitespace-nowrap px-2 text-sm" onClick={rollShop} disabled={paused || g.fuel < SHOP.roll}>
-                🎲 Roll {SHOP.roll}⛽
+                Roll {SHOP.roll}⛽
               </Button>
               <button
                 onClick={upShop}
                 disabled={paused || g.upCost() === null || g.fuel < (g.upCost() ?? 0)}
-                className="h-12 w-[4.6rem] shrink-0 rounded-xl text-[11px] font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40"
+                className={`h-12 w-[4.6rem] shrink-0 whitespace-nowrap rounded-xl font-bold leading-tight text-ink ring-1 ring-gold/60 disabled:opacity-40 ${(g.upSteps() ?? 1) > 1 ? "text-[9px]" : "text-[11px]"}`}
               >
                 ⏫ Chợ {g.shopLv + (g.upCost() === null ? 0 : 1)}
                 {(g.upSteps() ?? 1) > 1 && ` · ${g.upStep}/${g.upSteps()}`}
@@ -3872,16 +3862,6 @@ export default function ThuDeoGame({
             <Button className="h-12 flex-1" onClick={summon} disabled={!hud.can || paused}>
               🏍️ Triệu hồi · {hud.cost}⛽
             </Button>
-          )}
-          {hud.light && (
-            <button
-              onClick={() => game.current?.toggleRunRed()}
-              aria-label="Vượt đèn đỏ"
-              className={`h-12 w-[4.6rem] shrink-0 rounded-xl text-[10px] font-bold leading-tight ring-2 ${hud.run ? "bg-danger text-white ring-danger" : "text-danger ring-danger/50"}`}
-            >
-              🚨 {hud.run ? "Đang vượt" : "Vượt đèn"}
-              <br />-{LIGHT.runCost}⛽/giây
-            </button>
           )}
           <button
             onClick={() => setSpeed(speeds.find((v) => v > shownSpeed) ?? 1)}

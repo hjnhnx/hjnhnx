@@ -507,21 +507,21 @@ export const MEMBER: Section[] = [
             đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5 xăng chỉ ra từ cấp 8: 1%, cấp 9: 3%) và bãi chứa thêm xe. Xăng có khi qua đợt (6,
             tăng dần tới 15, cộng lãi mỗi 10 xăng đang giữ được thêm 1, tối đa 10), hạ trùm (+5) và can 🛢️ trên đường (+1); bán xe hoàn đủ
             tiền. Hàng chờ 8 ô, xe ở hàng chờ không đánh. Kéo xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào
-            xe khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 xem 5 xe gây sát thương nhiều nhất đợt. Quái vừa đổ đèo được miễn nhiễm sát thương 1
-            giây. Quái: gà, chó, muỗi (cả đàn), trâu, sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley phá
-            giáp), gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo nhảy cóc và ngủ giữa đường; Đèn Đỏ bật đỏ thì xe dừng bắn, trừ khi bấm
-            Vượt đèn (mất 3 xăng mỗi giây), bật xanh thì xe bắn gấp đôi; Thần Chết khoá lần lượt từng xe, mỗi xe đứng im 2 giây; trùm cuối
-            màn 20 giữ bí mật tới khi gặp. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ
-            2.000, Thần Chết 3.000, trùm cuối 5.000. <B>♾️ Đèo vô tận: Chợ xe</B> luôn mở, không cần qua 20 màn: cùng luật chợ, bãi 18 ô,
-            299 đợt (thêm Honda Cub, Honda Lead; qua đợt 60 kích hoạt hệ thống mê đi phượt: quay 1 lần nhận ngẫu nhiên 150 xăng, 1 máy nhân
-            bản tạo thêm 1 bản 1 sao của xe bất kỳ, 1 xe 4 xăng 3 sao, mọi xe bắn nhanh hơn 10%, hoặc 1 xe 5 xăng 2 sao; qua đợt 299 (trùm
-            của đợt 300 ra ở đợt 299) thì phi đội máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá trị của nó × 300, rồi ván kết
-            thúc), cứ 10 đợt một trùm (Mèo, Bò húc lên, Khủng long gầm làm xe gần nó bắn chậm, Đèn Đỏ, Thần Chết, Kim Anh), lều chỉ 1 máu
-            nhưng lần đầu có quái chạm lều thì máy cày chui ra chạy ngược cả con đường cán chết mọi quái (1 lần mỗi ván); tua nhanh tới ×3.
-            Bảng xếp hạng của Thủ Đèo tính điểm ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda
-            Lead 250, trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long
-            20.000, Kim Anh 30.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi
-            người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
+            xe khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 xem sát thương từng xe trong đợt (kèm % trên tổng). Quái vừa đổ đèo được miễn nhiễm
+            sát thương 1 giây. Quái: gà, chó, muỗi (cả đàn), trâu, sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp,
+            Harley phá giáp), gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo nhảy cóc và ngủ giữa đường; Đèn Đỏ bật đỏ thì xe dừng bắn,
+            bật xanh thì xe bắn gấp đôi; Thần Chết khoá lần lượt từng xe, mỗi xe đứng im 2 giây; trùm cuối màn 20 giữ bí mật tới khi gặp.
+            Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm
+            cuối 5.000. <B>♾️ Đèo vô tận: Chợ xe</B> luôn mở, không cần qua 20 màn: cùng luật chợ, bãi 18 ô, 299 đợt (thêm Honda Cub, Honda
+            Lead; qua đợt 60 kích hoạt hệ thống mê đi phượt: quay 1 lần nhận ngẫu nhiên 150 xăng, 1 máy nhân bản tạo thêm 1 bản 1 sao của xe
+            bất kỳ, 1 xe 4 xăng 3 sao, mọi xe bắn nhanh hơn 10%, hoặc 1 xe 5 xăng 2 sao; qua đợt 299 (trùm của đợt 300 ra ở đợt 299) thì phi
+            đội máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá trị của nó × 300, rồi ván kết thúc), cứ 10 đợt một trùm (Mèo, Bò
+            húc lên, Khủng long gầm làm xe gần nó bắn chậm, Đèn Đỏ, Thần Chết, Kim Anh), lều chỉ 1 máu nhưng lần đầu có quái chạm lều thì
+            máy cày chui ra chạy ngược cả con đường cán chết mọi quái (1 lần mỗi ván); tua nhanh tới ×3. Bảng xếp hạng của Thủ Đèo tính điểm
+            ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250, trâu 300, xe ben 400, trùm
+            con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim Anh 30.000. Đang chơi mà
+            đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc
+            offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua
