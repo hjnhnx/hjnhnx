@@ -1383,6 +1383,8 @@ export class Game {
   events: GameEvent[] = [];
   queue: (Spawn & { w: number })[] = [];
   left: number[] = []; // per wave: foes still to deal with
+  /** Per wave: all the foes it has had (those added on the way too: Death's ghosts, Kim Anh's helpers). */
+  total: number[] = [];
   leaked: boolean[] = [];
   nextAt: number | null = 2;
   status: "play" | "win" | "lose" = "play";
@@ -1477,6 +1479,11 @@ export class Game {
       }),
     );
     return 1 + Z_FULL_RATE[top - 1];
+  }
+  /** How far the wave now is dealt with (0 → 1: the foes gone of all it has had), or null between waves. */
+  waveDone() {
+    const all = this.total[this.wave];
+    return all ? Math.min(1, Math.max(0, (all - (this.left[this.wave] ?? 0)) / all)) : null;
   }
   /** Rides on the field now, and how many may be. */
   fieldCount() {
@@ -2100,7 +2107,7 @@ export class Game {
     const w = this.wave;
     for (const s of waveOf(this.level, w)) this.queue.push({ ...s, at: this.t + s.at, w });
     this.queue.sort((a, b) => a.at - b.at);
-    this.left[w] = this.queue.filter((q) => q.w === w).length;
+    this.left[w] = this.total[w] = this.queue.filter((q) => q.w === w).length;
     this.leaked[w] = false;
     this.nextAt = null;
     this.events.push({ type: "wave", w });
@@ -2229,6 +2236,7 @@ export class Game {
         f.split = true;
         for (let k = 0; k < 3; k++) this.spawn("ma", f.w, Math.max(0, f.d - 20 - k * 22), f.max * 0.12);
         this.left[f.w] += 3;
+        this.total[f.w] = (this.total[f.w] ?? 0) + 3;
         this.say("👻 Thần Chết tách ra 3 hồn ma!");
       }
       return;
@@ -2270,6 +2278,7 @@ export class Game {
       f.split = true;
       for (let k = 0; k < 3; k++) this.spawn("ma", f.w, Math.max(0, f.d - 20 - k * 22), f.max * 0.12);
       this.left[f.w] += 3;
+      this.total[f.w] = (this.total[f.w] ?? 0) + 3;
       this.say("👻 Thần Chết tách ra 3 hồn ma!");
     }
   }
@@ -2375,6 +2384,7 @@ export class Game {
         const kind = (["cat", "den", "chet"] as FoeKind[])[Math.floor(this.rng() * 3)];
         this.spawn(kind, f.w, Math.max(0, f.d - 30), f.max * (this.level.shop ? 0.02 : 0.06), true); // (the shop's way: she's huge there)
         this.left[f.w]++;
+        this.total[f.w] = (this.total[f.w] ?? 0) + 1;
         this.say(`${FOES[kind].icon} Kim Anh gọi ${FOES[kind].name} tới!`);
       }
       if (phase === 2) {

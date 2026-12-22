@@ -53,6 +53,7 @@ import {
   type MapDef,
   posAt,
   rangeLabel,
+  poolOf,
   rangeOf,
   rangeStar,
   RIDES,
@@ -2594,6 +2595,22 @@ function drawGame(
     ctx.textBaseline = "middle";
   }
 
+  // the wave's progress, a thin bar under the health bar at the bottom: the foes dealt with of all the wave has had
+  const waveDone = g.waveDone();
+  if (waveDone !== null && g.status === "play") {
+    const bw = 120;
+    const bx = W / 2 - bw / 2;
+    const by = H - 5;
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    roundRect(ctx, bx - 1, by - 1, bw + 2, 5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = "#4ade80";
+    if (waveDone > 0) {
+      roundRect(ctx, bx, by, bw * waveDone, 3, 1.5);
+      ctx.fill();
+    }
+  }
+
   // the ride being dragged, under the finger
   if (dragged) {
     ctx.save();
@@ -3447,10 +3464,10 @@ export default function ThuDeoGame({
             </li>
             <li>
               Bấm ⏫ Chợ để lên 1 cấp (lên cấp 8 phải bấm 5 lần, lên cấp 9 bấm 6 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5⛽
-              chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi{" "}
-              {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}⛽,
-              chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe khác
-              để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
+              chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi
+              mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}
+              ⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe
+              khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
             </li>
             <li>
               Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí, dùng ở cửa hàng Bốc Đầu: Mèo {BOSS_REWARD.cat?.toLocaleString("vi-VN")}
@@ -4133,6 +4150,39 @@ export default function ThuDeoGame({
                   ))}
                 </p>
               ))}
+              {/* the interest the fuel kept now earns at the wave's end, and what is left in the pool, ride by ride */}
+              <p className="mt-1.5 border-t border-line pt-1.5">
+                💰 Lợi tức hiện tại: <b className="text-gold">+{Math.min(SHOP.interestMax, Math.floor(g.fuel / SHOP.interestPer))}⛽</b>{" "}
+                cuối đợt (mỗi {SHOP.interestPer}⛽ đang giữ +1⛽, tối đa {SHOP.interestMax}⛽)
+              </p>
+              <p className="mt-1.5 border-t border-line pt-1.5">🏍️ Bể xe còn lại:</p>
+              <div className="mt-1 grid grid-cols-5 gap-0.5 text-[7.5px]">
+                {[1, 2, 3, 4, 5].map((tier) => {
+                  const lvls = RIDE_RANK.filter((l) => SHOP_TIER[l - 1] === tier);
+                  const left = lvls.reduce((n, l) => n + g.pool[l - 1], 0);
+                  const all = lvls.reduce((n, l) => n + poolOf(l), 0);
+                  return (
+                    <div key={tier} className="min-w-0 rounded bg-black/25 px-0.5 py-1">
+                      <p
+                        className="whitespace-nowrap border-b border-line pb-0.5 text-center font-bold"
+                        style={{ color: TIER_COLOUR[tier - 1] }}
+                      >
+                        {tier}⛽ {left}/{all}
+                      </p>
+                      {lvls.map((l) => (
+                        <p
+                          key={l}
+                          className={`flex justify-between gap-0.5 ${g.pool[l - 1] ? "" : "text-danger"}`}
+                          style={g.pool[l - 1] ? { color: TIER_COLOUR[tier - 1] } : undefined}
+                        >
+                          <span className="whitespace-nowrap">{rideInfo(l).name}</span>
+                          <b className="shrink-0">{g.pool[l - 1]}</b>
+                        </p>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
           <div className="flex gap-1.5">
