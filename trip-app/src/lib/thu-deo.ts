@@ -338,8 +338,8 @@ export const SHOP_ODDS = [
 /** What the next level of the shop costs (from level 1: one press, one level). */
 // (dearer level by level: one saving for the top gets two 5⛽ ★3 about wave 65, not 35)
 export const SHOP_UP = [8, 16, 32, 48, 80, 105, 200, 350];
-/** Presses each of those takes (the price split among them): the last two, 4 each. */
-export const SHOP_UP_STEPS = [1, 1, 1, 1, 1, 1, 4, 4];
+/** Presses each of those takes (the price split among them): to level 8, 4; to level 9, 5. */
+export const SHOP_UP_STEPS = [1, 1, 1, 1, 1, 1, 4, 5];
 /** How many rides may be on the field, by the shop's level. */
 export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
 /**
