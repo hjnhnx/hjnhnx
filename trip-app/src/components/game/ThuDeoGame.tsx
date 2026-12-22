@@ -3447,10 +3447,10 @@ export default function ThuDeoGame({
             </li>
             <li>
               Bấm ⏫ Chợ để lên 1 cấp (lên cấp 8 phải bấm 5 lần, lên cấp 9 bấm 6 lần, giá chia đều mỗi lần): tỉ lệ ra xe xịn cao hơn (xe 5⛽
-              chỉ ra từ cấp 8) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ
-              thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}⛽, chạm để nhặt); bán xe hoàn đủ
-              tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe khác để đổi chỗ, vào 🗑️ để bán. Bấm
-              📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
+              chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 2%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi{" "}
+              {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+{SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}⛽,
+              chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe khác
+              để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
             </li>
             <li>
               Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí, dùng ở cửa hàng Bốc Đầu: Mèo {BOSS_REWARD.cat?.toLocaleString("vi-VN")}
@@ -4113,7 +4113,7 @@ export default function ThuDeoGame({
                 .map(([o, t]) => (
                   <span key={t} style={{ color: TIER_COLOUR[t] }}>
                     {" "}
-                    {o}%
+                    {o.toLocaleString("vi-VN")}%
                   </span>
                 ))}
             </span>
@@ -4128,7 +4128,7 @@ export default function ThuDeoGame({
                   Cấp {i + 1}:{" "}
                   {row.map((o, t) => (
                     <span key={t} style={{ color: TIER_COLOUR[t] }}>
-                      {o}%{t < 4 ? " · " : ""}
+                      {o.toLocaleString("vi-VN")}%{t < 4 ? " · " : ""}
                     </span>
                   ))}
                 </p>

@@ -331,9 +331,9 @@ export const SHOP_ODDS = [
   [45, 33, 22, 0, 0],
   [40, 35, 25, 0, 0],
   [37, 32, 26, 5, 0],
-  [35, 30, 26, 9, 0],
-  [35, 26, 24, 14, 1],
-  [35, 21, 23, 18, 3],
+  [35, 29.9, 26, 9, 0.1],
+  [35.5, 26, 24, 14, 0.5],
+  [36, 21, 23, 18, 2],
 ];
 /** What the next level of the shop costs (from level 1: one press, one level). */
 // (dearer level by level: one saving for the top gets two 5⛽ ★3 about wave 65, not 35)
