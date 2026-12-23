@@ -9,6 +9,8 @@ import { Button } from "@/components/ui";
 import { holdMusic } from "@/lib/bg-music";
 import { bikeThumb } from "@/lib/bike-thumb";
 import { chiptune, type Chiptune } from "@/lib/chiptune";
+import { drawCat, drawDeath, drawLight } from "@/lib/boss-draw";
+import { drawFoeModel, FOE_MODEL, type ModelKind } from "@/lib/foe-draw";
 import { drawBike, drawKimAnh } from "@/lib/moto-draw";
 import { drawTopBike } from "@/lib/moto-top";
 import { rankingUrl, showScore, SOLO_GAMES } from "@/lib/solo-games";
@@ -1507,228 +1509,6 @@ function drawMap(m: MapDef, scale: number, chapter: number, n: number, season = 
   return c;
 }
 
-/** The cat boss: a fat, round, orange cat (asleep: eyes shut). */
-function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, asleep: boolean, flip: boolean, stunned: boolean) {
-  ctx.save();
-  ctx.translate(x, y + 2);
-  if (flip) ctx.scale(-1, 1);
-  const wag = Math.sin(t * 6) * 0.4;
-  // tail
-  ctx.strokeStyle = "#ea8a2e";
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(12, 4);
-  ctx.quadraticCurveTo(26, -2 + wag * 10, 22, -16 + wag * 6);
-  ctx.stroke();
-  // body
-  ctx.fillStyle = "#f59e3b";
-  ctx.beginPath();
-  ctx.ellipse(2, 4, 17, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#fde7c7";
-  ctx.beginPath();
-  ctx.ellipse(-2, 8, 9, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // head and ears
-  ctx.fillStyle = "#f59e3b";
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(-10 + s * 7, -16);
-    ctx.lineTo(-10 + s * 11, -27);
-    ctx.lineTo(-10 + s * 2, -21);
-    ctx.fill();
-  }
-  ctx.beginPath();
-  ctx.arc(-10, -12, 12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#f8b4b4";
-  ctx.beginPath();
-  ctx.arc(-17, -9, 2.4, 0, Math.PI * 2);
-  ctx.arc(-3, -9, 2.4, 0, Math.PI * 2);
-  ctx.fill();
-  // eyes
-  ctx.strokeStyle = ctx.fillStyle = "#1c1917";
-  ctx.lineWidth = 1.6;
-  if (asleep || stunned) {
-    for (const ex of [-15, -5]) {
-      ctx.beginPath();
-      if (stunned) {
-        ctx.moveTo(ex - 2, -15);
-        ctx.lineTo(ex + 2, -11);
-        ctx.moveTo(ex + 2, -15);
-        ctx.lineTo(ex - 2, -11);
-      } else ctx.arc(ex, -13, 2.2, 0.1 * Math.PI, 0.9 * Math.PI);
-      ctx.stroke();
-    }
-  } else
-    for (const ex of [-15, -5]) {
-      ctx.beginPath();
-      ctx.arc(ex, -13, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(ex + 0.8, -13.8, 0.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#1c1917";
-    }
-  // nose, mouth and whiskers
-  ctx.fillStyle = "#e11d48";
-  ctx.beginPath();
-  ctx.arc(-10, -9.5, 1.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(28,25,23,0.7)";
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  for (const s of [-1, 1]) {
-    ctx.moveTo(-10 + s * 5, -8);
-    ctx.lineTo(-10 + s * 13, -10);
-    ctx.moveTo(-10 + s * 5, -7);
-    ctx.lineTo(-10 + s * 13, -5);
-  }
-  ctx.stroke();
-  ctx.restore();
-  if (asleep) {
-    ctx.fillStyle = "#e0e7ff";
-    ctx.font = "bold 11px sans-serif";
-    ctx.fillText("z", x + 8, y - 26 - ((t * 10) % 6));
-    ctx.fillText("Z", x + 14, y - 34 - ((t * 10) % 6));
-  }
-}
-
-/** The red light: a little walking traffic light, its lit lamp smiling. */
-function drawLight(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, light: string | null, stunned: boolean) {
-  ctx.save();
-  ctx.translate(x, y - 8);
-  // waddling legs
-  const step = Math.sin(t * 8) * 3;
-  ctx.strokeStyle = "#1f2937";
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(-6, 22);
-  ctx.lineTo(-6 + step, 30);
-  ctx.moveTo(6, 22);
-  ctx.lineTo(6 - step, 30);
-  ctx.stroke();
-  // the body
-  roundRect(ctx, -13, -26, 26, 50, 9);
-  ctx.fillStyle = "#374151";
-  ctx.fill();
-  ctx.strokeStyle = "#111827";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // a visor over each lamp
-  const lamps: [string, string, string][] = [
-    ["red", "#ef4444", "#4b1d1d"],
-    ["yellow", "#facc15", "#4a3b0b"],
-    ["green", "#22c55e", "#0f3a1f"],
-  ];
-  lamps.forEach(([name, on, off], i) => {
-    const ly = -14 + i * 14;
-    const lit = light === name;
-    if (lit) {
-      const glow = ctx.createRadialGradient(0, ly, 2, 0, ly, 16);
-      glow.addColorStop(0, on + "aa");
-      glow.addColorStop(1, on + "00");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(0, ly, 16, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = lit ? on : off;
-    ctx.beginPath();
-    ctx.arc(0, ly, 5.6, 0, Math.PI * 2);
-    ctx.fill();
-    if (lit) {
-      // a face on the lit lamp
-      ctx.fillStyle = "#1c1917";
-      if (stunned) {
-        ctx.font = "bold 6px sans-serif";
-        ctx.fillText("x x", 0, ly - 1);
-      } else {
-        ctx.beginPath();
-        ctx.arc(-2, ly - 1.2, 0.9, 0, Math.PI * 2);
-        ctx.arc(2, ly - 1.2, 0.9, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = "#1c1917";
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.arc(0, ly + 0.6, 2, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-    }
-  });
-  ctx.restore();
-}
-
-/** Death, the cute way: a hooded robe, a round face, a pink helmet and a toy scythe. */
-function drawDeath(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, flip: boolean, stunned: boolean) {
-  ctx.save();
-  ctx.translate(x, y - 6 + Math.sin(t * 3) * 2.5);
-  if (flip) ctx.scale(-1, 1);
-  // the toy scythe
-  ctx.strokeStyle = "#a16207";
-  ctx.lineWidth = 2.5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(-15, 20);
-  ctx.lineTo(-15, -26);
-  ctx.stroke();
-  ctx.fillStyle = "#c4b5fd";
-  ctx.beginPath();
-  ctx.moveTo(-15, -26);
-  ctx.quadraticCurveTo(-2, -32, 4, -20);
-  ctx.quadraticCurveTo(-4, -25, -15, -21);
-  ctx.fill();
-  // the robe
-  ctx.fillStyle = "#3b2a5a";
-  ctx.beginPath();
-  ctx.moveTo(0, -24);
-  ctx.quadraticCurveTo(15, -22, 14, 4);
-  ctx.lineTo(16, 22);
-  ctx.lineTo(8, 18);
-  ctx.lineTo(0, 22);
-  ctx.lineTo(-8, 18);
-  ctx.lineTo(-16, 22);
-  ctx.lineTo(-14, 4);
-  ctx.quadraticCurveTo(-15, -22, 0, -24);
-  ctx.fill();
-  // the face
-  ctx.fillStyle = "#f8fafc";
-  ctx.beginPath();
-  ctx.arc(0, -9, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#1c1917";
-  if (stunned) {
-    ctx.font = "bold 7px sans-serif";
-    ctx.fillText("x  x", 0, -10);
-  } else
-    for (const ex of [-3.5, 3.5]) {
-      ctx.beginPath();
-      ctx.arc(ex, -10, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(ex + 0.7, -10.7, 0.7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#1c1917";
-    }
-  ctx.fillStyle = "#fbcfe8";
-  ctx.beginPath();
-  ctx.arc(-6, -6, 1.8, 0, Math.PI * 2);
-  ctx.arc(6, -6, 1.8, 0, Math.PI * 2);
-  ctx.fill();
-  // the pink helmet
-  ctx.fillStyle = "#f472b6";
-  ctx.beginPath();
-  ctx.arc(0, -15, 10.5, Math.PI, 2 * Math.PI);
-  ctx.fill();
-  ctx.fillStyle = "#fdf2f8";
-  ctx.fillRect(-10.5, -16, 21, 2.2);
-  ctx.restore();
-}
-
 /** Kim Anh (her photo for a face): on foot, or (riding) on an Exciter; faint while she hides. */
 function drawBossKA(
   ctx: CanvasRenderingContext2D,
@@ -2046,7 +1826,11 @@ function drawBeast(
   }
   ctx.translate(0, -lift);
   ctx.rotate(sway);
-  drawBigEmoji(ctx, FOES[kind].icon, size, right);
+  // (its legs: a step each quarter of the bob's swing)
+  const sp = modelSprite(kind, size, dazed ? 1 : Math.floor(step / (Math.PI / 2)) % 4);
+  const side = sp.width / 3;
+  if (right) ctx.scale(-1, 1);
+  ctx.drawImage(sp, -side / 2, -side / 2, side, side);
   ctx.restore();
 }
 
@@ -2055,14 +1839,6 @@ function topDealers(g: Game) {
   return ([...g.bikes, ...g.bench].filter((b) => b && (b.dealt ?? 0) > 0) as NonNullable<Game["bikes"][number]>[]).sort(
     (a, b) => (b.dealt ?? 0) - (a.dealt ?? 0),
   );
-}
-function drawBigEmoji(ctx: CanvasRenderingContext2D, icon: string, size: number, right: boolean) {
-  const sp = emojiSprite(icon, size);
-  const side = sp.width / 3;
-  ctx.save();
-  if (right) ctx.scale(-1, 1);
-  ctx.drawImage(sp, -side / 2, -side / 2, side, side);
-  ctx.restore();
 }
 
 /**
@@ -2175,6 +1951,43 @@ function emojiSprite(icon: string, size: number) {
   return c;
 }
 
+/**
+ * A foe drawn by hand (see foe-draw), at one step of its walk, drawn once into a little picture with a dark rim (seen on
+ * any map), then that picture each frame. Same frame as emojiSprite's: drawn at a third of its width.
+ */
+function modelSprite(kind: ModelKind, size: number, f: number) {
+  const key = `@${kind}|${Math.round(size)}|${f}`;
+  let c = SPRITES.get(key);
+  if (!c) {
+    const k = 3;
+    const side = Math.ceil(size * 1.5);
+    const px = side * k;
+    const body = document.createElement("canvas");
+    body.width = body.height = px;
+    const b = body.getContext("2d")!;
+    b.translate(px / 2, px / 2);
+    b.scale((size / 32) * k, (size / 32) * k);
+    drawFoeModel(b, kind, f);
+    const rim = document.createElement("canvas");
+    rim.width = rim.height = px;
+    const r = rim.getContext("2d")!;
+    r.drawImage(body, 0, 0);
+    r.globalCompositeOperation = "source-in";
+    r.fillStyle = "rgba(15,23,42,0.7)";
+    r.fillRect(0, 0, px, px);
+    c = document.createElement("canvas");
+    c.width = c.height = px;
+    const x = c.getContext("2d")!;
+    const o = k * 0.8;
+    for (let a = 0; a < 8; a++) x.drawImage(rim, Math.cos((a / 8) * Math.PI * 2) * o, Math.sin((a / 8) * Math.PI * 2) * o);
+    x.drawImage(body, 0, 0);
+    SPRITES.set(key, c);
+  }
+  return c;
+}
+/** How far down the road one step of a foe's walk is (its legs or wheels): the rest step with the clock. */
+const STRIDE: Partial<Record<FoeKind, number>> = { ga: 9, cho: 10, trau: 14, xeben: 6, cub: 5, lead: 6 };
+
 /** `lite`: a crowd on the road: no dust, smoke or shadows (the phone keeps up). */
 function drawWalker(
   ctx: CanvasRenderingContext2D,
@@ -2188,7 +2001,8 @@ function drawWalker(
   lite = false,
 ) {
   const icon = FOES[kind].icon;
-  const flip = dir[0] > 0.01 && FLIPS.has(kind); // (the emoji face left)
+  const model = FOE_MODEL.has(kind);
+  const flip = dir[0] > 0.01 && (model || FLIPS.has(kind)); // (the drawn foes and these emoji face left)
   let lift = 0;
   let tilt = 0;
   let sx = 1;
@@ -2274,7 +2088,10 @@ function drawWalker(
   ctx.translate(dx, foot - lift);
   ctx.scale((flip ? -1 : 1) * sx * pop, sy * pop);
   ctx.rotate(tilt);
-  const sp = emojiSprite(icon, size);
+  const stride = STRIDE[kind];
+  const sp = model
+    ? modelSprite(kind as ModelKind, size, stride ? Math.floor((d / stride) * 4) % 4 : Math.floor(t * 8 + id) % 4)
+    : emojiSprite(icon, size);
   const side = sp.width / 3;
   ctx.drawImage(sp, -side / 2, -foot - side / 2, side, side);
   ctx.restore();
