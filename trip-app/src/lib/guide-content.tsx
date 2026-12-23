@@ -508,14 +508,14 @@ export const MEMBER: Section[] = [
             theo bậc; riêng MT-09 chỉ 9 chiếc); 2 cẳng 3 sao hoá <B>Máy cày</B> (thành tựu nông dân): cứ 0,8 giây phóng 1 tên lửa nhỏ. Bấm
             nâng chợ là lên 1 cấp (8, 16, 32, 48, 80, 105, 200, 348 xăng; lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9
             bấm 6 lần, giá chia đều mỗi lần; mỗi khi qua đợt giá lần bấm kế tiếp tự giảm 2 xăng, giảm hết thì tự lên): tỉ lệ ra xe xịn cao
-            hơn (xe 5 xăng chỉ ra từ cấp 8: 0,4%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6, tăng dần tới 15, cộng lãi mỗi 10
-            xăng đang giữ được thêm 1, tối đa 10), hạ trùm (+5) và can 🛢️ trên đường (+1); bán xe hoàn đủ tiền. Hàng chờ 8 ô, xe ở hàng chờ
-            không đánh. Kéo xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán.
-            Bấm 📊 xem sát thương từng xe trong đợt (kèm % trên tổng). Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây. Quái: gà, chó,
-            muỗi (cả đàn), trâu, sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley phá giáp), gió lốc (quái
-            quanh nó chạy nhanh hơn). Trùm: Mèo nhảy cóc và ngủ giữa đường; Đèn Đỏ bật đỏ thì xe dừng bắn, bật xanh thì xe bắn gấp đôi; Thần
-            Chết khoá lần lượt từng xe, mỗi xe đứng im 2 giây; trùm cuối màn 20 giữ bí mật tới khi gặp. Lần đầu hạ mỗi trùm (đã đăng nhập)
-            được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000.{" "}
+            hơn (xe 5 xăng chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,75%) và bãi chứa thêm xe. Xăng có khi qua đợt (6, tăng dần tới 15,
+            cộng lãi mỗi 10 xăng đang giữ được thêm 1, tối đa 10), hạ trùm (+5) và can 🛢️ trên đường (+1); bán xe hoàn đủ tiền. Hàng chờ 8
+            ô, xe ở hàng chờ không đánh. Kéo xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi
+            chỗ, vào 🗑️ để bán. Bấm 📊 xem sát thương từng xe trong đợt (kèm % trên tổng). Quái vừa đổ đèo được miễn nhiễm sát thương 1
+            giây. Quái: gà, chó, muỗi (cả đàn), trâu, sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley phá
+            giáp), gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo nhảy cóc và ngủ giữa đường; Đèn Đỏ bật đỏ thì xe dừng bắn, bật xanh thì
+            xe bắn gấp đôi; Thần Chết khoá lần lượt từng xe, mỗi xe đứng im 2 giây; trùm cuối màn 20 giữ bí mật tới khi gặp. Lần đầu hạ mỗi
+            trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000.{" "}
             <B>♾️ Đèo vô tận: Chợ xe</B> luôn mở, không cần qua 20 màn: cùng luật chợ, bãi 18 ô, 149 đợt (thêm Honda Cub, Honda Lead; hạ
             trùm đợt 10 được quay 1 lần vòng Cơ duyên phượt thủ: 3 máy nhân bản mini cho xe từ 3 xăng trở xuống, 10 lần roll miễn phí, 1 xe
             4 xăng, 20 xăng, 1 xe 2 xăng 2 sao, hoặc mỗi lần bấm nâng chợ đều làm mới chợ; qua đợt 60 kích hoạt hệ thống mê đi phượt: quay 1

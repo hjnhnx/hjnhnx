@@ -83,6 +83,7 @@ import {
   waveOf,
   type LevelDef,
   CLAN,
+  type ClanId,
   CLAN_TUNE,
   CLANS,
   clansOf,
@@ -2773,8 +2774,8 @@ export default function ThuDeoGame({
   }, [screen, wheel]);
   /** The shop's odds shown (tapped on its level). */
   const [odds, setOdds] = useState(false);
-  /** The clans' board (tộc hệ) open. */
-  const [clanOpen, setClanOpen] = useState(false);
+  /** The clan (tộc hệ) whose board is open ("all": every one's), or null. */
+  const [clanOpen, setClanOpen] = useState<ClanId | "all" | null>(null);
   /** The damage board open (this wave's top five rides, live). */
   const [meter, setMeter] = useState(false);
   const meterRef = useRef(false);
@@ -3580,9 +3581,9 @@ export default function ThuDeoGame({
             </li>
             <li>
               Bấm ⏫ Chợ để lên 1 cấp (lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần;
-              mỗi khi qua đợt, giá lần bấm kế tiếp tự giảm 2⛽, giảm hết thì tự lên): tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ cấp 8: 0,4%,
-              cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm
-              1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+
+              mỗi khi qua đợt, giá lần bấm kế tiếp tự giảm 2⛽, giảm hết thì tự lên): tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ cấp 7: 0,1%,
+              cấp 8: 0,5%, cấp 9: 1,75%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽
+              đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+
               {SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}
               ⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe
               khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
@@ -4349,12 +4350,12 @@ export default function ThuDeoGame({
         </div>
       )}
       {/* the way out of the ride's card or the odds: pinned to the screen's corner, over all of it */}
-      {screen === "play" && ((infoBike && !paused) || odds || clanOpen) && (
+      {screen === "play" && ((infoBike && !paused) || odds || clanOpen !== null) && (
         <button
           onClick={() => {
             setInfo(null);
             setOdds(false);
-            setClanOpen(false);
+            setClanOpen(null);
           }}
           aria-label="Đóng"
           className="fixed right-[max(0.5rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-[70] flex h-9 w-9 items-center justify-center rounded-full bg-black/80 text-lg font-bold text-white shadow-lg ring-1 ring-white/40"
@@ -4433,43 +4434,47 @@ export default function ThuDeoGame({
               </div>
             </div>
           )}
-          {/* tộc hệ (the endless road's): the clans on the field, their counts to the next step; tap: the board */}
+          {/* tộc hệ (the endless road's): the clans on the field, their counts to the next step; a tap on one: its board */}
           {level.endless && (
-            <button
-              onClick={() => setClanOpen((v) => !v)}
-              className="flex w-full flex-wrap items-center gap-1 px-1 text-left text-[10px] leading-tight"
-              aria-label="Tộc hệ"
-            >
+            <div className="flex w-full flex-wrap items-center gap-1 px-1 text-left text-[10px] leading-tight" aria-label="Tộc hệ">
               {CLANS.some((c) => g.clanN[c.id]) ? (
                 CLANS.filter((c) => g.clanN[c.id]).map((c) => {
                   const st = g.clanStep[c.id];
                   const next = c.steps[st];
                   return (
-                    <span
+                    <button
                       key={c.id}
-                      className={`whitespace-nowrap rounded px-1 py-0.5 ring-1 ${st ? "bg-gold/20 font-bold text-gold ring-gold/60" : "text-dim ring-line"}`}
+                      onClick={() => setClanOpen((o) => (o === c.id ? null : c.id))}
+                      className={`whitespace-nowrap rounded px-1 py-0.5 ring-1 ${st ? "bg-gold/20 font-bold text-gold" : "text-dim"} ${
+                        clanOpen === c.id ? "ring-2 ring-ink" : st ? "ring-gold/60" : "ring-line"
+                      }`}
                     >
                       {c.icon} {c.name} {g.clanN[c.id]}
                       {next ? `/${next}` : ""}
-                    </span>
+                    </button>
                   );
                 })
               ) : (
-                <span className="text-dim">🧩 Tộc hệ: chưa có (chạm để xem)</span>
+                <button onClick={() => setClanOpen((o) => (o === "all" ? null : "all"))} className="text-dim">
+                  🧩 Tộc hệ: chưa có (chạm để xem)
+                </button>
               )}
               {(g.naked > 0 || g.cl("naked") > 0) && (
-                <span className="ml-auto whitespace-nowrap rounded bg-black/40 px-1 py-0.5 font-bold text-orange-300">
+                <button
+                  onClick={() => setClanOpen((o) => (o === "naked" ? null : "naked"))}
+                  className="ml-auto whitespace-nowrap rounded bg-black/40 px-1 py-0.5 font-bold text-orange-300"
+                >
                   🏍️ {g.naked.toLocaleString("vi-VN")}/{g.nakedNeed().toLocaleString("vi-VN")}
-                </span>
+                </button>
               )}
-            </button>
+            </div>
           )}
-          {clanOpen && level.endless && (
+          {clanOpen !== null && level.endless && (
             <div className="absolute inset-x-0 bottom-full z-30 mb-1 max-h-[60dvh] touch-pan-y overflow-y-auto overscroll-contain rounded-lg bg-surface p-2 text-[10px] leading-snug text-dim shadow-[0_-4px_16px_rgba(0,0,0,0.5)] ring-1 ring-line">
               <p className="mb-1 text-[11px] font-bold text-ink">
                 🧩 Tộc hệ: đếm số mẫu xe khác nhau đang ở trên bãi (hàng chờ không tính)
               </p>
-              {CLANS.map((c) => {
+              {CLANS.filter((c) => clanOpen === "all" || c.id === clanOpen).map((c) => {
                 const st = g.clanStep[c.id] ?? 0;
                 const on = new Set(g.bikes.flatMap((b) => (b?.shop ? [b.lvl] : [])));
                 return (
