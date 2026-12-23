@@ -259,7 +259,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 1 / 1.2,
     range: ALL,
     skill: "Bóng tối",
-    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); luôn vượt đèn đỏ (Đèn Đỏ bật đỏ vẫn bắn); mỗi quái hạ gục +6 sát thương vĩnh viễn, cứ 300 sát thương đã tích thì mỗi phát thêm 0,2% kết liễu ngay quái trúng đạn (trừ trùm); có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
+    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); luôn vượt đèn đỏ (Đèn Đỏ bật đỏ vẫn bắn); mỗi quái hạ gục +6 sát thương vĩnh viễn vào kho tích lũy chung của mọi MT-09 (bán hết rồi mua lại vẫn giữ); cứ 300 sát thương đã tích thì mỗi phát gây thêm 0,25% máu tối đa của quái (trùm 1/5), bắn nhanh thêm 2% và thêm 0,2% kết liễu ngay quái trúng đạn (trừ trùm); có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
     bg: "#06b6d4",
     fg: "#0f172a",
   },
@@ -272,6 +272,77 @@ export const SHOP_RIDES: Ride[] = [
     info: "Bắn cực nhanh 1 mục tiêu, mỗi viên làm quái mất 2% / 8,5% / 15% máu tối đa (★1/★2/★3); quái chết thì phần thừa sang quái gần nhất",
     bg: "#d4af37",
     fg: "#1c1917",
+  },
+  // the second batch: a tourer and a trail bike (1⛽), two small ones (2⛽), two middle ones (3⛽), a big naked (4⛽)
+  {
+    bike: "goldwing",
+    name: "Goldwing",
+    rate: 1.6,
+    range: ALL,
+    skill: "Xe đầm",
+    info: "Hết mỗi đợt, mỗi Goldwing trên bãi cho +1⛽ (tối đa +3⛽ mỗi đợt)",
+    bg: "#7f1d1d",
+    fg: "#fee2e2",
+  },
+  {
+    bike: "wr155",
+    name: "WR155",
+    rate: 2.2,
+    range: ALL,
+    skill: "Trinh sát",
+    info: "Tầm bắn hơn các xe khác một sao (★1 đã bắn qua 2 đường, ★2 cả bản đồ); quái sương mù trúng đạn bị lộ 2 giây",
+    bg: "#1d4ed8",
+    fg: "#fff",
+  },
+  {
+    bike: "z300",
+    name: "Z300",
+    rate: 2,
+    range: ALL,
+    skill: "Nước rút",
+    info: "Luôn nhắm quái chạy nhanh nhất trong tầm; bắn quái nhanh (chó, Honda Cub, gió lốc, thông báo) đau gấp đôi",
+    bg: "#65a30d",
+    fg: "#fff",
+  },
+  {
+    bike: "rc390",
+    name: "RC 390",
+    rate: 2,
+    range: ALL,
+    skill: "Ôm cua",
+    info: "Cứ 4 phát có 1 phát chí mạng gây ×3 sát thương",
+    bg: "#f97316",
+    fg: "#111827",
+  },
+  {
+    bike: "ninja650",
+    name: "Ninja 650",
+    rate: 1.5,
+    range: ALL,
+    skill: "Phi tiêu",
+    info: "Phi tiêu bay xuyên qua mọi quái trên đường tới mục tiêu rồi bay ngược về xe, trúng thêm lượt nữa; mỗi lượt trúng 15% chí mạng ×2",
+    bg: "#16a34a",
+    fg: "#fff",
+  },
+  {
+    bike: "cb500x",
+    name: "CB500X",
+    rate: 1.8,
+    range: ALL,
+    skill: "Chặn cuối",
+    info: "Luôn nhắm quái gần lều nhất; quái càng gần lều càng mất nhiều máu: tới ×2 ở 20% đoạn đường cuối",
+    bg: "#b91c1c",
+    fg: "#fff",
+  },
+  {
+    bike: "speedtriple",
+    name: "Speed Triple",
+    rate: 0.5,
+    range: ALL,
+    skill: "Nhiễm bệnh",
+    info: "Cứ 2 giây bắn 1 phát vào quái nhiều máu nhất, gây nhiễm bệnh: mất 1% máu tối đa mỗi giây trong 5 giây (trùm 0,2%), lây sang 2 quái gần nhất (quái bị lây không lây tiếp)",
+    bg: "#111827",
+    fg: "#facc15",
   },
 ];
 /** Any ride by its bậc: the story's 1…13, then the shop road's own. */
@@ -294,6 +365,13 @@ export const LV = {
   monster: 21,
   mt09: 22,
   hayabusa: 23,
+  goldwing: 24,
+  wr155: 25,
+  z300: 26,
+  rc390: 27,
+  ninja: 28,
+  cb500x: 29,
+  triple: 30,
 };
 /** What a 2 cẳng becomes at STAR_MAX stars: a tractor, bombing the pass (see the game's TOP powers). */
 export const TRACTOR: Ride = {
@@ -314,7 +392,7 @@ export const damageOf = (lvl: number) => 2 ** (lvl - 1) / 2;
 // ---------- Chợ xe: the shop road (rides bought, three of a kind one star up) ----------
 /** A ride's tier in the shop (its price, in fuel), by bậc (the story's 13, then the shop's own: see SHOP_RIDES). */
 // (Rebel 300 down to 2, Z1000 up to 4)
-export const SHOP_TIER = [1, 1, 1, 2, 2, 2, 2, 3, 4, 4, 4, 5, 5, 1, 1, 1, 2, 3, 3, 3, 3, 4, 5];
+export const SHOP_TIER = [1, 1, 1, 2, 2, 2, 2, 3, 4, 4, 4, 5, 5, 1, 1, 1, 2, 3, 3, 3, 3, 4, 5, 1, 1, 2, 2, 3, 3, 4];
 /** The copies of each ride of a tier there are, all told (bought ones are out of the shop till sold). */
 export const SHOP_POOL = [22, 19, 18, 12, 9];
 /** The 2 cẳng's copies (nine: a tractor's worth). */
@@ -331,16 +409,16 @@ export const SHOP_ODDS = [
   [45, 33, 22, 0, 0],
   [40, 35, 25, 0, 0],
   [37, 32, 26, 5, 0],
-  [35, 29.9, 26, 9, 0.1],
-  [35.5, 26, 24, 14, 0.5],
+  [35, 30, 26, 9, 0],
+  [35.6, 26, 24, 14, 0.4],
   [36.5, 21, 23, 18, 1.5],
 ];
 /** What the next level of the shop costs (from level 1: one press, one level). */
 // (dearer level by level: one saving for the top gets two 5⛽ ★3 about wave 65, not 35)
 export const SHOP_UP = [8, 16, 32, 48, 80, 105, 200, 348];
 /** Presses each of those takes (the price split among them): to level 6, 2; to level 7, 3; to level 8, 5; to level 9, 6. */
-/** How far into a wave (its foes dealt with) the roll button shuts till the next. */
-export const ROLL_SHUT = 0.8;
+/** Each wave dealt with takes this much off the shop's next press (worn to nothing: done by itself). */
+export const UP_DRIFT = 2;
 export const SHOP_UP_STEPS = [1, 1, 1, 1, 2, 3, 5, 6];
 /** How many rides may be on the field, by the shop's level. */
 export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
@@ -360,7 +438,7 @@ const SHOP_STAR = { dmg: [1, 1.8, 3.2], rate: [1, 1.1, 1.25] };
 const SHOP_STAR3_TIER = [1.05, 1.1, 1.15, 1.2];
 /** …and the 3⛽ rides' ★3 harder again, by their bậc (they fell behind the 2⛽ ones that grow). */
 // (tuned so each one's ★3, on a field with the whole 2⛽ set at ★3, does a little more than a 2⛽ ★3 there)
-export const STAR3_EXTRA: Record<number, number> = { 8: 1.2, 18: 3.6, 19: 3, 20: 3, 21: 1.7 };
+export const STAR3_EXTRA: Record<number, number> = { 8: 1.2, 18: 3.6, 19: 3, 20: 3, 21: 1.7, 28: 2, 29: 3.2 };
 /**
  * The shop road's knobs (tuned with a bot): the rides' harm, × ; the foes' health, × `grow` a wave till wave `bend`, × `late`
  * a wave after; `top`: a 5⛽ ride's harm by its stars (in place of SHOP_STAR's: a 5⛽ ★2 carries a team to about wave 50,
@@ -416,12 +494,36 @@ const SHOP_DPS = [
   3,
   125 / SHOP_TUNE.power, // (the MT-09 ★1: 150 a shot, one each 1.2 s)
   8,
+  // the second batch (see SHOP_RIDES): Goldwing, WR155, Z300, RC 390 (×3 one shot in four), Ninja 650 (each foe hit twice),
+  // CB500X (×1–2 near the tent), Speed Triple (300 a shot, one each 2 s, its sickness besides)
+  1.15,
+  1.15,
+  3.4,
+  3.8,
+  1.1,
+  3.2,
+  150 / SHOP_TUNE.power,
 ]; // (the 2 cẳng ★1: 100 a shot)
 /** The Exciter ★1's hops hit this much harder (flat). */
 const EXCITER_ONE = 10;
 /** A Z1000 with a ride on every side of it: the whole map, this much harder (by its stars), and Z_FULL_RATE faster by the
  * dearest of the four (1⛽ … 5⛽). */
 export const Z_FULL = [20, 60, 150];
+/** The second batch's skills: Goldwing (fuel a wave), Z300 (the quick foes, harder), RC 390 (a crit in CRIT_EVERY), Ninja 650
+ * (its star's reach about the line, its crits), CB500X (harder near the tent), Speed Triple (the sickness). */
+const GOLD_FUEL = 1;
+const GOLD_MAX = 3;
+const FAST: FoeKind[] = ["cho", "cub", "gio", "noti"];
+const RC_EVERY = 4;
+const RC_CRIT = 3;
+const NINJA_WIDTH = 16;
+const NINJA_CRIT = { p: 0.15, k: 2 };
+const CB500X_FROM = 0.8;
+export const SICK = { s: 5, pct: 0.01, boss: 0.002, spread: 2 };
+/** The GS 1250's and the Harley 48's shots: this share of the foe's full health more (a boss's too). */
+export const BITE = 0.002;
+/** A ★1/★2 ride next to a Z1000 shoots this much farther. */
+export const Z_REACH = 1.2;
 export const Z_FULL_RATE = [0.05, 0.08, 0.11, 0.17, 0.22];
 /** The tier whose rides grow harder by their kills: GROW a kill, GROW_CHANCE of the time, up to GROW_CAP by their stars (one
  * lucky ★3 would carry a team alone else); the MT-09 grows too, MT09_GROW a kill, with no end. */
@@ -439,6 +541,13 @@ export const MT09_FEED = [0.25, 0.5, 1];
 /** …and it shoots this much faster, by the stars of the ride feeding it (on top of a Z1000's boost). */
 export const MT09_FEED_RATE = [1.2, 1.4, 1.6];
 export const MT09_GROW = 6;
+/** For each MT09_EXEC_PER of the MT-09s' grown harm: their shots take MT09_PCT of the foe's full health more (a boss: a
+ * fifth of it), and they shoot MT09_RATE faster. */
+export const MT09_PCT = 0.0025;
+export const MT09_RATE = 0.02;
+/** The share of the foe's full health an MT-09's shot takes, for the harm grown (a boss: MT09_BOSS of it). */
+export const mt09Pct = (bonus: number) => Math.floor(bonus / MT09_EXEC_PER) * MT09_PCT;
+export const MT09_BOSS = 0.2;
 /** …and for each MT09_EXEC_PER harm it has grown, MT09_EXEC more of its shots finish the foe outright (not a boss). */
 export const MT09_EXEC = 0.002;
 export const MT09_EXEC_PER = 300;
@@ -496,9 +605,9 @@ const SHOP_INFO: Record<number, string> = {
   6: "Quái quanh chỗ trúng (55) mất máu và chậm 30% trong 2 giây (+0,5 giây mỗi sao)",
   7: "Ưu tiên nhắm quái to hoặc trùm trong tầm, không có thì nhắm quái chạy nhanh nhất; đạn xuyên giáp: bắn quái to (trâu, xe ben, Lead, bò, khủng long và mọi trùm) đau gấp đôi, bỏ qua giáp",
   8: "Quái quanh chỗ trúng (55) mất máu và chậm 30% trong 1 giây (+0,5 giây mỗi sao)",
-  9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3); đủ 4 xe quanh nó thì bắn cả bản đồ, +20 / 60 / 150 sát thương và tự bắn nhanh thêm theo xe đắt nhất trong 4 xe đó: 1⛽ 5%, 2⛽ 8%, 3⛽ 11%, 4⛽ 17%, 5⛽ 22%",
-  10: "Cứ 7 giây làm choáng mọi quái trong tầm 1,5 giây (+30% mỗi sao) và phá giáp xe ben 4 giây",
-  11: "Bắn 3 quái một lúc, quái trúng đạn chậm 15% trong 1,5 giây; đèn pha: quái trong vùng đèn (220) bị mọi xe bắn đau thêm 20% (phần thêm tính cho GS), soi rõ sương mù",
+  9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3), xe ★1/★2 ở đó bắn xa thêm 20%; đủ 4 xe quanh nó thì bắn cả bản đồ, +20 / 60 / 150 sát thương và tự bắn nhanh thêm theo xe đắt nhất trong 4 xe đó: 1⛽ 5%, 2⛽ 8%, 3⛽ 11%, 4⛽ 17%, 5⛽ 22%",
+  10: "Mỗi viên đạn gây thêm 0,2% máu tối đa của quái (cả trùm); cứ 7 giây làm choáng mọi quái trong tầm 1,5 giây (+30% mỗi sao) và phá giáp xe ben 4 giây",
+  11: "Bắn 3 quái một lúc, mỗi viên gây thêm 0,2% máu tối đa của quái (cả trùm), quái trúng đạn chậm 15% trong 1,5 giây; đèn pha: quái trong vùng đèn (220) bị mọi xe bắn đau thêm 20% (phần thêm tính cho GS), soi rõ sương mù",
   12: "Đạn nảy sang 3 quái gần đó; mỗi cú nảy 20% làm choáng 0,8 giây và 2% / 4% / 6% (★1/★2/★3) làm quái mất ngay 70% máu tối đa (trùm: chỉ ★3, mất 10%); ★1 mỗi cú nảy +10 sát thương",
   13: "Bắn cả bản đồ. Cứ 10 giây quét cả con đường một lần: mọi quái nhận gấp đôi sát thương của xe, hoặc mất 5% (★1) / 20% (★2) máu tối đa nếu con số này lớn hơn (trùm chỉ mất 1/5 phần này). Quái trúng quét bị đẩy lùi về phía đầu đèo; quái vừa bị đẩy trong 10 giây trước thì không lùi nữa mà đứng khựng 0,5 giây. Lên ★3 hoá 🚜 Máy cày",
 };
@@ -515,7 +624,7 @@ export const rangeOf = (b: { lvl: number; star?: number; shop?: boolean }) =>
   !b.shop ? RIDES[b.lvl - 1].range : SHOP_TIER[b.lvl - 1] === 5 || b.lvl === LV.mt09 ? ALL : SHOP_RANGE[rangeStar(b)];
 /** The stars a ride's range goes by (the shop road's): its own, but a star more for the Harley 48 and the GS (★1 as far as ★2, ★2 the whole map). */
 export const rangeStar = (b: { lvl: number; star?: number }) =>
-  Math.min(SHOP_RANGE.length - 1, (b.star ?? 0) + (b.lvl === LV.harley || b.lvl === LV.gs ? 1 : 0));
+  Math.min(SHOP_RANGE.length - 1, (b.star ?? 0) + (b.lvl === LV.harley || b.lvl === LV.gs || b.lvl === LV.wr155 ? 1 : 0));
 /** How many copies a ride is made of (★1 one, ★2 three, ★3 nine). */
 export const copiesOf = (star: number) => 3 ** star;
 /** Is it a tractor (a 2 cẳng at the top: STAR_MAX stars; on the shop road, ★3)? */
@@ -597,6 +706,8 @@ export const FOES: Record<FoeKind, FoeSpec> = {
  * health each); every `scroll` s it hooks `hooked` rides on the field (they stare at it, not shooting, for `hookS` s); once,
  * under `low` of its health, it plugs in to charge: `chargeS` s it can't be hurt, and it gets `heal` of its health back.
  */
+/** The endless road's first dinosaur (wave 30): this much of its health (the later ones, all of it). */
+const DINO_30 = 0.9;
 export const PHONE = { noti: 6, notis: 4, notiHp: 0.004, scroll: 9, hooked: 2, hookS: 2.5, low: 0.3, chargeS: 3, heal: 0.1 };
 /** MT-15's mark: the foe hit takes MARK.mul the harm for MARK.s s (the extra counted as the MT-15's own). */
 export const MARK = { mul: 1.35, s: 5 };
@@ -696,6 +807,21 @@ export const SPAWN_SAFE = 1;
 export const ENDLESS_END = 129;
 /** The system ("Hệ thống mê đi phượt"): switched on past this wave of the endless road, its wheel's prizes (one in five each). */
 export const SYSTEM_WAVE = 60;
+/**
+ * "Cơ duyên phượt thủ": once a run, the endless road's first boss beaten (past wave LUCK_WAVE), a wheel of these (one in
+ * six each): a short name on the wheel, what it does once it's won.
+ */
+export const LUCK_WAVE = 10;
+export const LUCK_PRIZES: [string, string][] = [
+  ["🧬 Nhân bản mini ×3", "Nhận 3 máy nhân bản cỡ nhỏ: chạm một xe từ 3⛽ trở xuống, bấm 🧬 để có thêm 1 chiếc ★1."],
+  ["🎲 10 Roll free", "10 lần roll tiếp theo không mất xăng."],
+  ["🎁 Xe 4⛽", "Nhận ngay 1 xe 4⛽ ngẫu nhiên ★1."],
+  ["⛽ +20 xăng", "Cộng ngay 20⛽."],
+  ["🌟 Xe 2⛽ ★2", "Nhận ngay 1 xe 2⛽ ★2 ngẫu nhiên."],
+  ["🔄 Chợ mới mỗi bấm", "Từ giờ tới hết ván, mỗi lần bấm ⏫ Chợ đều làm mới 5 thẻ, kể cả khi chưa lên đủ cấp."],
+];
+/** The small cloners' reach: rides of this tier or under. */
+export const MINI_CLONE_TIER = 3;
 export const SYSTEM_PRIZES = ["⛽ +150 xăng", "🧬 Máy nhân bản", "🎁 Xe 4⛽ ★3", "⚡ Bắn nhanh +10%", "🌟 Xe 5⛽ ★2"];
 const SYSTEM_FUEL = 150;
 const SYSTEM_BUFF = 1.1;
@@ -1255,6 +1381,8 @@ export type Bike = {
   dealt?: number;
   /** Till when it shoots at half speed (a dinosaur's roar). */
   slowed?: number;
+  /** Its shots so far (the RC 390's crit comes every RC_EVERY-th). */
+  shots?: number;
   /** The shop road's tractor: its missiles so far (every CLEAR_EVERY-th the big one). */
   volley?: number;
   /** Stars of a 2 cẳng (two of the same stars make one more): each star doubles its harm. */
@@ -1300,6 +1428,9 @@ export type Foe = {
   nap: number;
   sleep: number;
   armourOff: number;
+  /** Speed Triple's sickness: till when, and the ride whose it is (see SICK). */
+  sick?: number;
+  sickBy?: Bike;
   /** The phone: charging till then (can't be hurt: see PHONE). */
   charge?: number;
   /** A small boss (Kim Anh's helpers): a fraction of the health, and of the harm. */
@@ -1358,7 +1489,8 @@ export type GameEvent =
   /** A tractor made on the shop road ("Thành tựu nông dân"). */
   | { type: "farmer" }
   /** The system switched on (the endless road past SYSTEM_WAVE): its wheel to spin. */
-  | { type: "system" };
+  | { type: "system" }
+  | { type: "luck" };
 
 /** What's kept at the start of a wave, to go on after the page is closed. */
 export type Snapshot = {
@@ -1384,10 +1516,16 @@ export type Snapshot = {
     mower?: boolean;
     /** The endless road's map turned round (see MAP_C_TURNED). */
     turned?: boolean;
+    /** The MT-09s' grown harm (see mtBonus). */
+    mt?: number;
     /** Presses paid toward the next level (see SHOP_UP_STEPS). */
     upStep?: number;
+    /** Off the next press's price (see UP_DRIFT). */
+    upOff?: number;
     /** The system: its wheel spun (`done`) or waiting (`due`), the cloners left, the rides' rate buff. */
     sys?: { due: boolean; done: boolean; cloners: number; buff: number };
+    /** "Cơ duyên phượt thủ": its wheel waiting or spun, and what it gave that's still in hand. */
+    luck?: { due: boolean; done: boolean; mini: number; free: number; upNew: boolean };
   };
 };
 
@@ -1417,6 +1555,17 @@ export class Game {
   shopLv = 1;
   /** Presses paid toward the next level (see SHOP_UP_STEPS). */
   upStep = 0;
+  /** Off the next press's price, the waves have worn (see UP_DRIFT). */
+  upOff = 0;
+  /**
+   * The MT-09s' grown harm, one store for them all (each kill by one, MT09_GROW): their shots' harm, the share of the foe's
+   * health, their speed and their sure kills go by it; kept when every MT-09 is sold, for the next one bought.
+   */
+  mtBonus = 0;
+  /** Every MT-09 (field and bench) shown the store's harm as its own. */
+  private mtSync() {
+    for (const b of [...this.bikes, ...this.bench]) if (b?.shop && b.lvl === LV.mt09) b.bonus = this.mtBonus;
+  }
   cards: (number | null)[] = [];
   /** The card that costs double this time (half the shops have one), or null. */
   dear: number | null = null;
@@ -1490,6 +1639,7 @@ export class Game {
       if (snap?.shop) {
         this.shopLv = snap.shop.lv;
         this.upStep = snap.shop.upStep ?? 0;
+        this.upOff = snap.shop.upOff ?? 0;
         this.shopLocked = snap.shop.locked;
         this.farmer = !!snap.shop.farmer;
         const gifts = snap.shop.gifts ?? [];
@@ -1500,8 +1650,18 @@ export class Game {
           this.cloners = snap.shop.sys.cloners;
           this.rateBuff = snap.shop.sys.buff;
         }
+        if (snap.shop.luck) {
+          this.luckDue = snap.shop.luck.due;
+          this.luckDone = snap.shop.luck.done;
+          this.miniCloners = snap.shop.luck.mini;
+          this.freeRolls = snap.shop.luck.free;
+          this.upNew = snap.shop.luck.upNew;
+        }
         this.dear = snap.shop.dear ?? null;
         this.mowerUsed = !!snap.shop.mower;
+        // (an older save: the store from the MT-09s' own)
+        this.mtBonus =
+          snap.shop.mt ?? Math.max(0, ...[...this.bikes, ...this.bench].map((b) => (b?.shop && b.lvl === LV.mt09 ? (b.bonus ?? 0) : 0)));
         this.cards = snap.shop.cards.map((c) => (c && this.pool[c - 1] > 0 ? (this.pool[c - 1]--, c) : null));
       } else {
         // a Xe lăn to start with, and a shop on the house
@@ -1520,6 +1680,21 @@ export class Game {
   reach(b: Bike) {
     const r = rangeOf(b);
     return b.shop && r < ALL && this.map.reach ? this.map.reach[rangeStar(b)] : r;
+  }
+  /** Is the ride on field spot i (★1/★2, the shop road's) next to a Z1000: it shoots Z_REACH farther. */
+  byZ(i: number) {
+    const b = this.at(i);
+    if (!b?.shop || this.onBench(i) || (b.star ?? 0) >= SHOP_STAR_MAX) return false;
+    const s = this.map.slots[i];
+    return this.bikes.some(
+      (o, j) => o?.shop && o.lvl === LV.z1000 && j !== i && Math.abs(this.map.slots[j].r - s.r) + Math.abs(this.map.slots[j].c - s.c) === 1,
+    );
+  }
+  /** How far the ride on spot i shoots now (a Z1000 next door: Z_REACH farther, if it's not the whole map already). */
+  reachAt(i: number) {
+    const b = this.at(i)!;
+    const r = this.reach(b);
+    return r < ALL && this.byZ(i) ? r * Z_REACH : r;
   }
   /** Is the ride on field spot i a shop road Z1000 with a ride on all four sides (the whole map, and harder)? */
   zFull(i: number) {
@@ -1585,6 +1760,8 @@ export class Game {
     if (zBoost > 1) parts.push(["cạnh Z1000", zBoost]);
     if (this.zFull(i)) parts.push(["Z1000 đủ 4 xe", this.zRate(i)]);
     if (this.feedRate(b) > 1) parts.push(["ô nạp MT-09", this.feedRate(b)]);
+    if (b.shop && b.lvl === LV.mt09 && this.mtBonus >= MT09_EXEC_PER)
+      parts.push(["tích lũy", 1 + Math.floor(this.mtBonus / MT09_EXEC_PER) * MT09_RATE]);
     if (this.rateBuff > 1) parts.push(["hệ thống", this.rateBuff]);
     if (this.light === "green") parts.push(["đèn xanh", 2]);
     if ((b.slowed ?? 0) > t) parts.push(["khủng long gầm", 0.5]);
@@ -1634,14 +1811,11 @@ export class Game {
   private get shopOpen() {
     return !!this.level.shop && this.status === "play" && this.raid === null;
   }
-  /** Rolling is shut late in a wave (ROLL_SHUT of it dealt with): the shop's last look comes before. */
-  rollShut() {
-    return (this.waveDone() ?? 0) >= ROLL_SHUT;
-  }
   /** A new shop, for SHOP.roll fuel. */
   roll() {
-    if (!this.shopOpen || this.fuel < SHOP.roll || this.rollShut()) return false;
-    this.fuel -= SHOP.roll;
+    if (!this.shopOpen || (this.fuel < SHOP.roll && !this.freeRolls)) return false;
+    if (this.freeRolls > 0) this.freeRolls--;
+    else this.fuel -= SHOP.roll;
     this.refill();
     this.sound("coin");
     return true;
@@ -1655,19 +1829,28 @@ export class Game {
     const total = SHOP_UP[this.shopLv - 1];
     const n = this.upSteps();
     if (total === undefined || n === null) return null;
-    return Math.round((total * (this.upStep + 1)) / n) - Math.round((total * this.upStep) / n);
+    return Math.max(0, Math.round((total * (this.upStep + 1)) / n) - Math.round((total * this.upStep) / n) - this.upOff);
   }
   /** A press toward the shop's next level (better odds, more rides on the field); the last of its presses levels it up. */
   shopUp() {
     const c = this.upCost();
-    const n = this.upSteps();
-    if (!this.shopOpen || c === null || n === null || this.fuel < c) return false;
+    if (!this.shopOpen || c === null || this.fuel < c) return false;
     this.fuel -= c;
+    const lv = this.shopLv;
+    this.upNext();
+    // (the luck's prize: every press a new shop, not just a level's)
+    if (this.upNew && lv === this.shopLv && !this.shopLocked) this.refill();
+    return true;
+  }
+  /** The press now done (paid, or worn down to nothing): on to the next, or the next level. */
+  private upNext() {
+    const n = this.upSteps() ?? 1;
+    this.upOff = 0;
     this.upStep++;
     if (this.upStep < n) {
       this.say(`⏫ Nâng chợ lên cấp ${this.shopLv + 1}: ${this.upStep}/${n}`);
       this.sound("coin");
-      return true;
+      return;
     }
     this.upStep = 0;
     this.shopLv++;
@@ -1675,7 +1858,21 @@ export class Game {
     if (!this.shopLocked) this.refill();
     this.say(`⏫ Chợ lên cấp ${this.shopLv}: ${this.cap()} xe trên bãi`);
     this.sound("up");
-    return true;
+  }
+  /** A wave dealt with: the shop's next press costs UP_DRIFT less (worn to nothing: done, the rest off the next). */
+  private upDrift() {
+    let left = UP_DRIFT;
+    while (left > 0) {
+      const c = this.upCost();
+      if (c === null) return;
+      if (left >= c) {
+        left -= c;
+        this.upNext();
+      } else {
+        this.upOff += left;
+        left = 0;
+      }
+    }
   }
   toggleLock() {
     this.shopLocked = !this.shopLocked;
@@ -1724,6 +1921,60 @@ export class Game {
     }
     this.sound("coin");
     return true;
+  }
+  /**
+   * Card k held down: every card like it bought, as far as the fuel goes and each has somewhere to go (a free spot, or a
+   * merge). With no spot, two cards still make a star with a ★1 copy owned: bought together, merged at once. Returns how many were bought.
+   */
+  buyAll(k: number) {
+    const c = this.cards[k];
+    if (!c || !this.shopOpen) return 0;
+    const left = [k, ...this.cards.flatMap((o, j) => (o === c && j !== k ? [j] : []))];
+    let bought = 0;
+    while (left.length) {
+      const j = left[0];
+      if (this.fuel < this.price(j)) break;
+      if (this.whereTo(c) !== null) {
+        if (!this.buy(j)) break;
+        left.shift();
+        bought++;
+        continue;
+      }
+      // no spot: buy the cards a star needs, all at once (merged, they take no spot)
+      // (one ★1 owned at least: the merged one stays on its spot)
+      const need = 3 - this.copies(c, 0).length;
+      const take = left.slice(0, need);
+      if (need > 2 || take.length < need || take.reduce((n, i) => n + this.price(i), 0) > this.fuel) break;
+      const bikes = take.map((i) => {
+        const price = this.price(i);
+        this.fuel -= price;
+        this.cards[i] = null;
+        return this.newBike(c, price);
+      });
+      // (the ones beyond the last, on spots for the moment, added to the bench and gone again once merged)
+      const extra = bikes.length - 1;
+      for (let e = 0; e < extra; e++) {
+        this.bench.push(null);
+        this.put(this.size - 1, bikes[e]);
+      }
+      this.combine(bikes[extra]);
+      for (let e = 0; e < extra; e++) {
+        const last = this.size - 1;
+        const b = this.at(last);
+        if (b) {
+          // (not merged away after all: into a spot freed by the merge)
+          const to = this.freeSlots().find(() => this.fieldCount() < this.cap()) ?? this.freeBench().find((i) => i !== last);
+          if (to === undefined) break;
+          this.put(last, null);
+          this.put(to, b);
+        }
+        this.bench.pop();
+      }
+      left.splice(0, need);
+      bought += need;
+      this.sound("coin");
+    }
+    return bought;
   }
   /**
    * Three of a kind (and stars) make one, a star up, again and again: kept where the one on the field was (the first),
@@ -1819,11 +2070,50 @@ export class Game {
     this.sound("up");
     return k;
   }
-  /** A cloner used on spot i: one more of that ride, ★1 (from outside the pool). */
+  // ---- "Cơ duyên phượt thủ" (see LUCK_PRIZES)
+  luckDue = false;
+  luckDone = false;
+  /** Small cloners (rides of MINI_CLONE_TIER or under), free rolls left, and every shop press a new shop. */
+  miniCloners = 0;
+  freeRolls = 0;
+  upNew = false;
+  /** Spin the luck's wheel: one of LUCK_PRIZES (its index), given at once. */
+  spinLuck(): number {
+    if (!this.luckDue) return -1;
+    this.luckDue = false;
+    this.luckDone = true;
+    let k = Math.floor(this.rng() * LUCK_PRIZES.length);
+    const fours = SHOP_TIER.flatMap((t, i) => (t === 4 && this.pool[i] > 0 ? [i + 1] : []));
+    const twos = SHOP_TIER.flatMap((t, i) => (t === 2 && this.pool[i] >= 3 ? [i + 1] : []));
+    // (a ride the pool has none of: the fuel instead)
+    if ((k === 2 && !fours.length) || (k === 4 && !twos.length)) k = 3;
+    if (k === 0) this.miniCloners += 3;
+    else if (k === 1) this.freeRolls += 10;
+    else if (k === 2) {
+      const lvl = fours[Math.floor(this.rng() * fours.length)];
+      this.pool[lvl - 1]--;
+      this.gifts.push([lvl, 0]);
+    } else if (k === 3) this.fuel += 20;
+    else if (k === 4) {
+      const lvl = twos[Math.floor(this.rng() * twos.length)];
+      this.pool[lvl - 1] -= 3;
+      this.gifts.push([lvl, 1]);
+    } else this.upNew = true;
+    this.giveGifts();
+    this.sound("up");
+    return k;
+  }
+  /** Can the ride on spot i be cloned (a cloner, or a small one for a ride of MINI_CLONE_TIER or under)? */
+  canClone(i: number) {
+    const b = this.at(i);
+    return !!b && (this.cloners > 0 || (this.miniCloners > 0 && SHOP_TIER[b.lvl - 1] <= MINI_CLONE_TIER));
+  }
+  /** A cloner used on spot i: one more of that ride, ★1 (from outside the pool); a small one first, where it may. */
   clone(i: number) {
     const b = this.at(i);
-    if (!b || this.cloners <= 0 || !this.shopOpen) return false;
-    this.cloners--;
+    if (!b || !this.canClone(i) || !this.shopOpen) return false;
+    if (this.miniCloners > 0 && SHOP_TIER[b.lvl - 1] <= MINI_CLONE_TIER) this.miniCloners--;
+    else this.cloners--;
     this.gifts.push([b.lvl, 0]);
     this.giveGifts();
     this.say(`🧬 Nhân bản 1 ${rideInfo(b.lvl).name} ★1!`);
@@ -1875,10 +2165,13 @@ export class Game {
               farmer: this.farmer,
               gifts: this.gifts.map(([l, st]) => [l, st] as [number, number]),
               sys: { due: this.sysDue, done: this.sysDone, cloners: this.cloners, buff: this.rateBuff },
+              luck: { due: this.luckDue, done: this.luckDone, mini: this.miniCloners, free: this.freeRolls, upNew: this.upNew },
               dear: this.dear,
               mower: this.mowerUsed,
+              mt: this.mtBonus,
               turned: this.turned,
               upStep: this.upStep,
+              upOff: this.upOff,
             },
           }
         : {}),
@@ -2242,7 +2535,11 @@ export class Game {
     const hp =
       hpGiven ??
       (this.level.endless
-        ? f.hp * (f.boss ? (TUNE.boss * 1.5 * (kind === "kimanh" ? SHOP_TUNE.ka : 1) * growTo(w)) / growTo(10) : growTo(w))
+        ? f.hp *
+          (f.boss
+            ? (TUNE.boss * 1.5 * (kind === "kimanh" ? SHOP_TUNE.ka : 1) * (kind === "khunglong" && w === 30 ? DINO_30 : 1) * growTo(w)) /
+              growTo(10)
+            : growTo(w))
         : this.level.shop
           ? // the story's levels, the shop's way: tougher a wave (STORY.grow), and a level (STORY.per) growing in over its waves
             // (every level's first wave as easy: each starts with nothing); the boss, at the end
@@ -2294,10 +2591,19 @@ export class Game {
       // the wave dealt with: its bonus, the wheelchairs' care, and Death's ghosts back to life
       // (the shop road: and interest, on the fuel kept)
       const interest = this.level.shop ? Math.min(SHOP.interestMax, Math.floor(this.fuel / SHOP.interestPer)) : 0;
-      const bonus = (this.level.shop ? shopIncome(w) : this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10)) + interest;
-      // (the shop road: a new shop on the house, unless it's kept)
+      // (the shop road's Goldwings on the field: GOLD_FUEL each, GOLD_MAX at most)
+      const gold = this.level.shop ? Math.min(GOLD_MAX, this.bikes.filter((b) => b?.shop && b.lvl === LV.goldwing).length * GOLD_FUEL) : 0;
+      const bonus = (this.level.shop ? shopIncome(w) : this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10)) + interest + gold;
+      // (the shop road: its next level a little nearer by itself, and a new shop on the house, unless it's kept)
+      if (this.level.shop && this.raid === null) this.upDrift();
       if (this.level.shop && !this.shopLocked && this.raid === null) this.refill();
       // the endless road past SYSTEM_WAVE: the system switches on (its wheel, once a run)
+      // the endless road's first boss beaten: "Cơ duyên phượt thủ" (its wheel, once a run)
+      if (this.level.endless && w >= LUCK_WAVE && !this.luckDone && !this.luckDue) {
+        this.luckDue = true;
+        this.events.push({ type: "luck" });
+        this.sound("boss");
+      }
       if (this.level.endless && w >= SYSTEM_WAVE && !this.sysDone && !this.sysDue) {
         this.sysDue = true;
         this.events.push({ type: "system" });
@@ -2325,8 +2631,12 @@ export class Game {
     this.kills++;
     // the shop road: a GROW_TIER ride now and then grows GROW harm for its kill, the MT-09 MT09_GROW
     const by = this.by;
-    if (by?.shop) {
-      const grow = SHOP_TIER[by.lvl - 1] === GROW_TIER ? (this.rng() < GROW_CHANCE ? GROW : 0) : by.lvl === LV.mt09 ? MT09_GROW : 0;
+    if (by?.shop && by.lvl === LV.mt09) {
+      // (the MT-09s' harm grows in one store, all of theirs: see mtBonus)
+      this.mtBonus += MT09_GROW;
+      this.mtSync();
+    } else if (by?.shop) {
+      const grow = SHOP_TIER[by.lvl - 1] === GROW_TIER ? (this.rng() < GROW_CHANCE ? GROW : 0) : 0;
       if (grow) by.bonus = Math.min(bonusCap(by, !this.level.endless), (by.bonus ?? 0) + grow);
     }
     this.score += this.level.shop ? (f.mini ? SHOP_POINTS_MINI : SHOP_POINTS[f.kind]) : FOES[f.kind].boss && !f.mini ? 10 : 1;
@@ -2404,6 +2714,8 @@ export class Game {
   step(dt: number) {
     if (this.status !== "play") return;
     this.t += dt;
+    // (an MT-09 just bought or merged: the store's harm, as the others')
+    if (this.mtBonus) this.mtSync();
     // the shots that land now
     if (this.pending.length) {
       const due = this.pending.filter((p) => p.at <= this.t);
@@ -2551,6 +2863,13 @@ export class Game {
           this.fx.push({ k: "text", x: f.x, y: f.y - 30, text: "Ùm bò!", c: "#fde68a", until: t + 0.8, from: t });
         }
       }
+      // Speed Triple's sickness: a share of its full health a second, the harm its ride's
+      if ((f.sick ?? 0) > t && !f.dead) {
+        const was = this.by;
+        this.by = f.sickBy ?? null;
+        this.hurt(f, f.max * (spec.boss && !f.mini ? SICK.boss : SICK.pct) * dt);
+        this.by = was;
+      }
       // the phone: notifications sent out, rides hooked on it, and once, low, it charges
       if (f.kind === "phone" && !f.mini && f.stun <= t) {
         f.hop += dt;
@@ -2678,20 +2997,22 @@ export class Game {
       };
       // the shop road's Z1000 with a ride on all four sides: the whole map, and harder
       const zFull = this.zFull(i);
-      const range = zFull ? ALL : this.reach(b);
+      const range = zFull ? ALL : this.reachAt(i);
       b.lock = Math.max(0, b.lock - dt);
       b.sk += dt;
       // the foe it would shoot (R15: the toughest; the rest: the nearest the tent)
       // (the shop's Rebel 300: a big one, the nearest the tent; none: the fastest)
       const pace = (f: Foe) => FOES[f.kind].speed * (f.slow > t ? 1 - f.slowF : 1) * (f.stun > t ? 0 : 1);
       const pick = (fs: Foe[]) =>
-        b.lvl === 5
+        b.lvl === 5 || (b.lvl === LV.triple && b.shop)
           ? fs.reduce((a, f) => (f.hp > a.hp ? f : a))
-          : b.lvl === 7 && b.shop
-            ? fs.some(isBig)
-              ? fs.filter(isBig).reduce((a, f) => (f.d > a.d ? f : a))
-              : fs.reduce((a, f) => (pace(f) > pace(a) || (pace(f) === pace(a) && f.d > a.d) ? f : a))
-            : fs.reduce((a, f) => (f.d > a.d ? f : a));
+          : b.lvl === LV.z300 && b.shop
+            ? fs.reduce((a, f) => (pace(f) > pace(a) || (pace(f) === pace(a) && f.d > a.d) ? f : a))
+            : b.lvl === 7 && b.shop
+              ? fs.some(isBig)
+                ? fs.filter(isBig).reduce((a, f) => (f.d > a.d ? f : a))
+                : fs.reduce((a, f) => (pace(f) > pace(a) || (pace(f) === pace(a) && f.d > a.d) ? f : a))
+              : fs.reduce((a, f) => (f.d > a.d ? f : a));
       // it turns to aim at that foe (and keeps its heading when there's none; a ghost doesn't move)
       if (!b.ghost) {
         const seen = inRange(s, range);
@@ -2955,7 +3276,7 @@ export class Game {
           // (the shop road: the GS slows what it hits, 15%)
           for (const f of near.sort((a, c) => c.d - a.d).slice(0, 3))
             shot(f, () => {
-              hit(f, dmg);
+              hit(f, dmg + (b.shop ? f.max * BITE : 0));
               if (b.shop && !f.dead) {
                 f.slowF = Math.max(f.slow > this.t ? f.slowF : 0, 0.15);
                 f.slow = Math.max(f.slow, this.t + 1.5);
@@ -2991,6 +3312,71 @@ export class Game {
           break;
         case LV.cb650r:
           shot(target, () => hit(target, target.hp < target.max * 0.3 ? dmg * 2 : dmg));
+          break;
+        case LV.wr155:
+          // (fog it hits stays seen a moment, for every ride)
+          shot(target, () => {
+            hit(target, dmg);
+            if (target.kind === "suong") target.seenTill = Math.max(target.seenTill ?? 0, this.t + 2);
+          });
+          break;
+        case LV.z300:
+          shot(target, () => hit(target, FAST.includes(target.kind) ? dmg * 2 : dmg));
+          break;
+        case LV.rc390: {
+          b.shots = (b.shots ?? 0) + 1;
+          const crit = b.shots % RC_EVERY === 0;
+          shot(target, () => {
+            hit(target, crit ? dmg * RC_CRIT : dmg);
+            if (crit)
+              this.fx.push({ k: "text", x: target.x, y: target.y - 22, text: "💥×3", c: "#fb923c", until: this.t + 0.6, from: this.t });
+          });
+          break;
+        }
+        case LV.ninja: {
+          // the star out to the foe and back, each foe near its line hit both ways
+          const [sx, sy] = [s.x, s.y];
+          const along = (f: Foe, x2: number, y2: number) => {
+            const L2 = (x2 - sx) ** 2 + (y2 - sy) ** 2 || 1;
+            const k = Math.max(0, Math.min(1, ((f.x - sx) * (x2 - sx) + (f.y - sy) * (y2 - sy)) / L2));
+            return Math.hypot(f.x - (sx + k * (x2 - sx)), f.y - (sy + k * (y2 - sy))) <= NINJA_WIDTH;
+          };
+          const sweep = (x2: number, y2: number) => {
+            for (const f of this.foes)
+              if (!f.dead && (f.safe ?? 0) <= this.t && seen(f) && (f === target || along(f, x2, y2)))
+                hit(f, this.rng() < NINJA_CRIT.p ? dmg * NINJA_CRIT.k : dmg);
+          };
+          const land = shot(target, () => sweep(target.x, target.y));
+          const [tx, ty] = [target.x, target.y];
+          this.fx.push({ k: "bolt", x1: tx, y1: ty, x2: sx, y2: sy, c: ride.bg, from: t + land, until: t + land * 2, r: 3, icon: "✦" });
+          this.pending.push({ at: t + land * 2, run: () => sweep(target.dead ? tx : target.x, target.dead ? ty : target.y) });
+          break;
+        }
+        case LV.cb500x:
+          // (harder the nearer the tent: ×1, up to ×2 over the road's last stretch)
+          shot(target, () => {
+            const p = target.d / this.map.len;
+            hit(target, dmg * (1 + Math.max(0, Math.min(1, (p - CB500X_FROM) / (1 - CB500X_FROM)))));
+          });
+          break;
+        case LV.triple:
+          shot(target, () => {
+            hit(target, dmg);
+            if (!b.shop || target.dead) return;
+            // the sickness: on the foe hit, and on the two nearest it (they pass it on no more)
+            const t2 = this.t;
+            target.sick = t2 + SICK.s;
+            target.sickBy = b;
+            const near2 = this.foes
+              .filter((f) => f !== target && !f.dead && (f.sick ?? 0) <= t2)
+              .sort((a, c) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(c.x - target.x, c.y - target.y))
+              .slice(0, SICK.spread);
+            for (const f of near2) {
+              f.sick = t2 + SICK.s;
+              f.sickBy = b;
+            }
+            this.fx.push({ k: "text", x: target.x, y: target.y - 24, text: "☣️", c: "#a3e635", until: t2 + 0.8, from: t2 });
+          });
           break;
         case LV.duke:
           // every 6 s a burst of five
@@ -3052,7 +3438,14 @@ export class Game {
         default:
           shot(target, () => {
             const alive = !target.dead;
-            hit(target, dmg);
+            // (the shop road's Harley 48: BITE of the foe's full health too, a boss's as well; the MT-09: its share, by the store)
+            const boss = FOES[target.kind].boss && !target.mini;
+            hit(
+              target,
+              dmg +
+                (b.shop && b.lvl === LV.harley ? target.max * BITE : 0) +
+                (b.shop && b.lvl === LV.mt09 ? target.max * mt09Pct(this.mtBonus) * (boss ? MT09_BOSS : 1) : 0),
+            );
             // (the shop road's MT-09: a share of its shots, growing with its grown harm, finish the foe outright: not a boss)
             const exec = mt09Exec(b);
             if (exec && !target.dead && !(FOES[target.kind].boss && !target.mini) && this.rng() < exec) {

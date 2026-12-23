@@ -25,11 +25,15 @@ import {
   Z_FULL,
   MT09_FEED,
   mt09Exec,
+  mt09Pct,
   LV,
   POINTS_MAX,
   ENDLESS_BOSSES,
   ENDLESS_END,
   SYSTEM_PRIZES,
+  LUCK_PRIZES,
+  LUCK_WAVE,
+  MINI_CLONE_TIER,
   SYSTEM_WAVE,
   SHOP_RIDES,
   rideInfo,
@@ -84,7 +88,11 @@ const LOCAL = "thudeo-progress";
 const STEP = 1 / 60;
 /** What the speed button's ×1 and ×2 really run at (the game's clock, before PACE). */
 const SPEED_REAL: Record<number, number> = { 1: 1.75, 2: 3.3 };
-const PACE = 0.64; // the whole game runs slower than its clock (×1 and ×2 alike): the same fight, more time to think
+const PACE = 0.64;
+/** A wheel's slices: the system's prizes, or the luck's short names. */
+const wheelPrizes = (kind: "sys" | "luck") => (kind === "luck" ? LUCK_PRIZES.map(([name]) => name) : SYSTEM_PRIZES);
+/** A shop card held this long (ms) buys every card like it. */
+const HOLD_MS = 450; // the whole game runs slower than its clock (×1 and ×2 alike): the same fight, more time to think
 const TOTAL_LEVELS = 20;
 
 /**
@@ -128,8 +136,6 @@ type Hud = {
   top: string;
   next: number;
   light: string | null;
-  /** The roll button shut (late in a wave). */
-  shut: boolean;
 };
 
 const SPEAKERS: Record<Speaker, { name: string; img?: string }> = {
@@ -2510,7 +2516,7 @@ function drawGame(
   const shown = dragged ? null : info;
   if (shown !== null && g.bikes[shown]) {
     const s = slots[shown];
-    const r = g.reach(g.bikes[shown]!);
+    const r = g.reachAt(shown);
     if (r < 2000) {
       ctx.beginPath();
       ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
@@ -2605,6 +2611,13 @@ function drawGame(
         ctx.fillStyle = f.hp / f.max > 0.5 ? "#4ade80" : f.hp / f.max > 0.25 ? "#facc15" : "#ef4444";
         ctx.fillRect(f.x - 11, top, 22 * Math.max(0, f.hp / f.max), 3.5);
       }
+    }
+    // Speed Triple's sickness: a green haze about the foe
+    if ((f.sick ?? 0) > t) {
+      ctx.fillStyle = `rgba(163,230,53,${0.22 + 0.1 * Math.sin(t * 8 + f.id)})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, (FOES[f.kind].size ?? 20) * 0.75, 0, Math.PI * 2);
+      ctx.fill();
     }
     if (f.mark > t) {
       ctx.strokeStyle = "rgba(239,68,68,0.85)";
@@ -2839,7 +2852,7 @@ function drawGame(
  * my avatar, shown on the map at the level each one is on.
  */
 /** The shop's rides, weakest to strongest (in each tier), as the menu lists them. */
-const RIDE_RANK = [1, 14, 15, 16, 2, 3, 7, 4, 17, 5, 6, 20, 21, 8, 19, 18, 11, 22, 10, 9, 12, 23, 13];
+const RIDE_RANK = [1, 24, 14, 15, 16, 2, 25, 3, 7, 4, 17, 26, 27, 5, 6, 20, 21, 8, 29, 28, 19, 18, 11, 22, 10, 30, 9, 12, 23, 13];
 
 export default function ThuDeoGame({
   guest,
@@ -2873,7 +2886,6 @@ export default function ThuDeoGame({
     top: "",
     next: 0,
     light: null,
-    shut: false,
   });
   const [speed, setSpeed] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -2883,13 +2895,16 @@ export default function ThuDeoGame({
   const [farmer, setFarmer] = useState(false);
   /** The system ("Hệ thống mê đi phượt"): its banner up; its wheel (the prize it stopped on, null: not spun yet; how far it turned). */
   const [sysBanner, setSysBanner] = useState(false);
-  const [wheel, setWheel] = useState<{ spun: number | null; turn: number } | null>(null);
+  const [wheel, setWheel] = useState<{ kind: "sys" | "luck"; spun: number | null; turn: number } | null>(null);
+  /** "Cơ duyên phượt thủ": its banner up. */
+  const [luckBanner, setLuckBanner] = useState(false);
   const wheelRef = useRef(false);
   // a run kept with the system's wheel not yet spun: the wheel again, as play starts
   useEffect(() => {
-    if (screen !== "play" || wheel || !game.current?.sysDue) return;
+    const g = game.current;
+    if (screen !== "play" || wheel || !(g?.sysDue || g?.luckDue)) return;
     wheelRef.current = true;
-    const t = setTimeout(() => setWheel({ spun: null, turn: 0 }), 0);
+    const t = setTimeout(() => setWheel({ kind: g.luckDue ? "luck" : "sys", spun: null, turn: 0 }), 0);
     return () => clearTimeout(t);
   }, [screen, wheel]);
   /** The shop's odds shown (tapped on its level). */
@@ -3258,7 +3273,15 @@ export default function ThuDeoGame({
             setSysBanner(true);
             setTimeout(() => {
               setSysBanner(false);
-              setWheel({ spun: null, turn: 0 });
+              setWheel({ kind: "sys", spun: null, turn: 0 });
+            }, 2600);
+          } else if (e.type === "luck") {
+            // "Cơ duyên phượt thủ": its banner, then its wheel (the game waits)
+            wheelRef.current = true;
+            setLuckBanner(true);
+            setTimeout(() => {
+              setLuckBanner(false);
+              setWheel({ kind: "luck", spun: null, turn: 0 });
             }, 2600);
           } else if (e.type === "farmer") {
             setFarmer(true);
@@ -3313,7 +3336,7 @@ export default function ThuDeoGame({
           bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(","),
           score: g.score,
           shop: g.level.shop
-            ? `${g.cards.join(",")}|${g.shopLv}.${g.upStep}|${g.shopLocked}|${g.fieldCount()}|${g.cloners}|${g.rateBuff}`
+            ? `${g.cards.join(",")}|${g.shopLv}.${g.upStep}.${g.upOff}|${g.shopLocked}|${g.fieldCount()}|${g.cloners}.${g.miniCloners}.${g.freeRolls}|${g.rateBuff}`
             : "",
           top: meterRef.current
             ? topDealers(g)
@@ -3322,7 +3345,6 @@ export default function ThuDeoGame({
             : "",
           next,
           light: g.light,
-          shut: !!g.level.shop && g.rollShut(),
         };
         setHud((o) =>
           o.fuel === h.fuel &&
@@ -3335,8 +3357,7 @@ export default function ThuDeoGame({
           o.shop === h.shop &&
           o.top === h.top &&
           o.next === h.next &&
-          o.light === h.light &&
-          o.shut === h.shut
+          o.light === h.light
             ? o
             : h,
         );
@@ -3467,14 +3488,24 @@ export default function ThuDeoGame({
   const rollShop = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (g.rollShut()) flash("🔒 Đợt sắp xong: chợ khoá roll tới đợt sau");
-    else if (!g.roll()) flash(`Không đủ xăng ⛽ (cần ${SHOP.roll})`);
+    if (!g.roll()) flash(`Không đủ xăng ⛽ (cần ${SHOP.roll})`);
   };
   const upShop = () => {
     const g = game.current;
     if (!g || paused) return;
     const c = g.upCost();
     if (c !== null && !g.shopUp()) flash(`Không đủ xăng ⛽ (cần ${c})`);
+  };
+  /** A card held down (see HOLD_MS): its timer, and whether it fired (the click that follows is then not a buy). */
+  const hold = useRef<{ timer?: ReturnType<typeof setTimeout>; done: boolean }>({ done: false });
+  const buyAllCard = (k: number) => {
+    const g = game.current;
+    const c = g?.cards[k];
+    if (!g || !c || paused) return;
+    const n = g.buyAll(k);
+    if (n > 1) flash(`🛒 Mua ${n} chiếc ${rideInfo(c).name}`);
+    else if (!n) flash(g.fuel < g.price(k) ? `Không đủ xăng ⛽ (cần ${g.price(k)})` : "Bãi và hàng chờ đã kín: bán bớt hoặc nâng chợ");
+    setHud((o) => ({ ...o, shop: `${o.shop}*` }));
   };
   const buyCard = (k: number) => {
     const g = game.current;
@@ -3669,20 +3700,21 @@ export default function ThuDeoGame({
             </li>
             <li>
               <b>🛒 Chợ</b>: mọi xe đều mua ở chợ. Mỗi màn bắt đầu với {SHOP.start}⛽, chợ cấp 1 và 1 Xe lăn miễn phí. Chợ có {SHOP.cards}{" "}
-              thẻ, roll {SHOP.roll}⛽ (khoá roll khi đợt đã xong 80%, mở lại ở đợt sau), 70% có 1 thẻ đắt gấp đôi (nhãn đỏ ×2). Xe chia 5
-              bậc giá 1–5⛽ (xem mục {ALL_LVLS} xe ở chợ bên dưới); chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
+              thẻ (chạm để mua 1 chiếc, bấm giữ để mua hết các thẻ cùng loại), roll {SHOP.roll}⛽, 70% có 1 thẻ đắt gấp đôi (nhãn đỏ ×2). Xe
+              chia 5 bậc giá 1–5⛽ (xem mục {ALL_LVLS} xe ở chợ bên dưới); chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
             </li>
             <li>
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
               thứ 9 nhấp nháy ★3!; xe đã ★3 thì chợ ra ít đi một nửa); xe ★3 loại 1–4⛽ mạnh thêm 5% / 10% / 15% / 20%. Tầm bắn: ★1 tới
-              đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ và MT-09 luôn cả bản đồ; Harley 48 và R 1250 GS: ★1 đã qua 2 đường, ★2 cả
-              bản đồ). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc; MT-09 cũng chỉ 9); 2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông
-              dân).
+              đường sát ô, ★2 qua 2 đường, ★3 cả bản đồ (xe 5⛽ và MT-09 luôn cả bản đồ; Harley 48, R 1250 GS và WR155: ★1 đã qua 2 đường,
+              ★2 cả bản đồ; xe ★1/★2 đứng cạnh Z1000 bắn xa thêm 20%). Kho có giới hạn số chiếc mỗi xe (xe 5⛽: 9 chiếc; MT-09 cũng chỉ 9);
+              2 cẳng ★3 hoá 🚜 Máy cày (🏆 Thành tựu nông dân).
             </li>
             <li>
-              Bấm ⏫ Chợ để lên 1 cấp (lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần):
-              tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt
-              (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+
+              Bấm ⏫ Chợ để lên 1 cấp (lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần;
+              mỗi khi qua đợt, giá lần bấm kế tiếp tự giảm 2⛽, giảm hết thì tự lên): tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ cấp 8: 0,4%,
+              cấp 9: 1,5%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm
+              1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+
               {SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}
               ⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe
               khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
@@ -3694,14 +3726,16 @@ export default function ThuDeoGame({
             </li>
             <li>
               <b>♾️ Đèo vô tận: Chợ xe</b> (luôn mở): {ENDLESS_END} đợt (thêm Honda Cub, Honda Lead), cứ 10 đợt một trùm, đợt {ENDLESS_END}{" "}
-              là trùm cuối 📱 Điện thoại, bãi 18 ô, lều 1 máu. Qua đợt {SYSTEM_WAVE}: ⚙️ kích hoạt hệ thống mê đi phượt, quay 1 lần nhận
-              ngẫu nhiên +150⛽, 1 máy nhân bản 🔧 (tạo thêm 1 bản ★1 của xe bất kỳ, nút trong thẻ xe), 1 xe 4⛽ ★3, mọi xe bắn nhanh +10%
-              tới hết ván, hoặc 1 xe 5⛽ ★2. Qua đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá
-              trị của nó (giá × số chiếc) × 300, rồi ván kết thúc. Lần đầu có quái chạm lều, 🚜 máy cày chui ra từ lều chạy ngược cả con
-              đường, cán chết mọi quái (kể cả trùm, vẫn tính điểm); chỉ 1 lần mỗi ván. Lều còn máy cày thì có khiên 🛡️ bên cạnh: tới lúc phi
-              đội tới mà khiên còn nguyên thì +100.000 điểm. Điểm: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma
-              250, Honda Lead 250, trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000,
-              Khủng long 20.000, Kim Anh 30.000; 🔔 thông báo 50, 📱 Điện thoại 50.000.
+              là trùm cuối 📱 Điện thoại, bãi 18 ô, lều 1 máu. Hạ trùm đợt {LUCK_WAVE}: 🍀 Cơ duyên phượt thủ, quay 1 lần nhận 1 trong 6 quà
+              (3 máy nhân bản mini cho xe từ 3⛽ trở xuống, 10 lần roll miễn phí, 1 xe 4⛽, +20⛽, 1 xe 2⛽ ★2, hoặc mỗi lần bấm nâng chợ
+              đều làm mới chợ). Qua đợt {SYSTEM_WAVE}: ⚙️ kích hoạt hệ thống mê đi phượt, quay 1 lần nhận ngẫu nhiên +150⛽, 1 máy nhân bản
+              🔧 (tạo thêm 1 bản ★1 của xe bất kỳ, nút trong thẻ xe), 1 xe 4⛽ ★3, mọi xe bắn nhanh +10% tới hết ván, hoặc 1 xe 5⛽ ★2. Qua
+              đợt {ENDLESS_END} thì phi đội ✈️ máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm bằng giá trị của nó (giá × số chiếc) × 300,
+              rồi ván kết thúc. Lần đầu có quái chạm lều, 🚜 máy cày chui ra từ lều chạy ngược cả con đường, cán chết mọi quái (kể cả trùm,
+              vẫn tính điểm); chỉ 1 lần mỗi ván. Lều còn máy cày thì có khiên 🛡️ bên cạnh: tới lúc phi đội tới mà khiên còn nguyên thì
+              +100.000 điểm. Điểm: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250, trâu 300, xe
+              ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim Anh 30.000;
+              🔔 thông báo 50, 📱 Điện thoại 50.000.
             </li>
           </ul>
         </details>
@@ -3853,9 +3887,18 @@ export default function ThuDeoGame({
             <p className="text-xs font-semibold text-bg/80">Quay vòng quay nhận thưởng</p>
           </div>
         )}
+        {luckBanner && (
+          <div className="pointer-events-none absolute inset-x-4 top-1/3 z-20 animate-bounce rounded-2xl bg-emerald-400/95 p-4 text-center shadow-xl ring-2 ring-white/70">
+            <p className="text-3xl">🍀🏍️</p>
+            <p className="text-lg font-black text-bg">Cơ duyên phượt thủ!</p>
+            <p className="text-xs font-semibold text-bg/80">Hạ trùm đầu tiên: quay vòng quay nhận quà</p>
+          </div>
+        )}
         {wheel && screen === "play" && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-2xl bg-black/75 p-4">
-            <p className="text-center text-base font-black text-sky-300">⚙️ Hệ thống mê đi phượt</p>
+            <p className={`text-center text-base font-black ${wheel.kind === "luck" ? "text-emerald-300" : "text-sky-300"}`}>
+              {wheel.kind === "luck" ? "🍀 Cơ duyên phượt thủ" : "⚙️ Hệ thống mê đi phượt"}
+            </p>
             <div className="relative h-64 w-64">
               {/* the pointer, at the top */}
               <div className="absolute left-1/2 top-[-6px] z-10 h-0 w-0 -translate-x-1/2 border-x-[10px] border-t-[18px] border-x-transparent border-t-gold" />
@@ -3867,8 +3910,8 @@ export default function ThuDeoGame({
                   transition: wheel.spun === null ? "none" : "transform 3.2s cubic-bezier(0.15, 0.8, 0.2, 1)",
                 }}
               >
-                {SYSTEM_PRIZES.map((prize, k) => {
-                  const n = SYSTEM_PRIZES.length;
+                {wheelPrizes(wheel.kind).map((prize, k) => {
+                  const n = wheelPrizes(wheel.kind).length;
                   const a0 = ((k / n) * 360 - 90) * (Math.PI / 180);
                   const a1 = (((k + 1) / n) * 360 - 90) * (Math.PI / 180);
                   const mid = ((k + 0.5) / n) * 360;
@@ -3876,7 +3919,7 @@ export default function ThuDeoGame({
                     <g key={k}>
                       <path
                         d={`M0 0 L${Math.cos(a0) * 96} ${Math.sin(a0) * 96} A96 96 0 0 1 ${Math.cos(a1) * 96} ${Math.sin(a1) * 96} Z`}
-                        fill={["#f59e0b", "#22c55e", "#a855f7", "#0ea5e9", "#ef4444"][k]}
+                        fill={["#f59e0b", "#22c55e", "#a855f7", "#0ea5e9", "#ef4444", "#14b8a6"][k]}
                         stroke="#0f172a"
                         strokeWidth="2"
                       />
@@ -3904,18 +3947,19 @@ export default function ThuDeoGame({
                 onClick={() => {
                   const g = game.current;
                   if (!g) return;
-                  const k = g.spinSystem();
+                  const k = wheel.kind === "luck" ? g.spinLuck() : g.spinSystem();
                   if (k < 0) return setWheel(null);
                   // five turns, then the prize's slice under the pointer
-                  const n = SYSTEM_PRIZES.length;
-                  setWheel({ spun: k, turn: 360 * 5 + (360 - ((k + 0.5) / n) * 360) });
+                  const n = wheelPrizes(wheel.kind).length;
+                  setWheel({ kind: wheel.kind, spun: k, turn: 360 * 5 + (360 - ((k + 0.5) / n) * 360) });
                 }}
               >
                 🎰 Quay!
               </Button>
             ) : (
               <div className="text-center">
-                <p className="text-lg font-black text-gold">{SYSTEM_PRIZES[wheel.spun]}</p>
+                <p className="text-lg font-black text-gold">{wheelPrizes(wheel.kind)[wheel.spun]}</p>
+                {wheel.kind === "luck" && <p className="mt-1 max-w-xs text-sm text-ink">{LUCK_PRIZES[wheel.spun][1]}</p>}
                 <Button
                   className="mt-2 px-6"
                   onClick={() => {
@@ -3938,13 +3982,19 @@ export default function ThuDeoGame({
         )}
 
         {/* the cloners in hand: a little spanner in the corner */}
-        {screen === "play" && g && g.cloners > 0 && (
+        {screen === "play" && g && g.cloners + g.miniCloners > 0 && (
           <button
-            onClick={() => flash("🔧 Có máy nhân bản: chạm vào một xe, bấm 🧬 Nhân bản để có thêm 1 chiếc ★1")}
+            onClick={() =>
+              flash(
+                g.miniCloners
+                  ? `🔧 Có ${g.cloners} máy nhân bản và ${g.miniCloners} máy cỡ nhỏ (xe từ 3⛽ trở xuống): chạm vào một xe, bấm 🧬 Nhân bản`
+                  : "🔧 Có máy nhân bản: chạm vào một xe, bấm 🧬 Nhân bản để có thêm 1 chiếc ★1",
+              )
+            }
             className="absolute right-2 top-2 z-10 rounded-full bg-black/60 px-2 py-1 text-sm ring-1 ring-sky-400/70"
             aria-label="Máy nhân bản"
           >
-            🔧{g.cloners > 1 ? <b className="text-xs text-sky-300">×{g.cloners}</b> : null}
+            🔧{g.cloners + g.miniCloners > 1 ? <b className="text-xs text-sky-300">×{g.cloners + g.miniCloners}</b> : null}
           </button>
         )}
 
@@ -4032,9 +4082,7 @@ export default function ThuDeoGame({
                   {info !== null && g?.zFull(info)
                     ? "cả bản đồ (đủ 4 xe quanh)"
                     : infoBike.shop && g && g.reach(infoBike) < 2000
-                      ? rangeStar(infoBike)
-                        ? "qua 2 đường"
-                        : "sát đường"
+                      ? `${rangeStar(infoBike) ? "qua 2 đường" : "sát đường"}${info !== null && g.byZ(info) ? " (cạnh Z1000: +20%)" : ""}`
                       : rangeLabel(g ? g.reach(infoBike) : rangeOf(infoBike))}
                 </p>
               )}
@@ -4087,7 +4135,7 @@ export default function ThuDeoGame({
                     const n = (v: number) => v.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
                     return (
                       <span className="mt-1 block rounded-lg bg-black/25 p-1.5 text-[11px] leading-snug">
-                        💥 Mỗi phát: gốc {n(own)} + tích {n(infoBike.bonus ?? 0)}
+                        💥 Mỗi phát: gốc {n(own)} + tích (chung) {n(infoBike.bonus ?? 0)}
                         {z ? ` + Z1000 ${n(z)}` : ""} +{" "}
                         <b className="text-green-300">
                           nạp {n(g.feedOf(infoBike))}
@@ -4095,6 +4143,9 @@ export default function ThuDeoGame({
                             ? ` (${rideOf(fed).name} ${"★".repeat((fed.star ?? 0) + 1)} × ${MT09_FEED[infoBike.star ?? 0] * 100}%)`
                             : " (ô nạp trống)"}
                         </b>
+                        <br />
+                        🩸 Thêm {(mt09Pct(g.mtBonus) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}% máu tối đa của quái mỗi
+                        phát (trùm 1/5)
                         <br />
                         💀 Kết liễu ngay quái:{" "}
                         <b className="text-red-500">
@@ -4128,7 +4179,7 @@ export default function ThuDeoGame({
                 Bán
                 <br />+{g?.sellPrice(info!) ?? 0}⛽
               </button>
-              {info !== null && g && g.cloners > 0 && (
+              {info !== null && g && g.canClone(info) && (
                 <button
                   onClick={() => {
                     if (g.clone(info)) setHud((o) => ({ ...o, shop: `${o.shop}+` }));
@@ -4137,7 +4188,7 @@ export default function ThuDeoGame({
                 >
                   🧬 Nhân bản
                   <br />
-                  còn {g.cloners}
+                  còn {g.cloners + (SHOP_TIER[infoBike.lvl - 1] <= MINI_CLONE_TIER ? g.miniCloners : 0)}
                 </button>
               )}
             </div>
@@ -4360,9 +4411,9 @@ export default function ThuDeoGame({
               <Button
                 className="h-12 flex-1 whitespace-nowrap px-2 text-sm"
                 onClick={rollShop}
-                disabled={paused || g.fuel < SHOP.roll || hud.shut}
+                disabled={paused || (g.fuel < SHOP.roll && !g.freeRolls)}
               >
-                {hud.shut ? "🔒 " : ""}Roll {SHOP.roll}⛽
+                {g.freeRolls ? `Roll free ×${g.freeRolls}` : `Roll ${SHOP.roll}⛽`}
               </Button>
               <button
                 onClick={upShop}
@@ -4451,7 +4502,9 @@ export default function ThuDeoGame({
               <div className="mt-1 grid grid-cols-5 gap-0.5 text-[7.5px]">
                 {[1, 2, 3, 4, 5].map((tier) => {
                   const lvls = RIDE_RANK.filter((l) => SHOP_TIER[l - 1] === tier);
-                  const left = lvls.reduce((n, l) => n + g.pool[l - 1], 0);
+                  // (what's left: the pool, and the cards out in the shop now, not bought: only bought ones are gone)
+                  const avail = (l: number) => g.pool[l - 1] + g.cards.filter((c) => c === l).length;
+                  const left = lvls.reduce((n, l) => n + avail(l), 0);
                   const all = lvls.reduce((n, l) => n + poolOf(l), 0);
                   return (
                     <div key={tier} className="min-w-0 rounded bg-black/25 px-0.5 py-1">
@@ -4464,11 +4517,11 @@ export default function ThuDeoGame({
                       {lvls.map((l) => (
                         <p
                           key={l}
-                          className={`flex justify-between gap-0.5 ${g.pool[l - 1] ? "" : "text-danger"}`}
-                          style={g.pool[l - 1] ? { color: TIER_COLOUR[tier - 1] } : undefined}
+                          className={`flex justify-between gap-0.5 ${avail(l) ? "" : "text-danger"}`}
+                          style={avail(l) ? { color: TIER_COLOUR[tier - 1] } : undefined}
                         >
                           <span className="whitespace-nowrap">{rideInfo(l).name}</span>
-                          <b className="shrink-0">{g.pool[l - 1]}</b>
+                          <b className="shrink-0">{avail(l)}</b>
                         </p>
                       ))}
                     </div>
@@ -4496,7 +4549,23 @@ export default function ThuDeoGame({
               return (
                 <button
                   key={k}
-                  onClick={() => buyCard(k)}
+                  // (held down: every card like it bought at once; a tap: this one)
+                  onPointerDown={() => {
+                    clearTimeout(hold.current.timer);
+                    hold.current.done = false;
+                    hold.current.timer = setTimeout(() => {
+                      hold.current.done = true;
+                      buyAllCard(k);
+                    }, HOLD_MS);
+                  }}
+                  onPointerUp={() => clearTimeout(hold.current.timer)}
+                  onPointerLeave={() => clearTimeout(hold.current.timer)}
+                  onPointerCancel={() => clearTimeout(hold.current.timer)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={() => {
+                    if (hold.current.done) hold.current.done = false;
+                    else buyCard(k);
+                  }}
                   className={`relative flex h-[4.25rem] flex-1 flex-col items-center justify-end overflow-hidden rounded-lg ring-2 ${
                     ninth
                       ? "animate-pulse bg-gold/35 shadow-[0_0_14px_rgba(250,204,21,0.9)]"

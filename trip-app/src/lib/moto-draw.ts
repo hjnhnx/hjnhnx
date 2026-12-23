@@ -10,7 +10,24 @@ type Kind =
 type Spec = { kind: Kind; main: string; accent: string; rim: string; helmet: string; jacket: string; extra?: string };
 
 /** Rides drawn but not in Bốc Đầu's garage: Thủ Đèo's shop road has them too. */
-export type ExtraBike = "ebike" | "cbr150" | "r150" | "xsr155" | "duke790" | "cb650r" | "trident660" | "monster821" | "mt09" | "hayabusa";
+export type ExtraBike =
+  | "ebike"
+  | "cbr150"
+  | "r150"
+  | "xsr155"
+  | "duke790"
+  | "cb650r"
+  | "trident660"
+  | "monster821"
+  | "mt09"
+  | "hayabusa"
+  | "goldwing"
+  | "wr155"
+  | "z300"
+  | "rc390"
+  | "ninja650"
+  | "cb500x"
+  | "speedtriple";
 /** Any ride that can be drawn. */
 export type ArtBike = MotoBike | ExtraBike;
 
@@ -48,6 +65,13 @@ export const BIKE_SPECS: Record<ArtBike, Spec> = {
   monster821: { kind: "naked", main: "#ef4444", accent: "#fde047", rim: "#fca5a5", helmet: "#fde047", jacket: "#fca5a5" },
   mt09: { kind: "naked", main: "#1f2937", accent: "#06b6d4", rim: "#06b6d4", helmet: "#0e7490", jacket: "#67e8f9" },
   hayabusa: { kind: "sport", main: "#57534e", accent: "#d4af37", rim: "#a8a29e", helmet: "#d4af37", jacket: "#fcd34d" },
+  goldwing: { kind: "cruiser", main: "#7f1d1d", accent: "#e5e7eb", rim: "#d1d5db", helmet: "#f8fafc", jacket: "#facc15" },
+  wr155: { kind: "dirt", main: "#1d4ed8", accent: "#f8fafc", rim: "#d4d4d8", helmet: "#f8fafc", jacket: "#60a5fa" },
+  z300: { kind: "naked", main: "#65a30d", accent: "#111827", rim: "#84cc16", helmet: "#a3e635", jacket: "#bef264" },
+  rc390: { kind: "sport", main: "#f97316", accent: "#f8fafc", rim: "#fb923c", helmet: "#111827", jacket: "#fdba74" },
+  ninja650: { kind: "sport", main: "#16a34a", accent: "#111827", rim: "#22c55e", helmet: "#4ade80", jacket: "#86efac" },
+  cb500x: { kind: "adv", main: "#b91c1c", accent: "#f8fafc", rim: "#9ca3af", helmet: "#f8fafc", extra: "#1d4ed8", jacket: "#fca5a5" },
+  speedtriple: { kind: "naked", main: "#111827", accent: "#facc15", rim: "#facc15", helmet: "#fde047", jacket: "#fef08a" },
 };
 
 /** The rider's head centre (local drawing units, before scaling), for things worn over it. */
