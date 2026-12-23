@@ -2,7 +2,7 @@
 
 /**
  * The game's 8-bit music, played by Web Audio (no file): a pulse-wave lead, a thinner pulse arpeggio, a triangle bass and
- * noise drums, the way an old console would. Five tunes, each looped for about SONG_FOR s, then the next.
+ * noise drums, the way an old console would. Ten tunes, each looped for about SONG_FOR s, then the next.
  */
 
 /**
@@ -145,6 +145,141 @@ const SONGS: Song[] = [
     ],
     arp: "up",
     kick: [0, 4, 8, 12],
+    snare: [4, 12],
+  },
+  // "Cung đường biển": F major, easy-going (F C Dm Bb, F C Bb, then C7 to start again; flats written as sharps)
+  {
+    bpm: 136,
+    lead: [
+      "F5 . A5 C6 A5 . F5 A5",
+      "G5 - E5 . C5 . E5 G5",
+      "A5 - F5 . D5 - F5 A5",
+      "A#5 - - . F5 G5 A5 .",
+      "C6 . A5 F5 C5 . F5 A5",
+      "G5 . C6 G5 E5 . C5 E5",
+      "D5 . F5 A#5 D6 . A#5 F5",
+      "E5 - G5 . C5 - - .",
+    ],
+    chords: [
+      ["F2", ["F4", "A4", "C5"]],
+      ["C3", ["C4", "E4", "G4"]],
+      ["D3", ["D4", "F4", "A4"]],
+      ["A#2", ["A#3", "D4", "F4"]],
+      ["F2", ["F4", "A4", "C5"]],
+      ["C3", ["C4", "E4", "G4"]],
+      ["A#2", ["A#3", "D4", "F4"]],
+      ["C3", ["C4", "E4", "A#4"]],
+    ],
+    arp: "bounce",
+    kick: [0, 8],
+    snare: [4, 12],
+  },
+  // "Sương sớm": B minor, slow (Bm G D A, Bm Em, then F# to come home)
+  {
+    bpm: 112,
+    lead: [
+      "B4 - D5 . F#5 - E5 D5",
+      "G5 - - . D5 E5 F#5 .",
+      "F#5 - A5 . D5 - C#5 D5",
+      "E5 - C#5 . A4 . C#5 E5",
+      "D5 . F#5 . B5 . A5 F#5",
+      "G5 - E5 . B4 - E5 G5",
+      "F#5 - A#5 . C#6 - A#5 F#5",
+      "F#5 - - . C#5 - A#4 .",
+    ],
+    chords: [
+      ["B2", ["B3", "D4", "F#4"]],
+      ["G2", ["G4", "B4", "D5"]],
+      ["D3", ["D4", "F#4", "A4"]],
+      ["A2", ["A4", "C#5", "E5"]],
+      ["B2", ["B3", "D4", "F#4"]],
+      ["E2", ["E4", "G4", "B4"]],
+      ["F#2", ["F#4", "A#4", "C#5"]],
+      ["F#2", ["F#4", "A#4", "C#5"]],
+    ],
+    arp: "down",
+    kick: [0, 10],
+    snare: [8],
+  },
+  // "Phố núi": A major, bouncy (A E F#m D, A E D, then E to start again)
+  {
+    bpm: 146,
+    lead: [
+      "A5 . C#6 . E6 - C#6 A5",
+      "G#5 - B5 . E5 . G#5 B5",
+      "A5 - F#5 . C#5 - F#5 A5",
+      "F#5 - - . D5 E5 F#5 .",
+      "E5 . A5 C#6 A5 . E5 C#5",
+      "B4 . E5 G#5 B5 . G#5 E5",
+      "F#5 . A5 . D6 . A5 F#5",
+      "E5 - - . B4 - G#4 .",
+    ],
+    chords: [
+      ["A2", ["A4", "C#5", "E5"]],
+      ["E2", ["E4", "G#4", "B4"]],
+      ["F#2", ["F#4", "A4", "C#5"]],
+      ["D3", ["D4", "F#4", "A4"]],
+      ["A2", ["A4", "C#5", "E5"]],
+      ["E2", ["E4", "G#4", "B4"]],
+      ["D3", ["D4", "F#4", "A4"]],
+      ["E2", ["E4", "G#4", "B4"]],
+    ],
+    arp: "up",
+    kick: [0, 8, 10],
+    snare: [4, 12],
+  },
+  // "Gió Lào": D minor, fast and driving (Dm Bb C A, Dm Gm, then A to come home; flats written as sharps)
+  {
+    bpm: 154,
+    lead: [
+      "D5 . F5 A5 D6 . A5 F5",
+      "F5 - D5 . A#4 - D5 F5",
+      "E5 - G5 . C6 - G5 E5",
+      "C#5 - E5 . A5 - - .",
+      "D5 F5 A5 F5 D5 . F5 A5",
+      "G5 - A#5 . D6 - A#5 G5",
+      "A5 . G5 F5 E5 . C#5 E5",
+      "A5 - - . E5 - C#5 .",
+    ],
+    chords: [
+      ["D3", ["D4", "F4", "A4"]],
+      ["A#2", ["A#3", "D4", "F4"]],
+      ["C3", ["C4", "E4", "G4"]],
+      ["A2", ["A4", "C#5", "E5"]],
+      ["D3", ["D4", "F4", "A4"]],
+      ["G2", ["G4", "A#4", "D5"]],
+      ["A2", ["A4", "C#5", "E5"]],
+      ["A2", ["A4", "C#5", "E5"]],
+    ],
+    arp: "bounce",
+    kick: [0, 4, 8, 12],
+    snare: [4, 12],
+  },
+  // "Bình minh": E major, wide and warm (E B C#m A, E B A, then B to start again)
+  {
+    bpm: 132,
+    lead: [
+      "E5 - G#5 . B5 - G#5 E5",
+      "D#5 - F#5 . B5 - F#5 D#5",
+      "C#5 . E5 G#5 C#6 - G#5 E5",
+      "A5 - - . E5 F#5 G#5 .",
+      "B5 . G#5 E5 B4 . E5 G#5",
+      "F#5 . D#5 B4 F#5 . B5 A5",
+      "A5 . C#6 . E6 - C#6 A5",
+      "B5 - - . F#5 - D#5 .",
+    ],
+    chords: [
+      ["E2", ["E4", "G#4", "B4"]],
+      ["B2", ["B3", "D#4", "F#4"]],
+      ["C#3", ["C#4", "E4", "G#4"]],
+      ["A2", ["A4", "C#5", "E5"]],
+      ["E2", ["E4", "G#4", "B4"]],
+      ["B2", ["B3", "D#4", "F#4"]],
+      ["A2", ["A4", "C#5", "E5"]],
+      ["B2", ["B3", "D#4", "F#4"]],
+    ],
+    arp: "down",
+    kick: [0, 6, 8, 14],
     snare: [4, 12],
   },
 ];

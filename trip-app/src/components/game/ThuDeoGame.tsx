@@ -82,6 +82,11 @@ import {
   wavesOf,
   waveOf,
   type LevelDef,
+  CLAN,
+  CLAN_TUNE,
+  CLANS,
+  clansOf,
+  NAKED_GOALS,
 } from "@/lib/thu-deo";
 import GuestNote from "./GuestNote";
 import InviteButton from "./InviteButton";
@@ -2361,6 +2366,33 @@ function drawGame(
     }
   }
 
+  // tộc hệ: Địa hình's mud pools on the road; Yamaha's rev bars, and the ones on their back wheel
+  for (const p of g.pools) {
+    ctx.fillStyle = "rgba(92,51,23,0.72)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 15, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(146,94,52,0.75)";
+    ctx.beginPath();
+    ctx.ellipse(p.x - 3, p.y - 2, 7, 4, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const ys = g.cl("yamaha");
+  if (ys)
+    g.bikes.forEach((b, i) => {
+      if (!b?.shop || !CLAN.yamaha.lvls.includes(b.lvl)) return;
+      const s = slots[i];
+      if ((b.boost ?? 0) > t) {
+        ctx.font = "11px sans-serif";
+        ctx.fillText("🔥", s.x - 18, s.y + 14 + Math.sin(t * 20) * 1);
+      } else if (b.rev) {
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(s.x - 10, s.y + 15, 20, 2);
+        ctx.fillStyle = "#60a5fa";
+        ctx.fillRect(s.x - 10, s.y + 15, 20 * Math.min(1, b.rev / CLAN_TUNE.revFill[ys - 1]), 2);
+      }
+    });
+
   // fuel cans
   for (const c of g.cans) {
     ctx.font = "19px sans-serif";
@@ -2741,6 +2773,8 @@ export default function ThuDeoGame({
   }, [screen, wheel]);
   /** The shop's odds shown (tapped on its level). */
   const [odds, setOdds] = useState(false);
+  /** The clans' board (tộc hệ) open. */
+  const [clanOpen, setClanOpen] = useState(false);
   /** The damage board open (this wave's top five rides, live). */
   const [meter, setMeter] = useState(false);
   const meterRef = useRef(false);
@@ -3168,7 +3202,7 @@ export default function ThuDeoGame({
           bench: g.bench.map((b) => (b ? `${b.id}${b.ghost ? "g" : b.doom ? "d" : ""}` : "")).join(","),
           score: g.score,
           shop: g.level.shop
-            ? `${g.cards.join(",")}|${g.shopLv}.${g.upStep}.${g.upOff}|${g.shopLocked}|${g.fieldCount()}|${g.cloners}.${g.miniCloners}.${g.freeRolls}|${g.rateBuff}`
+            ? `${g.cards.join(",")}|${g.shopLv}.${g.upStep}.${g.upOff}|${g.shopLocked}|${g.fieldCount()}|${g.cloners}.${g.miniCloners}.${g.freeRolls}|${g.rateBuff}|${(g.clans(), CLANS.map((c) => g.clanN[c.id]).join(""))}.${g.naked}.${g.cheap}`
             : "",
           top: meterRef.current
             ? topDealers(g)
@@ -3322,7 +3356,7 @@ export default function ThuDeoGame({
   const rollShop = () => {
     const g = game.current;
     if (!g || paused) return;
-    if (!g.roll()) flash(`Không đủ xăng ⛽ (cần ${SHOP.roll})`);
+    if (!g.roll()) flash(`Không đủ xăng ⛽ (cần ${g.rollCost()})`);
   };
   const upShop = () => {
     const g = game.current;
@@ -3873,12 +3907,6 @@ export default function ThuDeoGame({
               g && info !== null && (g.onBench(info) || g.map.slots[info].y > H / 2) ? "top-2" : "bottom-2"
             }`}
           >
-            {thumbUrls[thumbIx(infoBike)] && (
-              <span
-                className="block h-10 w-12 shrink-0 rounded-md bg-contain bg-center bg-no-repeat"
-                style={{ backgroundImage: `url(${thumbUrls[thumbIx(infoBike)]})` }}
-              />
-            )}
             <div className="min-w-0 flex-1 text-xs leading-snug">
               <p className="font-bold text-ink">
                 {rideOf(infoBike).name}
@@ -3906,9 +3934,10 @@ export default function ThuDeoGame({
               ) : (
                 <p className="text-dim">
                   {(
-                    bikeDamage(infoBike) +
-                    (info !== null && g?.zFull(info) ? Z_FULL[infoBike.star ?? 0] : 0) +
-                    (g && info !== null && !g.onBench(info) ? g.feedOf(infoBike) : 0)
+                    (bikeDamage(infoBike) +
+                      (info !== null && g?.zFull(info) ? Z_FULL[infoBike.star ?? 0] : 0) +
+                      (g && info !== null && !g.onBench(info) ? g.feedOf(infoBike) : 0)) *
+                    (g && info !== null && !g.onBench(info) ? g.harmAt(info) : 1)
                   ).toLocaleString("vi-VN", {
                     maximumFractionDigits: 1,
                   })}{" "}
@@ -3922,6 +3951,20 @@ export default function ThuDeoGame({
                     : infoBike.shop && g && g.reach(infoBike) < 2000
                       ? `${rangeStar(infoBike) ? "qua 2 đường" : "sát đường"}${info !== null && g.byZ(info) ? " (cạnh Z1000: +20%)" : ""}`
                       : rangeLabel(g ? g.reach(infoBike) : rangeOf(infoBike))}
+                </p>
+              )}
+              {/* its clans (tộc hệ), the endless road's: each one's count on the field, lit when a step is reached */}
+              {level.endless && infoBike.shop && clansOf(infoBike.lvl).length > 0 && g && (
+                <p className="flex flex-wrap gap-1 py-0.5 text-[10px]">
+                  {clansOf(infoBike.lvl).map((c) => (
+                    <span
+                      key={c.id}
+                      className={`rounded px-1 ring-1 ${g.clanStep[c.id] ? "bg-gold/20 font-bold text-gold ring-gold/60" : "text-dim ring-line"}`}
+                    >
+                      {c.icon} {c.name} {g.clanN[c.id] ?? 0}
+                      {c.steps[g.clanStep[c.id] ?? 0] ? `/${c.steps[g.clanStep[c.id] ?? 0]}` : ""}
+                    </span>
+                  ))}
                 </p>
               )}
               <p className="text-ink/85">
@@ -4011,8 +4054,14 @@ export default function ThuDeoGame({
                 hết
               </button>
             )}
-            {/* sell, and under it the cloner (when there is one) */}
-            <div className="flex shrink-0 flex-col gap-1.5">
+            {/* the ride's picture, under it sell, and under that the cloner (when there is one) */}
+            <div className="flex shrink-0 flex-col items-center gap-1.5 self-start">
+              {thumbUrls[thumbIx(infoBike)] && (
+                <span
+                  className="block h-10 w-12 rounded-md bg-contain bg-center bg-no-repeat"
+                  style={{ backgroundImage: `url(${thumbUrls[thumbIx(infoBike)]})` }}
+                />
+              )}
               <button onClick={sellInfo} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-gold ring-1 ring-gold/40">
                 Bán
                 <br />+{g?.sellPrice(info!) ?? 0}⛽
@@ -4249,9 +4298,9 @@ export default function ThuDeoGame({
               <Button
                 className="relative h-12 flex-1 overflow-hidden whitespace-nowrap px-2 text-sm"
                 onClick={rollShop}
-                disabled={paused || (g.fuel < SHOP.roll && !g.freeRolls)}
+                disabled={paused || (g.fuel < g.rollCost() && !g.freeRolls)}
               >
-                {g.freeRolls ? `Roll free ×${g.freeRolls}` : `Roll ${SHOP.roll}⛽`}
+                {g.freeRolls ? `Roll free ×${g.freeRolls}` : `Roll ${g.rollCost()}⛽`}
                 <WaveBar done={hud.done} />
               </Button>
               <button
@@ -4300,11 +4349,12 @@ export default function ThuDeoGame({
         </div>
       )}
       {/* the way out of the ride's card or the odds: pinned to the screen's corner, over all of it */}
-      {screen === "play" && ((infoBike && !paused) || odds) && (
+      {screen === "play" && ((infoBike && !paused) || odds || clanOpen) && (
         <button
           onClick={() => {
             setInfo(null);
             setOdds(false);
+            setClanOpen(false);
           }}
           aria-label="Đóng"
           className="fixed right-[max(0.5rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-[70] flex h-9 w-9 items-center justify-center rounded-full bg-black/80 text-lg font-bold text-white shadow-lg ring-1 ring-white/40"
@@ -4383,6 +4433,82 @@ export default function ThuDeoGame({
               </div>
             </div>
           )}
+          {/* tộc hệ (the endless road's): the clans on the field, their counts to the next step; tap: the board */}
+          {level.endless && (
+            <button
+              onClick={() => setClanOpen((v) => !v)}
+              className="flex w-full flex-wrap items-center gap-1 px-1 text-left text-[10px] leading-tight"
+              aria-label="Tộc hệ"
+            >
+              {CLANS.some((c) => g.clanN[c.id]) ? (
+                CLANS.filter((c) => g.clanN[c.id]).map((c) => {
+                  const st = g.clanStep[c.id];
+                  const next = c.steps[st];
+                  return (
+                    <span
+                      key={c.id}
+                      className={`whitespace-nowrap rounded px-1 py-0.5 ring-1 ${st ? "bg-gold/20 font-bold text-gold ring-gold/60" : "text-dim ring-line"}`}
+                    >
+                      {c.icon} {c.name} {g.clanN[c.id]}
+                      {next ? `/${next}` : ""}
+                    </span>
+                  );
+                })
+              ) : (
+                <span className="text-dim">🧩 Tộc hệ: chưa có (chạm để xem)</span>
+              )}
+              {(g.naked > 0 || g.cl("naked") > 0) && (
+                <span className="ml-auto whitespace-nowrap rounded bg-black/40 px-1 py-0.5 font-bold text-orange-300">
+                  🏍️ {g.naked.toLocaleString("vi-VN")}/{g.nakedNeed().toLocaleString("vi-VN")}
+                </span>
+              )}
+            </button>
+          )}
+          {clanOpen && level.endless && (
+            <div className="absolute inset-x-0 bottom-full z-30 mb-1 max-h-[60dvh] touch-pan-y overflow-y-auto overscroll-contain rounded-lg bg-surface p-2 text-[10px] leading-snug text-dim shadow-[0_-4px_16px_rgba(0,0,0,0.5)] ring-1 ring-line">
+              <p className="mb-1 text-[11px] font-bold text-ink">
+                🧩 Tộc hệ: đếm số mẫu xe khác nhau đang ở trên bãi (hàng chờ không tính)
+              </p>
+              {CLANS.map((c) => {
+                const st = g.clanStep[c.id] ?? 0;
+                const on = new Set(g.bikes.flatMap((b) => (b?.shop ? [b.lvl] : [])));
+                return (
+                  <div key={c.id} className="border-t border-line py-1">
+                    <p className={st ? "font-bold text-gold" : "font-bold text-ink"}>
+                      {c.icon} {c.name} · {g.clanN[c.id] ?? 0} xe{" "}
+                      <span className="font-normal text-dim">
+                        (
+                        {c.lvls.map((l, j) => (
+                          <span key={l} className={on.has(l) ? "font-bold text-green-300" : ""}>
+                            {rideInfo(l).name}
+                            {j < c.lvls.length - 1 ? ", " : ""}
+                          </span>
+                        ))}
+                        )
+                      </span>
+                    </p>
+                    {c.steps.map((k, j) => (
+                      <p key={k} className={j < st ? "text-green-300" : ""}>
+                        {j < st ? "✅" : "▫️"} <b>{k} xe:</b> {c.info[j]}
+                      </p>
+                    ))}
+                    {c.id === "naked" && (
+                      <p className="mt-0.5">
+                        🏍️ Điểm Naked: <b className="text-orange-300">{g.naked.toLocaleString("vi-VN")}</b> ·{" "}
+                        {NAKED_GOALS.map(([pts, what], j) => (
+                          <span key={pts} className={j < g.nakedGot ? "text-green-300" : ""}>
+                            {pts.toLocaleString("vi-VN")}: {what}
+                            {" · "}
+                          </span>
+                        ))}
+                        sau 100.000 cứ thêm 10.000 điểm: +100.000 điểm xếp hạng
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="flex gap-1.5">
             {g.cards.map((c, k) => {
               if (!c) return <div key={k} className="h-[4.25rem] flex-1 rounded-lg bg-black/25 ring-1 ring-line" aria-hidden />;
@@ -4457,7 +4583,13 @@ export default function ThuDeoGame({
                     className="relative w-full text-center text-[9px] font-black leading-tight"
                     style={{ color: TIER_COLOUR[tier - 1] }}
                   >
-                    {dear ? <span className="rounded bg-danger px-0.5 text-white">×2 {price}⛽</span> : `${price}⛽`}
+                    {dear ? (
+                      <span className="rounded bg-danger px-0.5 text-white">×2 {price}⛽</span>
+                    ) : k === g.cheap ? (
+                      <span className="rounded bg-green-600 px-0.5 text-white">½ {price}⛽</span>
+                    ) : (
+                      `${price}⛽`
+                    )}
                   </span>
                 </button>
               );

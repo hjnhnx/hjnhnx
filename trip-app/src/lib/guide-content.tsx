@@ -525,11 +525,19 @@ export const MEMBER: Section[] = [
             Đỏ, Thần Chết, Kim Anh; riêng đợt 149 là trùm cuối Điện thoại: gửi thông báo chạy rất nhanh, làm 2 xe mải lướt mạng quên bắn,
             gần hết pin thì cắm sạc hồi máu), lều chỉ 1 máu nhưng lần đầu có quái chạm lều thì máy cày chui ra chạy ngược cả con đường cán
             chết mọi quái (1 lần mỗi ván), lều còn máy cày thì có khiên 🛡️ bên cạnh, tới lúc phi đội tới mà khiên còn nguyên thì +100.000
-            điểm; có nút tua nhanh ×2. Bảng xếp hạng của Thủ Đèo tính điểm ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió
-            lốc và hồn ma 250, Honda Lead 250, trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần
-            Chết 15.000, Khủng long 20.000, Kim Anh 30.000, thông báo 50, Điện thoại 50.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ
-            đầu đợt đang dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có
-            mạng tiến độ và kỷ lục tự gửi lên.
+            điểm; có nút tua nhanh ×2. <B>🧩 Tộc hệ</B> (chỉ ở Đèo vô tận): đếm số mẫu xe khác nhau đang ở trên bãi (hàng chờ không tính),
+            đủ mốc thì có hiệu ứng, xem ở dải tộc hệ trên chợ (chạm để mở bảng). Naked (3/5/7/11 xe: mỗi quái bị hạ cho điểm Naked, đủ mốc
+            10, 100, 1.000, 2.500, 10.000, 25.000, 60.000, 100.000 nhận xăng, roll free, máy nhân bản, xe 4 xăng, xe 5 xăng, xe Naked mạnh
+            thêm; sau 100.000 cứ thêm 10.000 điểm Naked +100.000 điểm); Yamaha (3/5/7: bắn liên tục thì bốc đầu, bắn nhanh gấp đôi và xuyên
+            thêm 1 quái); Honda (3/5/7: thêm lãi theo xăng đang giữ, roll 1 xăng, thẻ Honda giảm nửa giá); Kawasaki (3: Green Rage, quái
+            càng gần lều càng bắn nhanh, Z1000 buff cả 8 ô quanh); Sport (3/5/7: chí mạng ×3, mốc cao nổ lan); Địa hình (3/5: vũng bùn làm
+            chậm, trượt ngã); Touring (2/3/5: đứng kề nhau mạnh hơn, bóp còi làm trùm choáng); Cào cào (2: đạn nảy, làm chậm); Thô sơ (1/3:
+            xe kề bên mạnh hơn, cứu lều 1 lần); Chí tôn (2 cẳng: mọi xe mạnh hơn, mỗi đợt đá quái đầu tiên chạm lều về giữa đèo). Bảng xếp
+            hạng của Thủ Đèo tính điểm ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250,
+            trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim
+            Anh 30.000, thông báo 50, Điện thoại 50.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn
+            chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi
+            lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua

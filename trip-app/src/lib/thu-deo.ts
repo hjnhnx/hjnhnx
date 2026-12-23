@@ -860,6 +860,157 @@ export const MINI_CLONE_TIER = 3;
 export const SYSTEM_PRIZES = ["⛽ +150 xăng", "🧬 Máy nhân bản", "🎁 Xe 4⛽ ★3", "⚡ Bắn nhanh +10%", "🌟 Xe 5⛽ ★2"];
 const SYSTEM_FUEL = 150;
 const SYSTEM_BUFF = 1.1;
+
+// ---------- Tộc hệ: rides of a maker or a kind together on the field (the endless road's) ----------
+export type ClanId = "yamaha" | "honda" | "kawasaki" | "naked" | "sport" | "offroad" | "touring" | "caocao" | "thoso" | "chiton";
+/**
+ * Each clan: its rides (bậc), the counts of them on the field (different rides, the bench not counted) its steps take, and
+ * what each step does. A step's numbers are its own knobs (CLAN_TUNE).
+ */
+export type Clan = { id: ClanId; name: string; icon: string; lvls: number[]; steps: number[]; info: string[] };
+export const CLAN_TUNE = {
+  /** Yamaha: the seconds of shooting that fill the rev bar, by its step; then BOOST_S s of twice the rate, a foe more hit. */
+  revFill: [8, 6, 4],
+  boostS: 3,
+  /** Honda: a wave dealt with pays this share of the fuel kept, at most `cap`, by its step; the 5's roll, the 7's harm. */
+  honda: { pct: [0.1, 0.15, 0.2], cap: [10, 20, 40], roll: 1, harm: 1.25 },
+  /** Kawasaki: its rides faster as the foes near the tent (past `half` of the road, past `last`); the team's rage. */
+  kawa: { half: 0.5, halfK: 1.3, last: 0.8, lastK: 1.8, rage: 1.5, rageS: 5, rageEvery: 15, rageAt: 0.9 },
+  /** Sport: a crit's chance by its step, ×`k`; at the top, `splash` of it on the foes near (`r`). */
+  sport: { p: [0.08, 0.15, 0.25], k: 3, splash: 0.3, r: 45 },
+  /** Địa hình: mud pools a wave by its step (`r` along the road), slower by `slow`; the 5's trip (not a boss). */
+  mud: { n: [3, 5], r: 18, slow: 0.3, trip: 0.2, tripS: 1 },
+  /** Touring: next to another, harder; the horn on the bosses (every `every` s, its daze by step), bosses harder. */
+  tour: { side: 1.2, boss: 1.25, allBoss: 1.1, every: 20, first: 6, stun: [1.5, 2.5], dazed: 1.25 },
+  /** Cào cào: faster, its shots hopping on (`k` of the harm, `r` away; a ★3's twice), slowing. */
+  cao: { rate: 1.2, k: 0.7, r: 70, slow: 0.2, slowS: 1 },
+  /** Thô sơ: harder next to one (each), the tent saved once (all dazed `stun` s). */
+  tho: { side: 0.08, stun: 2 },
+  /** Chí tôn: all harder (not the tractor's missiles: a tractor alone would carry a team to the end). */
+  chi: { harm: 1.1 },
+};
+export const CLANS: Clan[] = [
+  {
+    id: "naked",
+    name: "Naked",
+    icon: "🏍️",
+    lvls: [3, 4, 17, 26, 18, 19, 20, 21, 22, 9, 30],
+    steps: [3, 5, 7, 11],
+    info: [
+      "Mỗi quái bị hạ có 25% cho 1 điểm Naked",
+      "Mỗi quái bị hạ có 50% cho 1 điểm Naked",
+      "Mỗi quái bị hạ cho 1 điểm Naked, 10% thêm 1 điểm",
+      "Mỗi quái bị hạ cho 3 điểm Naked",
+    ],
+  },
+  {
+    id: "yamaha",
+    name: "Yamaha",
+    icon: "🔵",
+    lvls: [3, 4, 5, 12, 17, 22, 25],
+    steps: [3, 5, 7],
+    info: [
+      "Xe Yamaha bắn liên tục 8 giây thì bốc đầu 3 giây: bắn nhanh gấp đôi, đạn xuyên thêm 1 quái",
+      "Bốc đầu sau 6 giây bắn",
+      "Bốc đầu sau 4 giây bắn; MT-09 bốc đầu thì mỗi quái nó hạ tích lũy gấp đôi",
+    ],
+  },
+  {
+    id: "honda",
+    name: "Honda",
+    icon: "🔴",
+    lvls: [6, 7, 8, 15, 19, 24, 29],
+    steps: [3, 5, 7],
+    info: [
+      "Hết đợt được thêm lãi 10% số xăng đang giữ (tối đa +10⛽)",
+      "Lãi 15% (tối đa +20⛽); roll chỉ còn 1⛽",
+      "Lãi 20% (tối đa +40⛽); xe Honda +25% sát thương; mỗi chợ mới có 1 thẻ Honda giảm nửa giá",
+    ],
+  },
+  {
+    id: "kawasaki",
+    name: "Kawasaki",
+    icon: "🟢",
+    lvls: [9, 26, 28],
+    steps: [3],
+    info: [
+      "Green Rage: quái qua nửa đường thì xe Kawasaki bắn nhanh +30%, vào 20% đường cuối thì +80%; Z1000 buff cả 8 ô quanh nó (tính ô chéo); quái vào 10% đường cuối thì cả đội nổi điên 5 giây, bắn nhanh +50% (hồi 15 giây)",
+    ],
+  },
+  {
+    id: "sport",
+    name: "Sport",
+    icon: "🏁",
+    lvls: [15, 16, 5, 27, 28, 12, 23],
+    steps: [3, 5, 7],
+    info: ["Đạn xe Sport 8% chí mạng ×3", "15% chí mạng ×3", "25% chí mạng ×3, phát chí mạng nổ lan 30% sang quái quanh đó"],
+  },
+  {
+    id: "offroad",
+    name: "Địa hình",
+    icon: "⛰️",
+    lvls: [25, 6, 8, 29, 11],
+    steps: [3, 5],
+    info: [
+      "Đầu mỗi đợt rải 3 vũng bùn trên đường: quái lội bùn chậm 30%",
+      "5 vũng bùn; quái lội vào có 20% trượt ngã, đứng yên 1 giây (trừ trùm)",
+    ],
+  },
+  {
+    id: "touring",
+    name: "Touring",
+    icon: "🧳",
+    lvls: [24, 7, 10, 29, 11],
+    steps: [2, 3, 5],
+    info: [
+      "Xe Touring đứng kề một xe Touring khác +20% sát thương",
+      "Xe Touring +25% sát thương lên trùm; có trùm thì cả đoàn bóp còi, trùm choáng 1,5 giây (20 giây một lần)",
+      "Còi làm trùm choáng 2,5 giây, trùm đang choáng mất thêm 25% sát thương; cả đội +10% sát thương lên trùm",
+    ],
+  },
+  {
+    id: "caocao",
+    name: "Cào cào",
+    icon: "🦗",
+    lvls: [25, 6],
+    steps: [2],
+    info: ["Xe cào cào bắn nhanh +20%, đạn nảy sang 1 quái gần đó (70% sát thương, ★3 nảy 2 lần) và làm chậm 20% trong 1 giây"],
+  },
+  {
+    id: "thoso",
+    name: "Thô sơ",
+    icon: "🛞",
+    lvls: [1, 2, 14],
+    steps: [1, 3],
+    info: ["Mỗi xe thô sơ cho các xe kề bên +8% sát thương", "Cứu lều 1 lần mỗi ván: quái lọt lều bị chặn lại, cả bãi choáng 2 giây"],
+  },
+  {
+    id: "chiton",
+    name: "Chí tôn",
+    icon: "👣",
+    lvls: [13],
+    steps: [1],
+    info: ["Mọi xe +10% sát thương; mỗi đợt quái đầu tiên chạm lều bị đá về giữa đường (trừ trùm)"],
+  },
+];
+export const CLAN = Object.fromEntries(CLANS.map((c) => [c.id, c])) as Record<ClanId, Clan>;
+/** The clans a ride is of. */
+export const clansOf = (lvl: number) => CLANS.filter((c) => c.lvls.includes(lvl));
+/** Naked: a kill's chance of points, by its step (over 1: that many sure, the rest a chance). */
+export const NAKED_RATE = [0.25, 0.5, 1.1, 3];
+/** Naked points' goals and what each gives; past the last, each NAKED_MORE more points, NAKED_MORE_SCORE points of the run. */
+export const NAKED_GOALS: [number, string][] = [
+  [10, "+5⛽"],
+  [100, "5 lần roll free"],
+  [1000, "1 máy nhân bản mini"],
+  [2500, "1 xe 4⛽ ★1 ngẫu nhiên"],
+  [10000, "1 xe 5⛽ ★1 ngẫu nhiên"],
+  [25000, "Xe Naked +25% sát thương"],
+  [60000, "1 máy nhân bản"],
+  [100000, "Xe Naked +50% sát thương (thay +25%)"],
+];
+export const NAKED_MORE = 10000;
+export const NAKED_MORE_SCORE = 100000;
 /** The bombers past ENDLESS_END (on: the endless road ends there). */
 const RAID_ON = true;
 /** On the shop road, the first foe to reach the tent lets a tractor out of it: back down the whole road, every foe it meets gone (MOWER px/s). */
@@ -1434,6 +1585,9 @@ export type Bike = {
   dazed?: number;
   doom?: number;
   ghost?: number;
+  /** Yamaha (tộc hệ): its rev bar (s of shooting), and till when it's on its back wheel (faster, a foe more hit). */
+  rev?: number;
+  boost?: number;
 };
 export type Foe = {
   id: number;
@@ -1479,6 +1633,8 @@ export type Foe = {
   budget?: number;
   split?: boolean;
   dead?: boolean;
+  /** The mud pool it is in or was in last (Địa hình: a trip once a pool). */
+  pool?: number;
 };
 export type Can = { id: number; x: number; y: number; until: number };
 export type Fx =
@@ -1559,6 +1715,8 @@ export type Snapshot = {
     sys?: { due: boolean; done: boolean; cloners: number; buff: number };
     /** "Cơ duyên phượt thủ": its wheel waiting or spun, and what it gave that's still in hand. */
     luck?: { due: boolean; done: boolean; mini: number; free: number; upNew: boolean };
+    /** Tộc hệ: the Naked points, the goals reached, the tent saved (Thô sơ). */
+    clan?: { naked: number; got: number; saved: boolean };
   };
 };
 
@@ -1690,6 +1848,11 @@ export class Game {
           this.freeRolls = snap.shop.luck.free;
           this.upNew = snap.shop.luck.upNew;
         }
+        if (snap.shop.clan) {
+          this.naked = snap.shop.clan.naked;
+          this.nakedGot = snap.shop.clan.got;
+          this.saved = snap.shop.clan.saved;
+        }
         this.dear = snap.shop.dear ?? null;
         this.mowerUsed = !!snap.shop.mower;
         // (an older save: the store from the MT-09s' own)
@@ -1706,6 +1869,103 @@ export class Game {
         this.refill();
       }
     }
+  }
+
+  // ---- tộc hệ (the endless road's: see CLANS)
+  /** Each clan's rides on the field now (different ones), and the step that makes. */
+  clanN = {} as Record<ClanId, number>;
+  clanStep = {} as Record<ClanId, number>;
+  /** Naked points, and its goals reached (past the last: each NAKED_MORE more). */
+  naked = 0;
+  nakedGot = 0;
+  /** The tent saved once (Thô sơ); the wave whose foe was kicked back (Chí tôn). */
+  saved = false;
+  private kickW = -1;
+  /** Touring's horn: its clock; Kawasaki's rage: till when, and when it may come again; the foe nearest the tent (0 → 1). */
+  private hornT = 0;
+  rageT = -99;
+  private rageReady = 0;
+  nearP = 0;
+  /** Địa hình's mud pools this wave (where on the road, and on the map). */
+  pools: { d: number; x: number; y: number }[] = [];
+  /** The card at half price (Honda's top step), or null. */
+  cheap: number | null = null;
+  /** Count the clans on the field (the endless road's only). */
+  clans() {
+    const on = new Set(this.level.endless ? this.bikes.flatMap((b) => (b?.shop ? [b.lvl] : [])) : []);
+    for (const c of CLANS) {
+      const n = c.lvls.filter((l) => on.has(l)).length;
+      this.clanN[c.id] = n;
+      this.clanStep[c.id] = c.steps.filter((k) => n >= k).length;
+    }
+  }
+  /** The step clan `id` has reached (0: none). */
+  cl(id: ClanId) {
+    return this.clanStep[id] ?? 0;
+  }
+  private of(id: ClanId, b: Bike | null) {
+    return !!b?.shop && CLAN[id].lvls.includes(b.lvl);
+  }
+  /** The rides on the four sides of field spot i. */
+  private side(i: number) {
+    const s = this.map.slots[i];
+    return this.map.slots.flatMap((o, j) => (Math.abs(o.r - s.r) + Math.abs(o.c - s.c) === 1 && this.bikes[j] ? [this.bikes[j]!] : []));
+  }
+  /** Naked's harm, × (its goals). */
+  nakedHarm() {
+    return this.nakedGot >= 8 ? 1.5 : this.nakedGot >= 6 ? 1.25 : 1;
+  }
+  /** The harm of the ride on field spot i, × (its clans'). */
+  harmAt(i: number) {
+    const b = this.bikes[i];
+    if (!b?.shop || !this.level.endless) return 1;
+    const side = this.side(i);
+    let k = 1;
+    if (this.cl("honda") >= 3 && this.of("honda", b)) k *= CLAN_TUNE.honda.harm;
+    if (this.cl("touring") && this.of("touring", b) && side.some((o) => this.of("touring", o))) k *= CLAN_TUNE.tour.side;
+    k *= 1 + side.filter((o) => this.of("thoso", o)).length * CLAN_TUNE.tho.side;
+    if (this.cl("chiton")) k *= CLAN_TUNE.chi.harm;
+    if (this.of("naked", b)) k *= this.nakedHarm();
+    return k;
+  }
+  /** The next Naked goal (its points), the goals reached so far being `got`. */
+  nakedNeed(got = this.nakedGot) {
+    const last = NAKED_GOALS[NAKED_GOALS.length - 1][0];
+    return got < NAKED_GOALS.length ? NAKED_GOALS[got][0] : last + (got - NAKED_GOALS.length + 1) * NAKED_MORE;
+  }
+  /** Naked points for a kill, and the goals they reach. */
+  private nakedKill() {
+    const st = this.cl("naked");
+    if (!st) return;
+    const r = NAKED_RATE[st - 1];
+    this.naked += Math.floor(r) + (this.rng() < r % 1 ? 1 : 0);
+    while (this.naked >= this.nakedNeed()) {
+      const k = this.nakedGot++;
+      let what = k < NAKED_GOALS.length ? NAKED_GOALS[k][1] : `+${NAKED_MORE_SCORE.toLocaleString("vi-VN")} điểm`;
+      if (k === 0) this.fuel += 5;
+      else if (k === 1) this.freeRolls += 5;
+      else if (k === 2) this.miniCloners++;
+      else if (k === 3 || k === 4) {
+        const ls = SHOP_TIER.flatMap((t, j) => (t === k + 1 && this.pool[j] > 0 ? [j + 1] : []));
+        if (ls.length) {
+          const lvl = ls[Math.floor(this.rng() * ls.length)];
+          this.pool[lvl - 1]--;
+          this.gifts.push([lvl, 0]);
+          this.giveGifts();
+          what = `1 ${rideInfo(lvl).name} ★1`;
+        } else {
+          this.fuel += 20;
+          what = "+20⛽";
+        }
+      } else if (k === 6) this.cloners++;
+      else if (k >= NAKED_GOALS.length) this.score += NAKED_MORE_SCORE;
+      this.say(`🏍️ Naked ${this.nakedNeed(k).toLocaleString("vi-VN")} điểm: ${what}`);
+      this.sound("up");
+    }
+  }
+  /** What a roll costs (Honda's middle step: less). */
+  rollCost() {
+    return this.cl("honda") >= 2 ? CLAN_TUNE.honda.roll : SHOP.roll;
   }
 
   // ---- the shop (the shop road)
@@ -1786,8 +2046,12 @@ export class Game {
     if (b.lvl === 3 && b.sk % 10 >= 8) parts.push(["Lên ga", 2]);
     // (a Z1000 next door: 25% faster; on the shop road by its stars, the best of them if more than one)
     let zBoost = 1;
+    // (Kawasaki: the 8 spots round it, the corners too)
+    const kawa = this.cl("kawasaki") > 0;
     this.bikes.forEach((o, j) => {
-      if (o?.lvl === 9 && j !== i && Math.abs(slots[j].r - s.r) + Math.abs(slots[j].c - s.c) === 1)
+      const dr = Math.abs(slots[j].r - s.r);
+      const dc = Math.abs(slots[j].c - s.c);
+      if (o?.lvl === 9 && j !== i && (kawa && o.shop ? Math.max(dr, dc) === 1 : dr + dc === 1))
         zBoost = Math.max(zBoost, o.shop ? Z_BOOST[o.star ?? 0] : 1.25);
     });
     if (zBoost > 1) parts.push(["cạnh Z1000", zBoost]);
@@ -1796,6 +2060,13 @@ export class Game {
     if (b.shop && b.lvl === LV.mt09 && this.mtBonus >= MT09_EXEC_PER)
       parts.push(["tích lũy", 1 + Math.floor(this.mtBonus / MT09_EXEC_PER) * MT09_RATE]);
     if (this.rateBuff > 1) parts.push(["hệ thống", this.rateBuff]);
+    if (b.shop && this.level.endless) {
+      const k = CLAN_TUNE.kawa;
+      if ((b.boost ?? 0) > t) parts.push(["Yamaha bốc đầu", 2]);
+      if (kawa && this.of("kawasaki", b) && this.nearP >= k.half) parts.push(["Green Rage", this.nearP >= k.last ? k.lastK : k.halfK]);
+      if (this.rageT > t) parts.push(["Kawasaki nổi điên", k.rage]);
+      if (this.cl("caocao") && this.of("caocao", b)) parts.push(["Cào cào", CLAN_TUNE.cao.rate]);
+    }
     if (this.light === "green") parts.push(["đèn xanh", 2]);
     if ((b.slowed ?? 0) > t) parts.push(["khủng long gầm", 0.5]);
     return { base, parts, total: parts.reduce((v, [, k]) => v * k, base) };
@@ -1840,15 +2111,18 @@ export class Game {
     for (const c of this.cards) if (c) this.pool[c - 1]++;
     this.cards = Array.from({ length: SHOP.cards }, () => this.draw());
     this.dear = this.rng() < SHOP.dearChance ? Math.floor(this.rng() * SHOP.cards) : null;
+    // (Honda's top step: a Honda card at half price, not the dear one)
+    const hondas = this.cards.flatMap((c, k) => (c && k !== this.dear && CLAN.honda.lvls.includes(c) ? [k] : []));
+    this.cheap = this.cl("honda") >= 3 && hondas.length ? hondas[Math.floor(this.rng() * hondas.length)] : null;
   }
   private get shopOpen() {
     return !!this.level.shop && this.status === "play" && this.raid === null;
   }
   /** A new shop, for SHOP.roll fuel. */
   roll() {
-    if (!this.shopOpen || (this.fuel < SHOP.roll && !this.freeRolls)) return false;
+    if (!this.shopOpen || (this.fuel < this.rollCost() && !this.freeRolls)) return false;
     if (this.freeRolls > 0) this.freeRolls--;
-    else this.fuel -= SHOP.roll;
+    else this.fuel -= this.rollCost();
     this.refill();
     this.sound("coin");
     return true;
@@ -1930,7 +2204,7 @@ export class Game {
   /** What card k costs (its tier; double, the dear one). */
   price(k: number) {
     const c = this.cards[k];
-    return c ? SHOP_TIER[c - 1] * (k === this.dear ? 2 : 1) : 0;
+    return c ? (k === this.cheap ? Math.ceil(SHOP_TIER[c - 1] / 2) : SHOP_TIER[c - 1] * (k === this.dear ? 2 : 1)) : 0;
   }
   /** Can card k be bought (the fuel, and a spot for it or a merge)? */
   canBuy(k: number) {
@@ -2199,6 +2473,7 @@ export class Game {
               gifts: this.gifts.map(([l, st]) => [l, st] as [number, number]),
               sys: { due: this.sysDue, done: this.sysDone, cloners: this.cloners, buff: this.rateBuff },
               luck: { due: this.luckDue, done: this.luckDone, mini: this.miniCloners, free: this.freeRolls, upNew: this.upNew },
+              clan: { naked: this.naked, got: this.nakedGot, saved: this.saved },
               dear: this.dear,
               mower: this.mowerUsed,
               mt: this.mtBonus,
@@ -2554,6 +2829,13 @@ export class Game {
     this.left[w] = this.total[w] = this.queue.filter((q) => q.w === w).length;
     this.leaked[w] = false;
     this.nextAt = null;
+    // Địa hình: the wave's mud pools, somewhere along the road
+    const os = this.cl("offroad");
+    this.pools = Array.from({ length: os ? CLAN_TUNE.mud.n[os - 1] : 0 }, () => {
+      const d = this.map.len * (0.15 + 0.7 * this.rng());
+      const [x, y] = posAt(this.map, d);
+      return { d, x, y };
+    });
     this.events.push({ type: "wave", w });
     const boss = bossOn(this.level, w);
     this.sound(boss ? "boss" : "wave");
@@ -2626,7 +2908,10 @@ export class Game {
       const interest = this.level.shop ? Math.min(SHOP.interestMax, Math.floor(this.fuel / SHOP.interestPer)) : 0;
       // (the shop road's Goldwings on the field: GOLD_FUEL each, GOLD_MAX at most)
       const gold = this.level.shop ? Math.min(GOLD_MAX, this.bikes.filter((b) => b?.shop && b.lvl === LV.goldwing).length * GOLD_FUEL) : 0;
-      const bonus = (this.level.shop ? shopIncome(w) : this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10)) + interest + gold;
+      // (Honda: a share of the fuel kept more)
+      const hs = this.cl("honda");
+      const honda = hs ? Math.min(CLAN_TUNE.honda.cap[hs - 1], Math.floor(this.fuel * CLAN_TUNE.honda.pct[hs - 1])) : 0;
+      const bonus = (this.level.shop ? shopIncome(w) : this.gain(20 + 2 * w) + (this.leaked[w] ? 0 : 10)) + interest + gold + honda;
       // (the shop road: its next level a little nearer by itself, and a new shop on the house, unless it's kept)
       if (this.level.shop && this.raid === null) this.upDrift();
       if (this.level.shop && !this.shopLocked && this.raid === null) this.refill();
@@ -2651,7 +2936,7 @@ export class Game {
         k: "text",
         x: tx + 10,
         y: ty - 26,
-        text: `+${bonus} ⛽${interest ? ` (lãi ${interest})` : ""}${heal > 0 ? ` +${heal}❤️` : ""}`,
+        text: `+${bonus} ⛽${interest ? ` (lãi ${interest})` : ""}${honda ? ` (Honda ${honda})` : ""}${heal > 0 ? ` +${heal}❤️` : ""}`,
         c: "#facc15",
         until: this.t + 1.4,
         from: this.t,
@@ -2666,13 +2951,15 @@ export class Game {
     const by = this.by;
     if (by?.shop && by.lvl === LV.mt09) {
       // (the MT-09s' harm grows in one store, all of theirs: see mtBonus)
-      this.mtBonus += MT09_GROW;
+      // (Yamaha's top step: on its back wheel, twice)
+      this.mtBonus += MT09_GROW * ((by.boost ?? 0) > this.t && this.cl("yamaha") >= 3 ? 2 : 1);
       this.mtSync();
     } else if (by?.shop) {
       const grow = SHOP_TIER[by.lvl - 1] === GROW_TIER ? (this.rng() < GROW_CHANCE ? GROW : 0) : 0;
       if (grow) by.bonus = Math.min(bonusCap(by, !this.level.endless), (by.bonus ?? 0) + grow);
     }
     this.score += this.level.shop ? (f.mini ? SHOP_POINTS_MINI : SHOP_POINTS[f.kind]) : FOES[f.kind].boss && !f.mini ? 10 : 1;
+    if (this.level.endless) this.nakedKill();
     if (this.level.shop) {
       if (FOES[f.kind].boss && !f.mini) this.fuel += SHOP.boss;
     } else this.fuel += this.gain(FOES[f.kind].reward);
@@ -2681,6 +2968,8 @@ export class Game {
     this.done(f);
   }
 
+  /** A Sport crit's splash landing (no crits of its own). */
+  private splashing = false;
   /** The ride whose shot is landing now (its harm counted, its kills its own), or null. */
   private by: Bike | null = null;
   /** The shop road's GSs' lamps on the field now (see LAMP). */
@@ -2716,6 +3005,24 @@ export class Game {
     }, null);
     let d = dmg * (pierce ? PIERCE : 1) * (marked ? MARK.mul : 1) * (lamp ? LAMP : 1);
     if (f.kind === "xeben" && f.armourOff <= this.t && !pierce) d = Math.max(0, d - ARMOUR);
+    // tộc hệ: Touring on the bosses, Sport's crits
+    const by = this.by;
+    let crit = false;
+    if (this.level.endless && by?.shop) {
+      const tr = this.cl("touring");
+      if (FOES[f.kind].boss && !f.mini && tr >= 2) {
+        const k = CLAN_TUNE.tour;
+        if (this.of("touring", by)) d *= k.boss;
+        if (tr >= 3) d *= k.allBoss * (f.stun > this.t ? k.dazed : 1);
+      }
+      const sp = this.cl("sport");
+      if (sp && !this.splashing && this.of("sport", by) && this.rng() < CLAN_TUNE.sport.p[sp - 1]) {
+        d *= CLAN_TUNE.sport.k;
+        crit = sp >= 3;
+        if (this.rng() < 0.25)
+          this.fx.push({ k: "text", x: f.x, y: f.y - 20, text: "⚡", c: "#fde047", until: this.t + 0.5, from: this.t });
+      }
+    }
     // Kim Anh can't be taken down in a blink: at most a little of her health a second
     if (f.kind === "kimanh" && !f.mini) {
       d = Math.min(d, f.budget ?? 0);
@@ -2733,6 +3040,13 @@ export class Game {
     if (this.by) this.by.dealt = (this.by.dealt ?? 0) + (mk ? real / MARK.mul : real);
     f.hp -= d;
     f.hit = this.t;
+    // (Sport's top step: a crit splashes on the foes near)
+    if (crit) {
+      this.splashing = true;
+      for (const o of this.foes)
+        if (o !== f && !o.dead && Math.hypot(o.x - f.x, o.y - f.y) <= CLAN_TUNE.sport.r) this.hurt(o, d * CLAN_TUNE.sport.splash);
+      this.splashing = false;
+    }
     if (f.hp <= 0) this.kill(f, mud);
     // Death, at half health: three ghosts out of the cloak
     else if (f.kind === "chet" && !f.mini && !f.split && f.hp <= f.max / 2) {
@@ -2824,6 +3138,29 @@ export class Game {
         b.ghost = t;
         this.say(`👻 ${RIDES[b.lvl - 1].name} hoá ma, đứng im tới hết đợt`);
       }
+
+    // tộc hệ: the clans on the field; Kawasaki's rage, Touring's horn
+    this.clans();
+    if (this.level.endless) {
+      this.nearP = this.foes.reduce((m, f) => (f.dead ? m : Math.max(m, f.d / this.map.len)), 0);
+      const k = CLAN_TUNE.kawa;
+      if (this.cl("kawasaki") && this.nearP >= k.rageAt && t >= this.rageReady) {
+        this.rageT = t + k.rageS;
+        this.rageReady = t + k.rageEvery;
+        this.say("🟢 Kawasaki nổi điên: cả đội bắn nhanh hơn!");
+      }
+      const ts = this.cl("touring");
+      const bosses = ts >= 2 ? this.foes.filter((f) => !f.dead && FOES[f.kind].boss && !f.mini) : [];
+      if (!bosses.length) this.hornT = CLAN_TUNE.tour.every - CLAN_TUNE.tour.first;
+      else if ((this.hornT += dt) >= CLAN_TUNE.tour.every) {
+        this.hornT = 0;
+        for (const f of bosses) {
+          f.stun = Math.max(f.stun, t + CLAN_TUNE.tour.stun[ts - 2]);
+          this.fx.push({ k: "text", x: f.x, y: f.y - 40, text: "📯 Bíp bíp!", c: "#fde68a", until: t + 0.9, from: t });
+        }
+        this.sound("stun");
+      }
+    }
 
     // Kim Anh: helpers, then sulking (hiding, punching), then riding (fast, and milk tea)
     for (const f of this.foes) {
@@ -2966,7 +3303,17 @@ export class Game {
       }
       const windy = f.kind !== "gio" && !spec.boss && winds.some((g) => Math.hypot(g.x - f.x, g.y - f.y) < WIND_R);
       const fast = f.kind === "kimanh" && f.phase === 3 ? KA.rideSpeed : 1;
-      if (f.stun <= t && f.sleep <= t) f.d += spec.speed * (f.slow > t ? 1 - f.slowF : 1) * (windy ? 1.4 : 1) * fast * dt;
+      // Địa hình's mud: slower in it; its top step, a trip now and then as it wades in (not a boss)
+      const pool = this.pools.length ? this.pools.findIndex((p) => Math.abs(p.d - f.d) < CLAN_TUNE.mud.r) : -1;
+      if (pool >= 0 && f.pool !== pool) {
+        f.pool = pool;
+        if (this.cl("offroad") >= 2 && !spec.boss && this.rng() < CLAN_TUNE.mud.trip) {
+          f.stun = Math.max(f.stun, t + CLAN_TUNE.mud.tripS);
+          this.fx.push({ k: "text", x: f.x, y: f.y - 22, text: "🤸", c: "#fde68a", until: t + 0.7, from: t });
+        }
+      }
+      const muddy = pool >= 0 ? 1 - CLAN_TUNE.mud.slow : 1;
+      if (f.stun <= t && f.sleep <= t) f.d += spec.speed * (f.slow > t ? 1 - f.slowF : 1) * (windy ? 1.4 : 1) * fast * muddy * dt;
       // a sleeping cat blocks the road: the ones behind pile up
       for (const n of napping) if (n !== f && f.d < n.d && f.d > n.d - 40) f.d = Math.min(f.d, n.d - 16);
       [f.x, f.y] = posAt(this.map, f.d);
@@ -2977,6 +3324,26 @@ export class Game {
         this.kill(f, false);
         this.say("🚜 Máy cày lao ra cứu lều!");
         this.sound("boom");
+        continue;
+      }
+      // Chí tôn: the wave's first foe at the tent kicked back to the middle of the road (not a boss)
+      if (f.d >= len && this.level.endless && this.cl("chiton") && this.kickW !== this.wave && !(spec.boss && !f.mini)) {
+        this.kickW = this.wave;
+        f.d = len / 2;
+        [f.x, f.y] = posAt(this.map, f.d);
+        this.fx.push({ k: "text", x: f.x, y: f.y - 26, text: "🦶 Đá!", c: "#fde047", until: t + 0.9, from: t });
+        this.say("👣 2 cẳng đá quái về giữa đèo!");
+        this.sound("boom");
+        continue;
+      }
+      // Thô sơ: once a run, the tent saved, the foe back and every foe dazed
+      if (f.d >= len && this.level.endless && this.cl("thoso") >= 2 && !this.saved) {
+        this.saved = true;
+        f.d = len * 0.4;
+        [f.x, f.y] = posAt(this.map, f.d);
+        for (const o of this.foes) o.stun = Math.max(o.stun, t + CLAN_TUNE.tho.stun);
+        this.say("🛞 Xe thô sơ chặn cửa lều: cả bãi choáng!");
+        this.sound("stun");
         continue;
       }
       if (f.d >= len) {
@@ -3057,6 +3424,18 @@ export class Game {
           const tg = pick(seen);
           b.aim = Math.atan2(tg.y - s.y, tg.x - s.x);
           aimed.set(tg, (aimed.get(tg) ?? 0) + 1);
+        }
+        // Yamaha: its rev bar fills as it shoots (and drains when there's nothing to shoot), then its back wheel
+        const ys = this.cl("yamaha");
+        if (ys && this.of("yamaha", b) && (b.boost ?? 0) <= t) {
+          if (seen.length && (b.dazed ?? 0) <= t) {
+            b.rev = (b.rev ?? 0) + dt;
+            if (b.rev >= CLAN_TUNE.revFill[ys - 1]) {
+              b.rev = 0;
+              b.boost = t + CLAN_TUNE.boostS;
+              this.fx.push({ k: "text", x: s.x, y: s.y - 22, text: "🔥 Bốc đầu!", c: "#60a5fa", until: t + 0.9, from: t });
+            }
+          } else b.rev = Math.max(0, (b.rev ?? 0) - dt / 2);
         }
         const face = b.face ?? UP;
         const d = turnTo(face, b.aim ?? UP);
@@ -3236,7 +3615,8 @@ export class Game {
         return;
       }
       b.cd += 1;
-      const dmg = bikeDamage(b) + (zFull ? Z_FULL[b.star ?? 0] : 0) + this.feedOf(b);
+      const harm = this.harmAt(i);
+      const dmg = (bikeDamage(b) + (zFull ? Z_FULL[b.star ?? 0] : 0) + this.feedOf(b)) * harm;
       const face = b.face ?? UP;
       const ox = s.x + Math.cos(face) * 13;
       const oy = s.y - 3 + Math.sin(face) * 13;
@@ -3263,7 +3643,46 @@ export class Game {
           // (the MT-09 shoots skulls)
           icon: b.lvl === LV.mt09 && b.shop ? "💀" : undefined,
         }); // (bigger shots, dearer rides
-        this.pending.push({ at: t + land, run: onHit });
+        // tộc hệ: Yamaha on its back wheel, a foe more (the nearest); Cào cào's shots hop on
+        const boosted = (b.boost ?? 0) > t && this.cl("yamaha") > 0;
+        const hops = this.cl("caocao") && this.of("caocao", b) ? ((b.star ?? 0) >= SHOP_STAR_MAX ? 2 : 1) : 0;
+        const nearest = (from: Foe, r: number, not: Set<Foe>) =>
+          this.foes
+            .filter((o) => !not.has(o) && !o.dead && Math.hypot(o.x - from.x, o.y - from.y) < r)
+            .sort((a, c) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(c.x - from.x, c.y - from.y))[0];
+        const run =
+          boosted || hops
+            ? () => {
+                onHit();
+                if (boosted) {
+                  const o = nearest(f, 45, new Set([f]));
+                  if (o) hit(o, dmg);
+                }
+                const done = new Set([f]);
+                let from = f;
+                for (let k = 0; k < hops; k++) {
+                  const o = nearest(from, CLAN_TUNE.cao.r, done);
+                  if (!o) break;
+                  hit(o, dmg * CLAN_TUNE.cao.k);
+                  o.slowF = Math.max(o.slow > this.t ? o.slowF : 0, CLAN_TUNE.cao.slow);
+                  o.slow = Math.max(o.slow, this.t + CLAN_TUNE.cao.slowS);
+                  this.fx.push({
+                    k: "bolt",
+                    x1: from.x,
+                    y1: from.y,
+                    x2: o.x,
+                    y2: o.y,
+                    c: ride.bg,
+                    from: this.t,
+                    until: this.t + 0.12,
+                    r: 2,
+                  });
+                  done.add(o);
+                  from = o;
+                }
+              }
+            : onHit;
+        this.pending.push({ at: t + land, run });
         return land;
       };
       switch (b.lvl) {
@@ -3415,13 +3834,13 @@ export class Game {
             const had = target.hp;
             // (the shop road: a share of the foe's health a shot instead)
             const pct = b.shop ? TOP_PCT.haya[b.star ?? 0] : 0;
-            const d = pct ? target.max * pct : dmg;
+            const d = pct ? target.max * pct * harm : dmg;
             hit(target, d);
             if (!target.dead || d <= had) return;
             const next = this.foes
               .filter((f) => !f.dead && Math.hypot(f.x - target.x, f.y - target.y) < 70)
               .sort((a, c) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(c.x - target.x, c.y - target.y))[0];
-            if (next) hit(next, pct ? next.max * pct : d - had);
+            if (next) hit(next, pct ? next.max * pct * harm : d - had);
           });
           break;
         case 12: {
