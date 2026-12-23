@@ -1452,6 +1452,176 @@ function drawScene(ctx: CanvasRenderingContext2D, m: MapDef, rnd: () => number, 
   }
 }
 
+/** The bikers' camp (drawn once, on the map): a black tent with flames along its foot, lit inside, a skull flag on top, and a campfire by it. */
+function drawCamp(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  // (the fire on the side toward the middle: the tent sits by the map's edge, either one)
+  const fireX = x > W / 2 ? -26 : 30;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const poly = (pts: number[][], fill: string | CanvasGradient) => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  // its shadow, and the guy ropes
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(3, 13, 25, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(214,211,209,0.55)";
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -15);
+  ctx.lineTo(-25, 13);
+  ctx.moveTo(10, -18);
+  ctx.lineTo(31, 10);
+  ctx.stroke();
+  // the side, then the front
+  poly(
+    [
+      [0, -15],
+      [10, -18],
+      [27, 9],
+      [18, 12],
+    ],
+    "#18181b",
+  );
+  const front = ctx.createLinearGradient(0, -15, 0, 12);
+  front.addColorStop(0, "#3f3f46");
+  front.addColorStop(1, "#1c1917");
+  poly(
+    [
+      [-18, 12],
+      [0, -15],
+      [18, 12],
+    ],
+    front,
+  );
+  // flames along its foot (red, then orange in them)
+  const flames = (h: number, colour: string) => {
+    ctx.beginPath();
+    ctx.moveTo(-18, 12);
+    for (let fx = -18; fx < 18; fx += 6) {
+      ctx.quadraticCurveTo(fx + 1, 12 - h * 0.4, fx + 2.5, 12 - h);
+      ctx.quadraticCurveTo(fx + 3.5, 12 - h * 0.45, fx + 6, 12);
+    }
+    ctx.closePath();
+    ctx.fillStyle = colour;
+    ctx.fill();
+  };
+  flames(8, "#dc2626");
+  flames(4.5, "#f59e0b");
+  // the ridge, the seams
+  ctx.strokeStyle = "#71717a";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, -15);
+  ctx.lineTo(10, -18);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(0,0,0,0.6)";
+  ctx.beginPath();
+  ctx.moveTo(0, -15);
+  ctx.lineTo(18, 12);
+  ctx.stroke();
+  // the door, open: warm light inside, its flaps pulled back
+  const door = ctx.createLinearGradient(0, -4, 0, 12);
+  door.addColorStop(0, "#fbbf24");
+  door.addColorStop(1, "#9a3412");
+  poly(
+    [
+      [-6.5, 12],
+      [0, -4],
+      [6.5, 12],
+    ],
+    door,
+  );
+  poly(
+    [
+      [-6.5, 12],
+      [0, -4],
+      [-9, 12],
+    ],
+    "#52525b",
+  );
+  poly(
+    [
+      [6.5, 12],
+      [0, -4],
+      [9, 12],
+    ],
+    "#3f3f46",
+  );
+  // the pole and its flag: black, a skull on it
+  ctx.strokeStyle = "#a1a1aa";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -15);
+  ctx.lineTo(0, -29);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -29);
+  ctx.quadraticCurveTo(6, -30.5, 12, -28.5);
+  ctx.lineTo(12, -21.5);
+  ctx.quadraticCurveTo(6, -23.5, 0, -22);
+  ctx.closePath();
+  ctx.fillStyle = "#0a0a0a";
+  ctx.fill();
+  ctx.strokeStyle = "#dc2626";
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  ctx.fillStyle = "#f5f5f4";
+  ctx.beginPath();
+  ctx.arc(6, -26.3, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(5, -24.8, 2, 1.3);
+  ctx.fillStyle = "#0a0a0a";
+  ctx.fillRect(5, -26.8, 0.8, 0.8);
+  ctx.fillRect(6.4, -26.8, 0.8, 0.8);
+  ctx.strokeStyle = "#f5f5f4";
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(3.5, -23.2);
+  ctx.lineTo(8.5, -21.9);
+  ctx.moveTo(8.5, -23.2);
+  ctx.lineTo(3.5, -21.9);
+  ctx.stroke();
+  // the campfire: stones round it, two logs crossed, the fire
+  ctx.translate(fireX, 16);
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2;
+    ctx.fillStyle = k % 2 ? "#78716c" : "#a8a29e";
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * 6.5, Math.sin(a) * 3, 1.8, 1.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-4.5, 1.5);
+  ctx.lineTo(4.5, -1.5);
+  ctx.moveTo(-4.5, -1.5);
+  ctx.lineTo(4.5, 1.5);
+  ctx.stroke();
+  const fire = (w: number, h: number, colour: string) => {
+    ctx.beginPath();
+    ctx.moveTo(-w, 0);
+    ctx.quadraticCurveTo(-w, -h * 0.5, 0, -h);
+    ctx.quadraticCurveTo(w * 0.3, -h * 0.55, w * 0.6, -h * 0.7);
+    ctx.quadraticCurveTo(w, -h * 0.3, w, 0);
+    ctx.closePath();
+    ctx.fillStyle = colour;
+    ctx.fill();
+  };
+  fire(4.2, 11, "#dc2626");
+  fire(3, 8, "#f97316");
+  fire(1.7, 5, "#fde047");
+  ctx.restore();
+}
+
 /** The map, drawn once: the land, the road, the parking spots, the tent. */
 function drawMap(m: MapDef, scale: number, chapter: number, n: number, season = 1): HTMLCanvasElement {
   const endless = m === MAPS.C || m === MAP_C_TURNED;
@@ -1516,12 +1686,7 @@ function drawMap(m: MapDef, scale: number, chapter: number, n: number, season = 
   ctx.beginPath();
   ctx.arc(tx, ty, 34, 0, Math.PI * 2);
   ctx.fill();
-  ctx.font = "34px sans-serif";
-  ctx.fillStyle = "#000";
-  ctx.fillText("⛺", tx, ty - 4);
-  ctx.font = "15px sans-serif";
-  ctx.fillStyle = "#000";
-  ctx.fillText("🔥", tx + 20, ty + 12);
+  drawCamp(ctx, tx, ty - 4);
   return c;
 }
 
@@ -2672,6 +2837,20 @@ function drawGame(
     ctx.fillStyle = "#fff";
     ctx.fillText(text, f.x, top - 1);
     ctx.textBaseline = "middle";
+  }
+
+  // Naked's points (tộc hệ, the endless road's): over the foe's (or the boss's) health, once there are any
+  if (g.level.endless && (g.naked > 0 || g.cl("naked") > 0)) {
+    const text = `🏍️ Naked ${g.naked.toLocaleString("vi-VN")} / ${g.nakedNeed().toLocaleString("vi-VN")}`;
+    ctx.font = "bold 8px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const w = ctx.measureText(text).width + 14;
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    roundRect(ctx, W / 2 - w / 2, H - 38, w, 13, 6.5);
+    ctx.fill();
+    ctx.fillStyle = "#fdba74";
+    ctx.fillText(text, W / 2, H - 31.5);
   }
 
   // the ride being dragged, under the finger
@@ -4436,7 +4615,10 @@ export default function ThuDeoGame({
           )}
           {/* tộc hệ (the endless road's): the clans on the field, their counts to the next step; a tap on one: its board */}
           {level.endless && (
-            <div className="flex w-full flex-wrap items-center gap-1 px-1 text-left text-[10px] leading-tight" aria-label="Tộc hệ">
+            <div
+              className="flex w-full touch-pan-x [scrollbar-width:none] items-center gap-1 overflow-x-auto px-1 text-left text-[9px] leading-tight"
+              aria-label="Tộc hệ"
+            >
               {CLANS.some((c) => g.clanN[c.id]) ? (
                 CLANS.filter((c) => g.clanN[c.id]).map((c) => {
                   const st = g.clanStep[c.id];
@@ -4445,7 +4627,7 @@ export default function ThuDeoGame({
                     <button
                       key={c.id}
                       onClick={() => setClanOpen((o) => (o === c.id ? null : c.id))}
-                      className={`whitespace-nowrap rounded px-1 py-0.5 ring-1 ${st ? "bg-gold/20 font-bold text-gold" : "text-dim"} ${
+                      className={`shrink-0 whitespace-nowrap rounded px-1 py-0.5 ring-1 ${st ? "bg-gold/20 font-bold text-gold" : "text-dim"} ${
                         clanOpen === c.id ? "ring-2 ring-ink" : st ? "ring-gold/60" : "ring-line"
                       }`}
                     >
@@ -4457,14 +4639,6 @@ export default function ThuDeoGame({
               ) : (
                 <button onClick={() => setClanOpen((o) => (o === "all" ? null : "all"))} className="text-dim">
                   🧩 Tộc hệ: chưa có (chạm để xem)
-                </button>
-              )}
-              {(g.naked > 0 || g.cl("naked") > 0) && (
-                <button
-                  onClick={() => setClanOpen((o) => (o === "naked" ? null : "naked"))}
-                  className="ml-auto whitespace-nowrap rounded bg-black/40 px-1 py-0.5 font-bold text-orange-300"
-                >
-                  🏍️ {g.naked.toLocaleString("vi-VN")}/{g.nakedNeed().toLocaleString("vi-VN")}
                 </button>
               )}
             </div>
