@@ -93,6 +93,14 @@ const STEP = 1 / 60;
 /** What the speed button's ×1 and ×2 really run at (the game's clock, before PACE). */
 const SPEED_REAL: Record<number, number> = { 1: 1.75, 2: 3.3 };
 const PACE = 0.64;
+/** Words into lines of at most `max` letters (a word longer stays whole), for a wheel's narrow slice. */
+const wrapWords = (words: string[], max: number) =>
+  words.reduce<string[]>((lines, w) => {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && last.length + 1 + w.length <= max) lines[lines.length - 1] = `${last} ${w}`;
+    else lines.push(w);
+    return lines;
+  }, []);
 /** A wheel's slices: the system's prizes, or the luck's short names. */
 const wheelPrizes = (kind: "sys" | "luck") => (kind === "luck" ? LUCK_PRIZES.map(([name]) => name) : SYSTEM_PRIZES);
 /** A shop card held this long (ms) buys every card like it. */
@@ -3750,7 +3758,7 @@ export default function ThuDeoGame({
                         strokeWidth="2"
                       />
                       <text
-                        transform={`rotate(${mid}) translate(0 -58) rotate(0)`}
+                        transform={`rotate(${mid}) translate(0 -62) rotate(0)`}
                         textAnchor="middle"
                         fontSize="10"
                         fontWeight="700"
@@ -3758,8 +3766,12 @@ export default function ThuDeoGame({
                       >
                         {prize.split(" ")[0]}
                       </text>
-                      <text transform={`rotate(${mid}) translate(0 -44)`} textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">
-                        {prize.split(" ").slice(1).join(" ")}
+                      <text transform={`rotate(${mid}) translate(0 -48)`} textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">
+                        {wrapWords(prize.split(" ").slice(1), 9).map((line, i) => (
+                          <tspan key={i} x="0" dy={i ? 8 : 0}>
+                            {line}
+                          </tspan>
+                        ))}
                       </text>
                     </g>
                   );
