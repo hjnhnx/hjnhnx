@@ -2389,9 +2389,9 @@ function drawGame(
       ctx.restore();
       if (f.mini && f.hp < f.max) {
         ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(f.x - 12, f.y - 30, 24, 3.5);
+        ctx.fillRect(f.x - 12, f.y - 30, 24, 1.75);
         ctx.fillStyle = BOSS_COLOUR[f.kind];
-        ctx.fillRect(f.x - 12, f.y - 30, 24 * Math.max(0, f.hp / f.max), 3.5);
+        ctx.fillRect(f.x - 12, f.y - 30, 24 * Math.max(0, f.hp / f.max), 1.75);
       }
     } else {
       ctx.save();
@@ -2430,9 +2430,9 @@ function drawGame(
       if (f.hp < f.max) {
         const top = f.y - spec.size * 0.6 - 4;
         ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(f.x - 11, top, 22, 3.5);
+        ctx.fillRect(f.x - 11, top + 1.75, 22, 1.75);
         ctx.fillStyle = f.hp / f.max > 0.5 ? "#4ade80" : f.hp / f.max > 0.25 ? "#facc15" : "#ef4444";
-        ctx.fillRect(f.x - 11, top, 22 * Math.max(0, f.hp / f.max), 3.5);
+        ctx.fillRect(f.x - 11, top + 1.75, 22 * Math.max(0, f.hp / f.max), 1.75);
       }
     }
     // Speed Triple's sickness: a green haze about the foe
