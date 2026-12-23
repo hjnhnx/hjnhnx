@@ -259,7 +259,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 1 / 1.2,
     range: ALL,
     skill: "Bóng tối",
-    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); luôn vượt đèn đỏ (Đèn Đỏ bật đỏ vẫn bắn); mỗi quái hạ gục +6 sát thương vĩnh viễn vào kho tích lũy chung của mọi MT-09 (bán hết rồi mua lại vẫn giữ); cứ 300 sát thương đã tích thì mỗi phát gây thêm 0,25% máu tối đa của quái (trùm 1/5), bắn nhanh thêm 2% và thêm 0,2% kết liễu ngay quái trúng đạn (trừ trùm); có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
+    info: "Luôn bắn cả bản đồ, 1,2 giây 1 phát, sát thương rất to, mỗi quái nó kết liễu được thêm ngẫu nhiên 10–99 điểm (Đèo vô tận); luôn vượt đèn đỏ (Đèn Đỏ bật đỏ vẫn bắn); mỗi quái hạ gục +6 sát thương vĩnh viễn vào kho tích lũy chung của mọi MT-09 (bán hết rồi mua lại vẫn giữ); cứ 300 sát thương đã tích thì mỗi phát gây thêm 0,25% máu tối đa của quái (trùm 1/5), bắn nhanh thêm 2% và thêm 0,2% kết liễu ngay quái trúng đạn (trừ trùm); kho chỉ tính đủ cho MT-09 trên bãi, MT-09 ở hàng chờ (cả ô nạp) chỉ được 10% số đã tích; có MT-09 trên bãi thì ô hàng chờ ngoài cùng bên phải sáng xanh: xe đặt ở đó nạp 25% / 50% / 100% (★1/★2/★3 của MT-09) sát thương của nó vào mỗi phát của MT-09, và MT-09 bắn nhanh thêm 20% / 40% / 60% theo sao của xe nạp",
     bg: "#06b6d4",
     fg: "#0f172a",
   },
@@ -457,6 +457,8 @@ export const UP_DRIFT = 2;
 export const SHOP_UP_STEPS = [1, 1, 1, 1, 2, 3, 5, 6];
 /** How many rides may be on the field, by the shop's level. */
 export const SHOP_CAP = [3, 5, 7, 9, 11, 13, 15, 17, 18];
+/** …on the endless road: slower, the whole field (15) only at the top level (many clans at once came too early else). */
+export const SHOP_CAP_ENDLESS = [3, 5, 7, 8, 9, 10, 11, 13, 15];
 /**
  * `roll`: a new shop; `cards`: in it; `bench`: its spots; `start`: the fuel to start with; `boss`: a boss taken down pays;
  * `can`: a fuel can holds; `interestPer`: a wave dealt with pays 1 more for each this much fuel kept (`interestMax` at most);
@@ -582,6 +584,8 @@ export const MT09_PCT = 0.0025;
 export const MT09_RATE = 0.02;
 /** The share of the foe's full health an MT-09's shot takes, for the harm grown (a boss: MT09_BOSS of it). */
 export const mt09Pct = (bonus: number) => Math.floor(bonus / MT09_EXEC_PER) * MT09_PCT;
+/** An MT-09 on the bench (the feeding spot too) has this share of the store only: the whole of it is the field's. */
+export const MT09_BENCH = 0.1;
 export const MT09_BOSS = 0.2;
 /** …and for each MT09_EXEC_PER harm it has grown, MT09_EXEC more of its shots finish the foe outright (not a boss). */
 export const MT09_EXEC = 0.002;
@@ -1086,8 +1090,8 @@ const PATH_B: Pt[] = [
   [330, 70],
 ];
 const SLOTS_B: Slot[] = [0, 1, 2].flatMap((c) => [100, 180, 260, 340, 420].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
-// C (the endless road): B's road, the columns 6 spots tall (18 in all), in a forest
-const SLOTS_C: Slot[] = [0, 1, 2].flatMap((c) => [85, 155, 225, 295, 365, 435].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
+// C (the endless road): B's road and its 15 spots, in a forest (it had 18 once, six rows: see the constructor for a save from then)
+const SLOTS_C: Slot[] = [0, 1, 2].flatMap((c) => [100, 180, 260, 340, 420].map((y, r) => ({ x: 80 + c * 100, y, r, c })));
 
 export type MapId = "A" | "A2" | "B" | "B2" | "C";
 export const MAPS: Record<MapId, MapDef> = {
@@ -1753,9 +1757,10 @@ export class Game {
    * health, their speed and their sure kills go by it; kept when every MT-09 is sold, for the next one bought.
    */
   mtBonus = 0;
-  /** Every MT-09 (field and bench) shown the store's harm as its own. */
+  /** Every MT-09 on the field shown the store's harm as its own; one on the bench, MT09_BENCH of it (fed, that's all it adds). */
   private mtSync() {
-    for (const b of [...this.bikes, ...this.bench]) if (b?.shop && b.lvl === LV.mt09) b.bonus = this.mtBonus;
+    for (const b of this.bikes) if (b?.shop && b.lvl === LV.mt09) b.bonus = this.mtBonus;
+    for (const b of this.bench) if (b?.shop && b.lvl === LV.mt09) b.bonus = Math.round(this.mtBonus * MT09_BENCH * 10) / 10;
   }
   cards: (number | null)[] = [];
   /** The card that costs double this time (half the shops have one), or null. */
@@ -1819,7 +1824,26 @@ export class Game {
       this.hp = snap.hp;
       this.score = snap.score ?? 0;
       this.calls = snap.calls;
-      snap.bikes.forEach((b, i) => i < this.size && this.put(i, b ? this.newBike(b[0], b[1], b[2] ?? 0, b[3] ?? 0, b[4] ?? 0) : null));
+      const make = (b: Snapshot["bikes"][number]) => (b ? this.newBike(b[0], b[1], b[2] ?? 0, b[3] ?? 0, b[4] ?? 0) : null);
+      if (snap.bikes.length <= this.size) snap.bikes.forEach((b, i) => this.put(i, make(b)));
+      else {
+        // a save from a bigger field (the endless road had 18 spots): its field's first spots, its bench as it was; the rides
+        // past the field now to the bench's free spots (not the MT-09's feeding one), or sold when there's none
+        const field = this.bikes.length;
+        const was = snap.bikes.length - this.bench.length;
+        const over: Bike[] = [];
+        snap.bikes.forEach((b, i) => {
+          const nb = make(b);
+          if (i >= was) this.put(field + i - was, nb);
+          else if (i < field) this.put(i, nb);
+          else if (nb) over.push(nb);
+        });
+        for (const b of over) {
+          const k = this.bench.findIndex((x, j) => !x && j < this.bench.length - 1);
+          if (k >= 0) this.put(field + k, b);
+          else this.fuel += b.spent;
+        }
+      }
     }
     if (level.shop) {
       // the copies left: all, less the ones owned and the ones on show
@@ -2076,7 +2100,7 @@ export class Game {
     return this.bikes.filter(Boolean).length;
   }
   cap() {
-    return Math.min(SHOP_CAP[this.shopLv - 1], this.map.slots.length);
+    return Math.min((this.level.endless ? SHOP_CAP_ENDLESS : SHOP_CAP)[this.shopLv - 1], this.map.slots.length);
   }
   /**
    * A card from what's left: its tier by the shop's odds (none left of it: the next one down, then up), a ride of it by its

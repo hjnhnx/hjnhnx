@@ -500,44 +500,45 @@ export const MEMBER: Section[] = [
             +160 theo 1, 2, 3 sao ở Đèo vô tận, +10, +20, +40 ở màn chính tuyến), 3 xăng (CL500, Duke 790, CB650R, Trident 660, Monster 821,
             Ninja 650, CB500X), 4 xăng (Harley 48, R 1250 GS, Z1000, Speed Triple, MT-09: mỗi quái hạ gục +6 sát thương vào kho chung của
             mọi MT-09, cứ 300 sát thương đã tích thì mỗi phát thêm 0,25% máu tối đa của quái, bắn nhanh thêm 2% và thêm 0,2% kết liễu ngay
-            quái thường) và 5 xăng (Exciter, 2 cẳng, Hayabusa); mỗi xe có kỹ năng riêng, chạm vào xe để xem đúng kỹ năng khi đang chơi. Mua
-            đủ 3 chiếc giống nhau là tự lên 1 sao, kể cả xe đang đánh trên bãi; tối đa 3 sao = 9 chiếc (thẻ sắp lên 2 sao có nền vàng nhạt,
-            chiếc thứ 9 nhấp nháy; xe đã 3 sao thì chợ ra ít đi một nửa). Xe 3 sao loại 1–4 xăng mạnh thêm 5%, 10%, 15%, 20%; xe 5 xăng lên
-            sao mạnh vọt. Tầm bắn theo sao: 1 sao tới con đường sát ô, 2 sao qua 2 con đường, 3 sao cả bản đồ (xe 5 xăng và MT-09 luôn cả
-            bản đồ; Harley 48 và R 1250 GS: 1 sao đã qua 2 con đường, 2 sao cả bản đồ). Kho có giới hạn số chiếc mỗi xe (22, 19, 18, 12, 9
-            theo bậc; riêng MT-09 chỉ 9 chiếc); 2 cẳng 3 sao hoá <B>Máy cày</B> (thành tựu nông dân): cứ 0,8 giây phóng 1 tên lửa nhỏ. Bấm
-            nâng chợ là lên 1 cấp (8, 16, 32, 48, 80, 105, 200, 348 xăng; lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9
-            bấm 6 lần, giá chia đều mỗi lần; mỗi khi qua đợt giá lần bấm kế tiếp tự giảm 2 xăng, giảm hết thì tự lên): tỉ lệ ra xe xịn cao
-            hơn (xe 5 xăng chỉ ra từ cấp 7: 0,1%, cấp 8: 0,5%, cấp 9: 1,75%) và bãi chứa thêm xe. Xăng có khi qua đợt (6, tăng dần tới 15,
-            cộng lãi mỗi 10 xăng đang giữ được thêm 1, tối đa 10), hạ trùm (+5) và can 🛢️ trên đường (+1); bán xe hoàn đủ tiền. Hàng chờ 8
-            ô, xe ở hàng chờ không đánh. Kéo xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây mới bắn), vào xe khác để đổi
-            chỗ, vào 🗑️ để bán. Bấm 📊 xem sát thương từng xe trong đợt (kèm % trên tổng). Quái vừa đổ đèo được miễn nhiễm sát thương 1
-            giây. Quái: gà, chó, muỗi (cả đàn), trâu, sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben (có giáp, Harley phá
-            giáp), gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo nhảy cóc và ngủ giữa đường; Đèn Đỏ bật đỏ thì xe dừng bắn, bật xanh thì
-            xe bắn gấp đôi; Thần Chết khoá lần lượt từng xe, mỗi xe đứng im 2 giây; trùm cuối màn 20 giữ bí mật tới khi gặp. Lần đầu hạ mỗi
-            trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết 3.000, trùm cuối 5.000.{" "}
-            <B>♾️ Đèo vô tận: Chợ xe</B> luôn mở, không cần qua 20 màn: cùng luật chợ, bãi 18 ô, 149 đợt (thêm Honda Cub, Honda Lead; hạ
-            trùm đợt 10 được quay 1 lần vòng Cơ duyên phượt thủ: 3 máy nhân bản mini cho xe từ 3 xăng trở xuống, 10 lần roll miễn phí, 1 xe
-            4 xăng, 20 xăng, 1 xe 2 xăng 2 sao, hoặc mỗi lần bấm nâng chợ đều làm mới chợ; qua đợt 60 kích hoạt hệ thống mê đi phượt: quay 1
-            lần nhận ngẫu nhiên 150 xăng, 1 máy nhân bản tạo thêm 1 bản 1 sao của xe bất kỳ, 1 xe 4 xăng 3 sao, mọi xe bắn nhanh hơn 10%,
-            hoặc 1 xe 5 xăng 2 sao; qua đợt 149 (trùm của đợt 150 ra ở đợt 149) thì phi đội máy bay ném bom nổ tung mọi xe, mỗi xe cộng điểm
-            bằng giá trị của nó × 300, rồi ván kết thúc), cứ 10 đợt một trùm (Mèo, Bò húc lên, Khủng long gầm làm xe gần nó bắn chậm, Đèn
-            Đỏ, Thần Chết, Kim Anh; riêng đợt 149 là trùm cuối Điện thoại: gửi thông báo chạy rất nhanh, làm 2 xe mải lướt mạng quên bắn,
-            gần hết pin thì cắm sạc hồi máu), lều chỉ 1 máu nhưng lần đầu có quái chạm lều thì máy cày chui ra chạy ngược cả con đường cán
-            chết mọi quái (1 lần mỗi ván), lều còn máy cày thì có khiên 🛡️ bên cạnh, tới lúc phi đội tới mà khiên còn nguyên thì +100.000
-            điểm; có nút tua nhanh ×2. <B>🧩 Tộc hệ</B> (chỉ ở Đèo vô tận): đếm số mẫu xe khác nhau đang ở trên bãi (hàng chờ không tính),
-            đủ mốc thì có hiệu ứng, xem ở dải tộc hệ trên chợ (chạm để mở bảng). Naked (3/5/7/11 xe: mỗi quái bị hạ cho điểm Naked, đủ mốc
-            10, 100, 1.000, 2.500, 10.000, 25.000, 60.000, 100.000 nhận xăng, roll free, máy nhân bản, xe 4 xăng, xe 5 xăng, xe Naked mạnh
-            thêm; sau 100.000 cứ thêm 10.000 điểm Naked +100.000 điểm); Yamaha (3/5/7: bắn liên tục thì bốc đầu, bắn nhanh gấp đôi và xuyên
-            thêm 1 quái); Honda (3/5/7: thêm lãi theo xăng đang giữ, roll 1 xăng, thẻ Honda giảm nửa giá); Kawasaki (3: Green Rage, quái
-            càng gần lều càng bắn nhanh, Z1000 buff cả 8 ô quanh); Sport (3/5/7: chí mạng ×3, mốc cao nổ lan); Địa hình (3/5: vũng bùn làm
-            chậm, trượt ngã); Touring (2/3/5: đứng kề nhau mạnh hơn, bóp còi làm trùm choáng); Cào cào (2: đạn nảy, làm chậm); Thô sơ (1/3:
-            xe kề bên mạnh hơn, cứu lều 1 lần); Chí tôn (2 cẳng: mọi xe mạnh hơn, mỗi đợt đá quái đầu tiên chạm lều về giữa đèo). Bảng xếp
-            hạng của Thủ Đèo tính điểm ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma 250, Honda Lead 250,
-            trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000, Khủng long 20.000, Kim
-            Anh 30.000, thông báo 50, Điện thoại 50.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang dở. Trên bản đồ màn
-            chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ và kỷ lục tự gửi
-            lên.
+            quái thường; kho chỉ tính đủ cho MT-09 trên bãi, MT-09 ở hàng chờ kể cả ô nạp chỉ được 10%) và 5 xăng (Exciter, 2 cẳng,
+            Hayabusa); mỗi xe có kỹ năng riêng, chạm vào xe để xem đúng kỹ năng khi đang chơi. Mua đủ 3 chiếc giống nhau là tự lên 1 sao, kể
+            cả xe đang đánh trên bãi; tối đa 3 sao = 9 chiếc (thẻ sắp lên 2 sao có nền vàng nhạt, chiếc thứ 9 nhấp nháy; xe đã 3 sao thì chợ
+            ra ít đi một nửa). Xe 3 sao loại 1–4 xăng mạnh thêm 5%, 10%, 15%, 20%; xe 5 xăng lên sao mạnh vọt. Tầm bắn theo sao: 1 sao tới
+            con đường sát ô, 2 sao qua 2 con đường, 3 sao cả bản đồ (xe 5 xăng và MT-09 luôn cả bản đồ; Harley 48 và R 1250 GS: 1 sao đã qua
+            2 con đường, 2 sao cả bản đồ). Kho có giới hạn số chiếc mỗi xe (22, 19, 18, 12, 9 theo bậc; riêng MT-09 chỉ 9 chiếc); 2 cẳng 3
+            sao hoá <B>Máy cày</B> (thành tựu nông dân): cứ 0,8 giây phóng 1 tên lửa nhỏ. Bấm nâng chợ là lên 1 cấp (8, 16, 32, 48, 80, 105,
+            200, 348 xăng; lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần; mỗi khi qua
+            đợt giá lần bấm kế tiếp tự giảm 2 xăng, giảm hết thì tự lên): tỉ lệ ra xe xịn cao hơn (xe 5 xăng chỉ ra từ cấp 7: 0,1%, cấp 8:
+            0,5%, cấp 9: 1,75%) và bãi chứa thêm xe (Đèo vô tận: chợ cấp 1–9 cho 3, 5, 7, 8, 9, 10, 11, 13, 15 xe, đủ 15 ô ở cấp 9). Xăng có
+            khi qua đợt (6, tăng dần tới 15, cộng lãi mỗi 10 xăng đang giữ được thêm 1, tối đa 10), hạ trùm (+5) và can 🛢️ trên đường (+1);
+            bán xe hoàn đủ tiền. Hàng chờ 8 ô, xe ở hàng chờ không đánh. Kéo xe vào ô trống để dời chỗ (đang có quái thì xe phải dắt 1 giây
+            mới bắn), vào xe khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 xem sát thương từng xe trong đợt (kèm % trên tổng). Quái vừa đổ đèo được
+            miễn nhiễm sát thương 1 giây. Quái: gà, chó, muỗi (cả đàn), trâu, sương mù (tàng hình tới khi lại gần xe hoặc bị GS soi), xe ben
+            (có giáp, Harley phá giáp), gió lốc (quái quanh nó chạy nhanh hơn). Trùm: Mèo nhảy cóc và ngủ giữa đường; Đèn Đỏ bật đỏ thì xe
+            dừng bắn, bật xanh thì xe bắn gấp đôi; Thần Chết khoá lần lượt từng xe, mỗi xe đứng im 2 giây; trùm cuối màn 20 giữ bí mật tới
+            khi gặp. Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí dùng ở cửa hàng Bốc Đầu: Mèo 1.000, Đèn Đỏ 2.000, Thần Chết
+            3.000, trùm cuối 5.000. <B>♾️ Đèo vô tận: Chợ xe</B> luôn mở, không cần qua 20 màn: cùng luật chợ, bãi 15 ô, 149 đợt (thêm Honda
+            Cub, Honda Lead; hạ trùm đợt 10 được quay 1 lần vòng Cơ duyên phượt thủ: 3 máy nhân bản mini cho xe từ 3 xăng trở xuống, 10 lần
+            roll miễn phí, 1 xe 4 xăng, 20 xăng, 1 xe 2 xăng 2 sao, hoặc mỗi lần bấm nâng chợ đều làm mới chợ; qua đợt 60 kích hoạt hệ thống
+            mê đi phượt: quay 1 lần nhận ngẫu nhiên 150 xăng, 1 máy nhân bản tạo thêm 1 bản 1 sao của xe bất kỳ, 1 xe 4 xăng 3 sao, mọi xe
+            bắn nhanh hơn 10%, hoặc 1 xe 5 xăng 2 sao; qua đợt 149 (trùm của đợt 150 ra ở đợt 149) thì phi đội máy bay ném bom nổ tung mọi
+            xe, mỗi xe cộng điểm bằng giá trị của nó × 300, rồi ván kết thúc), cứ 10 đợt một trùm (Mèo, Bò húc lên, Khủng long gầm làm xe
+            gần nó bắn chậm, Đèn Đỏ, Thần Chết, Kim Anh; riêng đợt 149 là trùm cuối Điện thoại: gửi thông báo chạy rất nhanh, làm 2 xe mải
+            lướt mạng quên bắn, gần hết pin thì cắm sạc hồi máu), lều chỉ 1 máu nhưng lần đầu có quái chạm lều thì máy cày chui ra chạy
+            ngược cả con đường cán chết mọi quái (1 lần mỗi ván), lều còn máy cày thì có khiên 🛡️ bên cạnh, tới lúc phi đội tới mà khiên còn
+            nguyên thì +100.000 điểm; có nút tua nhanh ×2. <B>🧩 Tộc hệ</B> (chỉ ở Đèo vô tận): đếm số mẫu xe khác nhau đang ở trên bãi
+            (hàng chờ không tính), đủ mốc thì có hiệu ứng, xem ở dải tộc hệ trên chợ (chạm để mở bảng). Naked (3/5/7/11 xe: mỗi quái bị hạ
+            cho điểm Naked, đủ mốc 10, 100, 1.000, 2.500, 10.000, 25.000, 60.000, 100.000 nhận xăng, roll free, máy nhân bản, xe 4 xăng, xe
+            5 xăng, xe Naked mạnh thêm; sau 100.000 cứ thêm 10.000 điểm Naked +100.000 điểm); Yamaha (3/5/7: bắn liên tục thì bốc đầu, bắn
+            nhanh gấp đôi và xuyên thêm 1 quái); Honda (3/5/7: thêm lãi theo xăng đang giữ, roll 1 xăng, thẻ Honda giảm nửa giá); Kawasaki
+            (3: Green Rage, quái càng gần lều càng bắn nhanh, Z1000 buff cả 8 ô quanh); Sport (3/5/7: chí mạng ×3, mốc cao nổ lan); Địa hình
+            (3/5: vũng bùn làm chậm, trượt ngã); Touring (2/3/5: đứng kề nhau mạnh hơn, bóp còi làm trùm choáng); Cào cào (2: đạn nảy, làm
+            chậm); Thô sơ (1/3: xe kề bên mạnh hơn, cứu lều 1 lần); Chí tôn (2 cẳng: mọi xe mạnh hơn, mỗi đợt đá quái đầu tiên chạm lều về
+            giữa đèo). Bảng xếp hạng của Thủ Đèo tính điểm ở đây: muỗi 25, gà 50, chó 75, Honda Cub 100, sương mù 200, gió lốc và hồn ma
+            250, Honda Lead 250, trâu 300, xe ben 400, trùm con của Kim Anh 500; trùm Mèo 10.000, Bò 12.000, Đèn Đỏ và Thần Chết 15.000,
+            Khủng long 20.000, Kim Anh 30.000, thông báo 50, Điện thoại 50.000. Đang chơi mà đóng app thì lần sau chơi tiếp từ đầu đợt đang
+            dở. Trên bản đồ màn chơi có avatar của mọi người ở màn họ đang chơi tới; chơi lúc offline thì lần sau đăng nhập có mạng tiến độ
+            và kỷ lục tự gửi lên.
           </>,
           <>
             <B>🏍️ Bốc Đầu</B> (chơi một mình): chọn xe (R15, MT-15, Z1000, Harley 48… cả xe đạp, máy cày, xe lăn) rồi chạy. Chạm để nhảy qua

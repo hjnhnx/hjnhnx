@@ -3761,8 +3761,9 @@ export default function ThuDeoGame({
             <li>
               Bấm ⏫ Chợ để lên 1 cấp (lên cấp 6 phải bấm 2 lần, cấp 7 bấm 3 lần, cấp 8 bấm 5 lần, cấp 9 bấm 6 lần, giá chia đều mỗi lần;
               mỗi khi qua đợt, giá lần bấm kế tiếp tự giảm 2⛽, giảm hết thì tự lên): tỉ lệ ra xe xịn cao hơn (xe 5⛽ chỉ ra từ cấp 7: 0,1%,
-              cấp 8: 0,5%, cấp 9: 1,75%) và bãi chứa thêm xe. Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽
-              đang giữ thêm 1⛽, tối đa {SHOP.interestMax}⛽), hạ trùm (+
+              cấp 8: 0,5%, cấp 9: 1,75%) và bãi chứa thêm xe (Đèo vô tận: chợ cấp 1–9 cho 3, 5, 7, 8, 9, 10, 11, 13, 15 xe, đủ 15 ô ở cấp
+              9). Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa{" "}
+              {SHOP.interestMax}⛽), hạ trùm (+
               {SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}
               ⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe
               khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
@@ -3774,7 +3775,7 @@ export default function ThuDeoGame({
             </li>
             <li>
               <b>♾️ Đèo vô tận: Chợ xe</b> (luôn mở): {ENDLESS_END} đợt (thêm Honda Cub, Honda Lead), cứ 10 đợt một trùm, đợt {ENDLESS_END}{" "}
-              là trùm cuối 📱 Điện thoại, bãi 18 ô, lều 1 máu. Hạ trùm đợt {LUCK_WAVE}: 🍀 Cơ duyên phượt thủ, quay 1 lần nhận 1 trong 6 quà
+              là trùm cuối 📱 Điện thoại, bãi 15 ô, lều 1 máu. Hạ trùm đợt {LUCK_WAVE}: 🍀 Cơ duyên phượt thủ, quay 1 lần nhận 1 trong 6 quà
               (3 máy nhân bản mini cho xe từ 3⛽ trở xuống, 10 lần roll miễn phí, 1 xe 4⛽, +20⛽, 1 xe 2⛽ ★2, hoặc mỗi lần bấm nâng chợ
               đều làm mới chợ). Qua đợt {SYSTEM_WAVE}: ⚙️ kích hoạt hệ thống mê đi phượt, quay 1 lần nhận ngẫu nhiên +150⛽, 1 máy nhân bản
               🔧 (tạo thêm 1 bản ★1 của xe bất kỳ, nút trong thẻ xe), 1 xe 4⛽ ★3, mọi xe bắn nhanh +10% tới hết ván, hoặc 1 xe 5⛽ ★2. Qua
