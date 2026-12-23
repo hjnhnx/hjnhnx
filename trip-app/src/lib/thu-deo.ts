@@ -373,6 +373,41 @@ export const LV = {
   cb500x: 29,
   triple: 30,
 };
+/** The makers with more than one ride, ride (lvl) by ride: their rides share one name card on the field. */
+export const BRAND: Record<number, "yamaha" | "honda" | "kawasaki" | "suzuki" | "ktm" | "triumph"> = {
+  3: "yamaha",
+  4: "yamaha",
+  5: "yamaha",
+  12: "yamaha",
+  17: "yamaha",
+  22: "yamaha",
+  25: "yamaha",
+  6: "honda",
+  7: "honda",
+  8: "honda",
+  15: "honda",
+  19: "honda",
+  24: "honda",
+  29: "honda",
+  9: "kawasaki",
+  26: "kawasaki",
+  28: "kawasaki",
+  16: "suzuki",
+  23: "suzuki",
+  18: "ktm",
+  27: "ktm",
+  20: "triumph",
+  30: "triumph",
+};
+/** Each maker's name card: [card, letters]. */
+export const BRAND_TAG = {
+  yamaha: ["#1d4ed8", "#fff"],
+  honda: ["#dc2626", "#fff"],
+  kawasaki: ["#84cc16", "#14532d"],
+  suzuki: ["#22d3ee", "#082f49"],
+  ktm: ["#f97316", "#111827"],
+  triumph: ["#e5e7eb", "#7f1d1d"],
+} as const;
 /** What a 2 cẳng becomes at STAR_MAX stars: a tractor, bombing the pass (see the game's TOP powers). */
 export const TRACTOR: Ride = {
   bike: "tractor",

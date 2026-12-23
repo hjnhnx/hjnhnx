@@ -30,6 +30,8 @@ import {
   POINTS_MAX,
   ENDLESS_BOSSES,
   ENDLESS_END,
+  BRAND,
+  BRAND_TAG,
   SYSTEM_PRIZES,
   LUCK_PRIZES,
   LUCK_WAVE,
@@ -2427,11 +2429,13 @@ function drawGame(
     drawTopBike(ctx, ride.bike, t);
     ctx.restore();
     roundRect(ctx, -23, 11, 46, 9.5, 4);
-    ctx.fillStyle = ride.bg;
+    // (the name card: one colour for all of a maker's rides)
+    const tag = ride !== TRACTOR && BRAND[b.lvl] ? BRAND_TAG[BRAND[b.lvl]] : [ride.bg, ride.fg];
+    ctx.fillStyle = tag[0];
     ctx.globalAlpha *= 0.92;
     ctx.fill();
     ctx.globalAlpha = lifted ? 0.35 : 1;
-    ctx.fillStyle = ride.fg;
+    ctx.fillStyle = tag[1];
     ctx.font = "bold 7.5px sans-serif";
     ctx.fillText(!b.shop && b.star && ride !== TRACTOR ? `${ride.name} ★${b.star}` : ride.name, 0, 16, 44);
     if (b.shop && ride !== TRACTOR) {
@@ -2852,6 +2856,12 @@ function drawGame(
  * my avatar, shown on the map at the level each one is on.
  */
 /** The shop's rides, weakest to strongest (in each tier), as the menu lists them. */
+/** A ride's bar on the damage board: its colour, or its rider's when that is too dark to see on the board's black. */
+const barColour = (r: { bg: string; fg: string }) => {
+  const n = parseInt(r.bg.slice(1), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum < 0.25 ? r.fg : r.bg;
+};
 const RIDE_RANK = [1, 24, 14, 15, 16, 2, 25, 3, 7, 4, 17, 26, 27, 5, 6, 20, 21, 8, 29, 28, 19, 18, 11, 22, 10, 30, 9, 12, 23, 13];
 
 export default function ThuDeoGame({
@@ -4020,7 +4030,7 @@ export default function ThuDeoGame({
                     </span>
                   </div>
                   <div className="h-1 rounded bg-white/10">
-                    <div className="h-1 rounded" style={{ width: `${((b.dealt ?? 0) / most) * 100}%`, background: rideOf(b).bg }} />
+                    <div className="h-1 rounded" style={{ width: `${((b.dealt ?? 0) / most) * 100}%`, background: barColour(rideOf(b)) }} />
                   </div>
                 </div>
               ));
@@ -4660,7 +4670,11 @@ export default function ThuDeoGame({
                     )}
                     <span
                       className="pointer-events-none relative w-full truncate px-0.5 text-center text-[8px] font-bold leading-tight"
-                      style={{ color: rideOf(b).fg, background: rideOf(b).bg }}
+                      style={
+                        rideOf(b) !== TRACTOR && BRAND[b.lvl]
+                          ? { color: BRAND_TAG[BRAND[b.lvl]][1], background: BRAND_TAG[BRAND[b.lvl]][0] }
+                          : { color: rideOf(b).fg, background: rideOf(b).bg }
+                      }
                     >
                       {rideOf(b).name}
                       {b.shop
