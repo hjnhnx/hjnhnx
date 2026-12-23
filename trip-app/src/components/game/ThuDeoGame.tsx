@@ -140,6 +140,8 @@ type Hud = {
   top: string;
   next: number;
   light: string | null;
+  /** The wave's progress (0–1, in steps of 1%; -1: no wave on), shown in the roll / summon button. */
+  done: number;
 };
 
 const SPEAKERS: Record<Speaker, { name: string; img?: string }> = {
@@ -2631,22 +2633,6 @@ function drawGame(
     ctx.textBaseline = "middle";
   }
 
-  // the wave's progress, a thin bar under the health bar at the bottom: the foes dealt with of all the wave has had
-  const waveDone = g.waveDone();
-  if (waveDone !== null && g.status === "play") {
-    const bw = 120;
-    const bx = W / 2 - bw / 2;
-    const by = H - 5;
-    ctx.fillStyle = "rgba(0,0,0,0.6)";
-    roundRect(ctx, bx - 1, by - 1, bw + 2, 5, 2.5);
-    ctx.fill();
-    ctx.fillStyle = "#4ade80";
-    if (waveDone > 0) {
-      roundRect(ctx, bx, by, bw * waveDone, 3, 1.5);
-      ctx.fill();
-    }
-  }
-
   // the ride being dragged, under the finger
   if (dragged) {
     ctx.save();
@@ -2673,6 +2659,16 @@ function drawGame(
  * my avatar, shown on the map at the level each one is on.
  */
 /** The shop's rides, weakest to strongest (in each tier), as the menu lists them. */
+/** The wave's progress, a thin bar along the bottom of the roll (or summon) button: the foes dealt with of all it has had. */
+function WaveBar({ done }: { done: number }) {
+  if (done < 0) return null;
+  return (
+    <span className="pointer-events-none absolute inset-x-2 bottom-1 h-1 overflow-hidden rounded-full bg-black/35">
+      <span className="block h-full rounded-full bg-green-300 transition-[width] duration-150" style={{ width: `${done * 100}%` }} />
+    </span>
+  );
+}
+
 /** A ride's bar on the damage board: its colour, or its rider's when that is too dark to see on the board's black. */
 const barColour = (r: { bg: string; fg: string }) => {
   const n = parseInt(r.bg.slice(1), 16);
@@ -2713,6 +2709,7 @@ export default function ThuDeoGame({
     top: "",
     next: 0,
     light: null,
+    done: -1,
   });
   const [speed, setSpeed] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -3172,6 +3169,7 @@ export default function ThuDeoGame({
             : "",
           next,
           light: g.light,
+          done: g.status === "play" ? Math.round((g.waveDone() ?? -0.01) * 100) / 100 : -1,
         };
         setHud((o) =>
           o.fuel === h.fuel &&
@@ -3184,7 +3182,8 @@ export default function ThuDeoGame({
           o.shop === h.shop &&
           o.top === h.top &&
           o.next === h.next &&
-          o.light === h.light
+          o.light === h.light &&
+          o.done === h.done
             ? o
             : h,
         );
@@ -4236,11 +4235,12 @@ export default function ThuDeoGame({
           ) : level.shop && g ? (
             <>
               <Button
-                className="h-12 flex-1 whitespace-nowrap px-2 text-sm"
+                className="relative h-12 flex-1 overflow-hidden whitespace-nowrap px-2 text-sm"
                 onClick={rollShop}
                 disabled={paused || (g.fuel < SHOP.roll && !g.freeRolls)}
               >
                 {g.freeRolls ? `Roll free ×${g.freeRolls}` : `Roll ${SHOP.roll}⛽`}
+                <WaveBar done={hud.done} />
               </Button>
               <button
                 onClick={upShop}
@@ -4274,8 +4274,9 @@ export default function ThuDeoGame({
               </button>
             </>
           ) : (
-            <Button className="h-12 flex-1" onClick={summon} disabled={!hud.can || paused}>
+            <Button className="relative h-12 flex-1 overflow-hidden" onClick={summon} disabled={!hud.can || paused}>
               🏍️ Triệu hồi · {hud.cost}⛽
+              <WaveBar done={hud.done} />
             </Button>
           )}
           <button

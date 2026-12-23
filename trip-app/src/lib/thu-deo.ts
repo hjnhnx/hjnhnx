@@ -269,7 +269,7 @@ export const SHOP_RIDES: Ride[] = [
     rate: 7,
     range: ALL,
     skill: "Thần gió",
-    info: "Bắn cực nhanh 1 mục tiêu, mỗi viên làm quái mất 2% / 8,5% / 15% máu tối đa (★1/★2/★3); quái chết thì phần thừa sang quái gần nhất",
+    info: "Bắn cực nhanh 1 mục tiêu, mỗi viên làm quái mất 1% / 3% / 7% máu tối đa (★1/★2/★3); quái chết thì phần thừa sang quái gần nhất",
     bg: "#d4af37",
     fg: "#1c1917",
   },
@@ -643,11 +643,11 @@ const SHOP_INFO: Record<number, string> = {
   9: "Ô liền kề bắn nhanh hơn 25% / 30% / 35% (★1/★2/★3), xe ★1/★2 ở đó bắn xa thêm 20%; đủ 4 xe quanh nó thì bắn cả bản đồ, +20 / 60 / 150 sát thương và tự bắn nhanh thêm theo xe đắt nhất trong 4 xe đó: 1⛽ 5%, 2⛽ 8%, 3⛽ 11%, 4⛽ 17%, 5⛽ 22%",
   10: "Mỗi viên đạn gây thêm 0,2% máu tối đa của quái (cả trùm); cứ 7 giây làm choáng mọi quái trong tầm 1,5 giây (+30% mỗi sao) và phá giáp xe ben 4 giây",
   11: "Bắn 3 quái một lúc, mỗi viên gây thêm 0,2% máu tối đa của quái (cả trùm), quái trúng đạn chậm 15% trong 1,5 giây; đèn pha: quái trong vùng đèn (220) bị mọi xe bắn đau thêm 20% (phần thêm tính cho GS), soi rõ sương mù",
-  12: "Đạn nảy sang 3 quái gần đó; mỗi cú nảy 20% làm choáng 0,8 giây và 2% / 4% / 6% (★1/★2/★3) làm quái mất ngay 70% máu tối đa (trùm: chỉ ★3, mất 10%); ★1 mỗi cú nảy +10 sát thương",
+  12: "Đạn nảy sang 3 quái gần đó; mỗi cú nảy 20% làm choáng 0,8 giây và 3% / 4% / 5% (★1/★2/★3) làm quái mất ngay 70% máu tối đa (trùm: chỉ ★3, mất 10%); ★1 mỗi cú nảy +10 sát thương",
   13: "Bắn cả bản đồ. Cứ 10 giây quét cả con đường một lần: mọi quái nhận gấp đôi sát thương của xe, hoặc mất 5% (★1) / 20% (★2) máu tối đa nếu con số này lớn hơn (trùm chỉ mất 1/5 phần này). Quái trúng quét bị đẩy lùi về phía đầu đèo; quái vừa bị đẩy trong 10 giây trước thì không lùi nữa mà đứng khựng 0,5 giây. Lên ★3 hoá 🚜 Máy cày",
 };
 const SHOP_TRACTOR =
-  "Cứ 0,7 giây phóng 1 tên lửa nhỏ bay lượn vào một quái ngẫu nhiên: quái đó mất 10% máu (trùm 2%), mọi quái mất 3,5% máu (trùm 2%); quả thứ 20 là quả dọn sân: quái nào còn dưới 35% máu chết ngay, kể cả trùm; không nổ xe mình";
+  "Cứ 0,8 giây phóng 1 tên lửa nhỏ bay lượn vào một quái ngẫu nhiên: quái đó mất 10% máu (trùm 2%), mọi quái mất 3,5% máu (trùm 2%); không nổ xe mình";
 /** What a ride does (its card's words): the shop road's own where it differs. */
 export const infoOf = (b: { lvl: number; star?: number; shop?: boolean }) =>
   !b.shop ? rideOf(b).info : isTractor(b) ? SHOP_TRACTOR : (SHOP_INFO[b.lvl] ?? rideInfo(b.lvl).info);
@@ -787,9 +787,9 @@ export const BOMB_DROP = 0.05;
 export const EXCITER_DROP = 0.02;
 /** s the tractor's missile flies before its bomb goes off. */
 const MISSILE_FLIGHT = 0.6;
-/** The shop road's tractor: this many small missiles in TOP_EVERY s; the CLEAR_EVERY-th the big one. */
+/** The shop road's tractor: its small missiles share out the old bomb's harm (a VOLLEY-th each), one every MISSILE_EVERY s. */
 const VOLLEY = 10;
-const CLEAR_EVERY = 20;
+const MISSILE_EVERY = 0.8;
 /** …a small one's own foe loses this of its health on top (a boss, DIRECT_BOSS). */
 const DIRECT = 0.1;
 const DIRECT_BOSS = 0.02;
@@ -802,9 +802,9 @@ const CRUSH = 0.7;
 /** The 5⛽ rides' shares of a foe's health (tuned so a ★2 of any of them carries a team to about wave 80): the Hayabusa's
  * shot, the 2 cẳng's sweep (a boss takes a fifth of it). */
 export const TOP_PCT = {
-  haya: [0.02, 0.085, 0.15],
+  haya: [0.01, 0.03, 0.07],
   sweep: [0.05, 0.2, 0],
-  crush: [0.02, 0.04, 0.06],
+  crush: [0.03, 0.04, 0.05],
   crushBoss: [0, 0, 0.1],
   exMul: [1, 1, 1],
 };
@@ -839,7 +839,7 @@ export const KA = {
 /** A foe just come down the pass can't be hurt for this many s (nor is it aimed at). */
 export const SPAWN_SAFE = 1;
 /** The endless road's last wave: past it, the bombers come (every ride blown up, each paying its rank in kills) and the run is over. */
-export const ENDLESS_END = 129;
+export const ENDLESS_END = 149;
 /** The system ("Hệ thống mê đi phượt"): switched on past this wave of the endless road, its wheel's prizes (one in five each). */
 export const SYSTEM_WAVE = 60;
 /**
@@ -1418,8 +1418,6 @@ export type Bike = {
   slowed?: number;
   /** Its shots so far (the RC 390's crit comes every RC_EVERY-th). */
   shots?: number;
-  /** The shop road's tractor: its missiles so far (every CLEAR_EVERY-th the big one). */
-  volley?: number;
   /** Stars of a 2 cẳng (two of the same stars make one more): each star doubles its harm. */
   star?: number;
   /** What a 2 cẳng has eaten (in Xe lăn: a ride of bậc L is 2^(L-1)), towards its next star. */
@@ -3110,11 +3108,9 @@ export class Game {
         if (b.cd > 0) return;
         if (isTractor(b) && b.shop) {
           // the shop road's tractor: a swarm of small missiles (VOLLEY in TOP_EVERY s, the old bomb's harm shared out), each at a
-          // foe at random: all lose a share, the one it hits a tenth of its health; every CLEAR_EVERY-th, the big one, clearing the field
+          // foe at random: all lose a share, the one it hits a tenth of its health (no big one clearing the field any more)
           if (!this.foes.length) return void (b.cd = 0);
-          b.cd = TOP_EVERY / VOLLEY;
-          b.volley = (b.volley ?? 0) + 1;
-          const big = b.volley % CLEAR_EVERY === 0;
+          b.cd = MISSILE_EVERY;
           const all = inRange(s, ALL);
           const goal = all.length ? all[Math.floor(this.rng() * all.length)] : null;
           const [mx, my] = goal ? [goal.x, goal.y] : [W / 2, H / 2];
@@ -3127,9 +3123,9 @@ export class Game {
             y2: my,
             until: t + flight,
             from: t,
-            bend: (this.rng() * 2 - 1) * (big ? 0.3 : 1),
+            bend: this.rng() * 2 - 1,
             wob: this.rng() * 6,
-            big,
+            big: false,
           });
           this.pending.push({
             at: t + flight,
@@ -3141,19 +3137,12 @@ export class Game {
               for (const f of [...this.foes]) {
                 if (f.dead) continue;
                 const boss = FOES[f.kind].boss && !f.mini;
-                // the big one: any foe at BOMB_CUT of its health or under, gone (a boss too); every one: its share of the old bomb
-                if (big && f.hp <= f.max * BOMB_CUT) hit(f, f.hp, false, true);
-                else hit(f, (f.max * (boss ? BOMB_BOSS : BOMB_CUT)) / VOLLEY, false, true);
+                // every one: its share of the old bomb
+                hit(f, (f.max * (boss ? BOMB_BOSS : BOMB_CUT)) / VOLLEY, false, true);
                 if (f.dead) this.loot(f);
               }
-              if (big) {
-                this.fx.push({ k: "ring", x: ex, y: ey, r: 420, c: "#f97316", until: now + 0.7, from: now });
-                this.fx.push({ k: "nuke", x: ex, y: ey, until: now + 2.2, from: now });
-                this.sound("boom");
-              } else {
-                this.fx.push({ k: "ring", x: ex, y: ey, r: 26, c: "#fb923c", until: now + 0.3, from: now });
-                this.sound("shot");
-              }
+              this.fx.push({ k: "ring", x: ex, y: ey, r: 26, c: "#fb923c", until: now + 0.3, from: now });
+              this.sound("shot");
             },
           });
           return;
