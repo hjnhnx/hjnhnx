@@ -4028,10 +4028,10 @@ export default function ThuDeoGame({
           </div>
         )}
 
-        {/* a ride looked at */}
+        {/* a ride looked at (a tall one scrolls: never the whole map) */}
         {infoBike && screen === "play" && !paused && (
           <div
-            className={`absolute inset-x-2 z-10 flex items-center gap-2 rounded-xl bg-surface/95 p-2 ring-1 ring-line ${
+            className={`absolute inset-x-2 z-10 flex max-h-[calc(100%-1rem)] touch-pan-y items-center-safe gap-2 overflow-y-auto overscroll-contain rounded-xl bg-surface/95 p-2 ring-1 ring-line ${
               g && info !== null && (g.onBench(info) || g.map.slots[info].y > H / 2) ? "top-2" : "bottom-2"
             }`}
           >
@@ -4458,6 +4458,19 @@ export default function ThuDeoGame({
             ×{shownSpeed}
           </button>
         </div>
+      )}
+      {/* the way out of the ride's card or the odds: pinned to the screen's corner, over all of it */}
+      {screen === "play" && ((infoBike && !paused) || odds) && (
+        <button
+          onClick={() => {
+            setInfo(null);
+            setOdds(false);
+          }}
+          aria-label="Đóng"
+          className="fixed right-[max(0.5rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-[70] flex h-9 w-9 items-center justify-center rounded-full bg-black/80 text-lg font-bold text-white shadow-lg ring-1 ring-white/40"
+        >
+          ✕
+        </button>
       )}
       {/* the shop: its level (tap: the odds), the rides on the field, its five cards */}
       {screen === "play" && g && level.shop && (
