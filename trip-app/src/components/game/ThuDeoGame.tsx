@@ -4620,22 +4620,30 @@ export default function ThuDeoGame({
               aria-label="Tộc hệ"
             >
               {CLANS.some((c) => g.clanN[c.id]) ? (
-                CLANS.filter((c) => g.clanN[c.id]).map((c) => {
-                  const st = g.clanStep[c.id];
-                  const next = c.steps[st];
-                  return (
-                    <button
-                      key={c.id}
-                      onClick={() => setClanOpen((o) => (o === c.id ? null : c.id))}
-                      className={`shrink-0 whitespace-nowrap rounded px-1 py-0.5 ring-1 ${st ? "bg-gold/20 font-bold text-gold" : "text-dim"} ${
-                        clanOpen === c.id ? "ring-2 ring-ink" : st ? "ring-gold/60" : "ring-line"
-                      }`}
-                    >
-                      {c.icon} {c.name} {g.clanN[c.id]}
-                      {next ? `/${next}` : ""}
-                    </button>
-                  );
-                })
+                // (the clans with a step reached first, the highest step first; then the rest, the most rides first)
+                CLANS.filter((c) => g.clanN[c.id])
+                  .sort(
+                    (a, b) =>
+                      g.clanStep[b.id] - g.clanStep[a.id] ||
+                      (b.steps[g.clanStep[b.id] - 1] ?? 0) - (a.steps[g.clanStep[a.id] - 1] ?? 0) ||
+                      g.clanN[b.id] - g.clanN[a.id],
+                  )
+                  .map((c) => {
+                    const st = g.clanStep[c.id];
+                    const next = c.steps[st];
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => setClanOpen((o) => (o === c.id ? null : c.id))}
+                        className={`shrink-0 whitespace-nowrap rounded px-1 py-0.5 ring-1 ${st ? "bg-gold/20 font-bold text-gold" : "text-dim"} ${
+                          clanOpen === c.id ? "ring-2 ring-ink" : st ? "ring-gold/60" : "ring-line"
+                        }`}
+                      >
+                        {c.icon} {c.name} {g.clanN[c.id]}
+                        {next ? `/${next}` : ""}
+                      </button>
+                    );
+                  })
               ) : (
                 <button onClick={() => setClanOpen((o) => (o === "all" ? null : "all"))} className="text-dim">
                   🧩 Tộc hệ: chưa có (chạm để xem)
