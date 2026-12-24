@@ -2038,7 +2038,9 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
   ctx.fillStyle = "#e5e7eb";
   ctx.font = "11px sans-serif";
   ctx.fillText(
-    level.endless ? "Quái tới mãi, mỗi đợt một trâu hơn, cứ 10 đợt một trùm" : `Đội quân ${wavesOf(level)} đợt sắp kéo tới lều`,
+    level.endless
+      ? `Mỗi đợt một trâu hơn, cứ 10 đợt một trùm, đợt ${ENDLESS_END} trùm cuối`
+      : `Đội quân ${wavesOf(level)} đợt sắp kéo tới lều`,
     W / 2,
     42,
   );
@@ -2082,24 +2084,30 @@ function drawArmy(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement, level: L
     ctx.font = "bold 13px sans-serif";
     ctx.fillText(`⚠️ Trùm: ${FOES[boss].name}`, W / 2, H - 80);
   }
-  // the endless road: its four bosses, in turn
+  // the endless road: its bosses, in turn, then the phone (the last wave's)
   if (level.endless) {
     const by = H - 122;
-    ENDLESS_BOSSES.forEach((k, i) => {
-      const n = ENDLESS_BOSSES.length;
-      const x = W / 2 + (i - (n - 1) / 2) * ((W - 30) / n);
+    const all = [...ENDLESS_BOSSES, "phone" as const];
+    const n = ENDLESS_BOSSES.length;
+    all.forEach((k, i) => {
+      const x = W / 2 + (i - (all.length - 1) / 2) * ((W - 20) / all.length);
+      const last = k === "phone";
       ctx.save();
       ctx.translate(x, by);
-      ctx.scale(k === "kimanh" ? 1.2 : 0.62, k === "kimanh" ? 1.2 : 0.62); // (she is drawn small: a rider)
+      const sc = k === "kimanh" ? 1.1 : last ? 0.7 : 0.56; // (she is drawn small: a rider)
+      ctx.scale(sc, sc);
       drawBossAt(ctx, k, t, face);
       ctx.restore();
-      ctx.fillStyle = "#fecaca";
-      ctx.font = "bold 10px sans-serif";
+      ctx.fillStyle = last ? "#fde047" : "#fecaca";
+      ctx.font = "bold 9px sans-serif";
       ctx.fillText(FOES[k].name, x, by + 42);
       ctx.fillStyle = "#e5e7eb";
-      ctx.font = "9px sans-serif";
-      ctx.fillText(`đợt ${(i + 1) * 10}, ${(i + 1 + n) * 10}…`, x, by + 55);
+      ctx.font = "8px sans-serif";
+      ctx.fillText(last ? `đợt ${ENDLESS_END}` : `đợt ${(i + 1) * 10}…`, x, by + 54);
     });
+    ctx.fillStyle = "#e5e7eb";
+    ctx.font = "9px sans-serif";
+    ctx.fillText(`Trùm lặp lại mỗi ${n * 10} đợt`, W / 2, by - 40);
   }
 }
 
