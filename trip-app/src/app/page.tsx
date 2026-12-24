@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EntryGate from "@/components/EntryGate";
 import AddTourPeopleButton from "@/components/tours/AddTourPeopleButton";
 import ClaimTourButton from "@/components/tours/ClaimTourButton";
 import JoinTourButton from "@/components/tours/JoinTourButton";
@@ -25,6 +26,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <EntryGate />
       <PageHeader
         title="Chuyến đi"
         action={

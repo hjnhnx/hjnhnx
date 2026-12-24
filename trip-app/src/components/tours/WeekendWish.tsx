@@ -217,7 +217,6 @@ function WishList({
   if (groups.length === 0) {
     return <p className="py-2 text-center text-sm text-dim">Chưa có gợi ý nào. Hãy là người đầu tiên!</p>;
   }
-  const anyMine = groups.some((g) => g.people.some((p) => p.id === viewerId));
   return (
     <>
       <ul className={`divide-y divide-line overflow-y-auto overscroll-contain rounded-xl bg-surface/80 ring-1 ring-line ${className}`}>
@@ -253,7 +252,6 @@ function WishList({
           );
         })}
       </ul>
-      {anyMine && <p className="text-xs text-dim">Bấm “✓ Đã đồng ý” lần nữa để rút lại.</p>}
     </>
   );
 }

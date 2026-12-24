@@ -143,3 +143,8 @@ input::-webkit-date-and-time-value {
 .animate-spin-slow {
   animation: rod-spin 1.2s linear infinite;
 }
+
+/* The opening gate (EntryGate): hidden once chosen this session, or when the app was opened on another page. */
+html[data-entered] #entry-gate {
+  display: none;
+}

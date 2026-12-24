@@ -23,7 +23,7 @@ export default function SpotPicker({
   query: string; // searched when the sheet opens
   current: string; // the picked spot's name, "" if none
   title: string;
-  hint: string;
+  hint?: string;
   onPick: (spot: PickedSpot | null) => Promise<string | void> | string | void;
   className?: string;
   children: ReactNode;
@@ -67,7 +67,7 @@ export default function SpotPicker({
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={title} locked={pending}>
         <div className="space-y-3">
-          <p className="text-sm text-dim">{hint}</p>
+          {hint && <p className="text-sm text-dim">{hint}</p>}
           <div className="flex gap-2">
             <input
               value={q}

@@ -376,10 +376,7 @@ export default function AiPoster({ tourId, tour, bikes }: { tourId: string; tour
           <Button className="w-full" onClick={makeCover} disabled={!poster || !!busy}>
             {busy === "cover" ? "Đang tải lên…" : "🏷️ Đặt làm ảnh bìa tour"}
           </Button>
-          <p className="text-xs text-dim">
-            AI vẽ phần hình (không có tên ai được gửi đi); chữ do app tự viết nên luôn đúng chính tả. Không ưng thì bấm Vẽ lại. Trên iPhone:
-            Lưu ảnh → chọn &quot;Lưu hình ảnh&quot; (hoặc giữ tay lên ảnh).
-          </p>
+          <p className="text-xs text-dim">AI vẽ phần hình (không có tên ai được gửi đi); chữ do app tự viết nên luôn đúng chính tả.</p>
         </div>
       </Sheet>
     </>

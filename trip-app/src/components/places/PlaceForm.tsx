@@ -134,7 +134,7 @@ export default function PlaceForm({
           inputMode="url"
           defaultValue={defaults?.mapUrl}
           placeholder="https://maps.app.goo.gl/…"
-          hint="Không bắt buộc. Trong Google Maps: Chia sẻ → Sao chép đường liên kết."
+          hint="Không bắt buộc"
           onBlur={(e) => readLink(e.target.value)}
           onPaste={(e) => {
             const text = e.clipboardData.getData("text");
@@ -168,7 +168,6 @@ export default function PlaceForm({
             query={nameNow}
             current={pin ? pin.label || "vị trí hiện tại" : ""}
             title="📍 Vị trí trên bản đồ"
-            hint="Chọn đúng nơi đã ghé để ghim lên bản đồ những nơi đã đi."
             onPick={(spot) => setPin(spot)}
             className="shrink-0 font-semibold text-ember"
           >

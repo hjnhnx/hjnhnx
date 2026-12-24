@@ -2,6 +2,7 @@ import "server-only";
 import { isValidElement, type ReactNode } from "react";
 import { listExpenses, parseParticipants } from "@/lib/db/expenses";
 import { formatDateRange, formatVND, todayVN } from "@/lib/format";
+import { GAME_RULES_FOR_AI } from "@/lib/game-rules-ai";
 import { ADMIN, MEMBER, VISITOR, type Section } from "@/lib/guide-content";
 import { debtsByPayer } from "@/lib/settle";
 import { STATUS_LABEL, tourStatus } from "@/lib/tour-status";
@@ -47,7 +48,7 @@ const chunksOf = (sections: Section[]): Chunk[] =>
     }),
   );
 let cache: { member: Chunk[]; admin: Chunk[] } | null = null;
-const guide = () => (cache ??= { member: chunksOf([...VISITOR, ...MEMBER]), admin: chunksOf(ADMIN) });
+const guide = () => (cache ??= { member: chunksOf([...VISITOR, ...MEMBER, ...GAME_RULES_FOR_AI]), admin: chunksOf(ADMIN) });
 /** Words too common to tell bits of the guide apart (marks folded away). */
 const COMMON = new Set(
   "co cac cai cho chua cua da dang de di duoc gi hay khi khong la lam lai minh mot nao nay nhe nhu nhung no o ra roi sao se ta thi the toi tren trong va vao voi ban bao nhieu".split(

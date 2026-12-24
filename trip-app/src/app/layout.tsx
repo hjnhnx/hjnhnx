@@ -2,6 +2,7 @@ import AssistantChat from "@/components/AssistantChat";
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import BottomNav from "@/components/nav/BottomNav";
+import { ENTRY_SCRIPT } from "@/lib/entry-gate";
 import "./globals.css";
 
 const font = Be_Vietnam_Pro({
@@ -25,7 +26,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${font.variable} antialiased`}>
+    <html lang="vi" className={`${font.variable} antialiased`} suppressHydrationWarning>
+      <head>
+        {/* (before paint: the opening gate stays hidden when it isn't wanted) */}
+        <script dangerouslySetInnerHTML={{ __html: ENTRY_SCRIPT }} />
+      </head>
       <body className="min-h-dvh text-ink">
         <div className="mx-auto min-h-dvh max-w-md pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:border-x md:border-line">
           {children}

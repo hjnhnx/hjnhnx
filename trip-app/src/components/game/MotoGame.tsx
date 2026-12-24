@@ -4122,8 +4122,7 @@ export default function MotoGame({
         <details className="group rounded-2xl bg-surface p-3 ring-1 ring-line">
           <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
             📖 Cách chơi
-            <span className="text-xs font-normal text-ink/60 group-open:hidden">Bấm để xem ▾</span>
-            <span className="hidden text-xs font-normal text-ink/60 group-open:inline">Thu gọn ▴</span>
+            <span className="text-xs font-normal text-ink/60 group-open:rotate-180">▾</span>
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink/85">
             <li>Chạm để nhảy qua cọc, rào, lốp và ổ gà. Giữ lâu để nhảy cao hơn.</li>

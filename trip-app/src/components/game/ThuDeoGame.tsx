@@ -3752,12 +3752,12 @@ export default function ThuDeoGame({
             <li>
               Quái đi theo đường đèo tới lều ⛺. Quái vừa đổ đèo được miễn nhiễm sát thương 1 giây (vòng khiên xanh). Lọt 1 con mất 1 máu
               lều (trùm thì nhiều hơn). Lều có {TENT_HP} máu; còn từ 18 máu: ⭐⭐⭐, từ 10 máu: ⭐⭐. Màn 1 có 10 đợt, mỗi màn sau thêm 1
-              đợt (màn 20 có 29 đợt), trùm ra ở đợt cuối. Dọn sạch một đợt thì được nghỉ 5 giây (bấm ⏩ Vào luôn để bỏ qua).
+              đợt (màn 20 có 29 đợt), trùm ra ở đợt cuối. Dọn sạch một đợt thì được nghỉ 5 giây.
             </li>
             <li>
               <b>🛒 Chợ</b>: mọi xe đều mua ở chợ. Mỗi màn bắt đầu với {SHOP.start}⛽, chợ cấp 1 và 1 Xe lăn miễn phí. Chợ có {SHOP.cards}{" "}
-              thẻ (chạm để mua 1 chiếc, bấm giữ để mua hết các thẻ cùng loại), roll {SHOP.roll}⛽, 70% có 1 thẻ đắt gấp đôi (nhãn đỏ ×2). Xe
-              chia 5 bậc giá 1–5⛽ (xem mục {ALL_LVLS} xe ở chợ bên dưới); chạm vào xe để xem đúng tầm bắn và kỹ năng của nó.
+              thẻ (bấm giữ để mua hết các thẻ cùng loại), roll {SHOP.roll}⛽, 70% có 1 thẻ đắt gấp đôi (nhãn đỏ ×2). Xe chia 5 bậc giá 1–5⛽
+              (xem mục {ALL_LVLS} xe ở chợ bên dưới).
             </li>
             <li>
               Mua đủ 3 chiếc giống nhau là tự lên 1 sao (cả xe đang trên bãi), tối đa ★3 = 9 chiếc (thẻ sắp lên ★2 có nền vàng nhạt, chiếc
@@ -3773,8 +3773,7 @@ export default function ThuDeoGame({
               9). Xăng có khi qua đợt (6⛽, tăng dần tới 15⛽, cộng lãi mỗi {SHOP.interestPer}⛽ đang giữ thêm 1⛽, tối đa{" "}
               {SHOP.interestMax}⛽), hạ trùm (+
               {SHOP.boss}⛽), can xăng 🛢️ (+{SHOP.can}
-              ⛽, chạm để nhặt); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). Kéo xe vào ô trống để dời chỗ, vào xe
-              khác để đổi chỗ, vào 🗑️ để bán. Bấm 📊 để xem sát thương từng xe trong đợt (kèm % trên tổng).
+              ⛽); bán xe hoàn đủ tiền. Hàng chờ {SHOP.bench} ô (xe ở đó không đánh). 📊: sát thương từng xe trong đợt.
             </li>
             <li>
               Lần đầu hạ mỗi trùm (đã đăng nhập) được thưởng bá khí, dùng ở cửa hàng Bốc Đầu: Mèo {BOSS_REWARD.cat?.toLocaleString("vi-VN")}

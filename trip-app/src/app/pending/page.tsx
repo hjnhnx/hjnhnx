@@ -40,7 +40,7 @@ export default async function PendingPage() {
       <PageHeader title="Chờ duyệt" />
       <div className="space-y-5 p-4">
         {myJoins.length > 0 && (
-          <Group title={`Chờ xác nhận tham gia (${myJoins.length})`} hint="Các tour bạn đã bấm “Xin tham gia” hoặc “Điểm danh”.">
+          <Group title={`Chờ xác nhận tham gia (${myJoins.length})`}>
             {myJoins.map(({ r, t }) => (
               <MyJoinRequest
                 key={r.id}
@@ -65,7 +65,7 @@ export default async function PendingPage() {
         ) : (
           <>
             {rejected.length > 0 && (
-              <Group title={`Bị từ chối (${rejected.length})`} hint="Sửa lại để gửi duyệt lại, hoặc xoá nếu không cần nữa." danger>
+              <Group title={`Bị từ chối (${rejected.length})`} danger>
                 {rejected.map((e) => (
                   <ExpenseItem key={e.id} e={e} back="pending" />
                 ))}
@@ -85,12 +85,12 @@ export default async function PendingPage() {
   );
 }
 
-function Group({ title, hint, danger, children }: { title: string; hint: string; danger?: boolean; children: React.ReactNode }) {
+function Group({ title, hint, danger, children }: { title: string; hint?: string; danger?: boolean; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
       <div className="px-1">
         <h2 className={`font-semibold ${danger ? "text-danger" : "text-gold"}`}>{title}</h2>
-        <p className="text-xs text-dim">{hint}</p>
+        {hint && <p className="text-xs text-dim">{hint}</p>}
       </div>
       <ul className="space-y-3">{children}</ul>
     </section>

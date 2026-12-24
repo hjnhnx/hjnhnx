@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Avatar from "@/components/Avatar";
 import BackLink from "@/components/BackLink";
 import GameHub from "@/components/game/GameHub";
+import GameTabs from "@/components/game/GameTabs";
 import SoloGameCards from "@/components/game/SoloGameCards";
 import { Alert, PageHeader } from "@/components/ui";
 import Link from "next/link";
@@ -14,21 +15,30 @@ import { gameConfigured, signGameToken } from "@/lib/game-token";
 export const metadata: Metadata = { title: "Trò chơi" };
 
 export default async function GamePage() {
-  // without a login: the solo games only (the room games need to know who's who)
+  // without a login: the solo games, and Online asks to log in (the room games need to know who's who)
   if (!(await getCurrentUser())) {
     return (
       <>
         <PageHeader title="🎮 Trò chơi" back={<BackLink href="/" />} />
-        <div className="space-y-4 p-4">
-          <SoloGameCards />
-          <Link href="/login?next=%2Fgame" className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line active:bg-raised">
-            <span className="text-4xl">🔑</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-lg font-bold">Chơi cùng nhóm</p>
-              <p className="text-sm text-dim">Đăng nhập để vào phòng Chuyền lốp, Ma sói và lên bảng xếp hạng.</p>
-            </div>
-            <span className="text-xl text-ember">›</span>
-          </Link>
+        <div className="p-4">
+          <Suspense>
+            <GameTabs
+              offline={<SoloGameCards />}
+              online={
+                <Link
+                  href="/login?next=%2Fgame%3Ftab%3Donline"
+                  className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line active:bg-raised"
+                >
+                  <span className="text-4xl">🔑</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-lg font-bold">Chơi cùng nhóm</p>
+                    <p className="text-sm text-dim">Đăng nhập để vào phòng Chuyền lốp, Ma sói và lên bảng xếp hạng.</p>
+                  </div>
+                  <span className="text-xl text-ember">›</span>
+                </Link>
+              }
+            />
+          </Suspense>
         </div>
       </>
     );
@@ -39,7 +49,9 @@ export default async function GamePage() {
       <>
         <PageHeader title="🎮 Trò chơi" back={<BackLink href="/" />} />
         <div className="p-4">
-          <Alert kind="info">Máy chủ game chưa được cài đặt.</Alert>
+          <Suspense>
+            <GameTabs offline={<SoloGameCards />} online={<Alert kind="info">Máy chủ game chưa được cài đặt.</Alert>} />
+          </Suspense>
         </div>
       </>
     );

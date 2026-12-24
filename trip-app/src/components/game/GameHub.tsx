@@ -9,6 +9,8 @@ import TyreGame, { TyreRules } from "./TyreGame";
 import { useGameRoom, type GameId, type GameProps } from "./useGameRoom";
 import WerewolfGame, { WerewolfRules } from "./WerewolfGame";
 import SoloGameCards from "./SoloGameCards";
+import GameIcon from "./GameIcon";
+import GameTabs from "./GameTabs";
 
 export const GAMES: Record<GameId, { icon: string; name: string; players: string; pitch: string; rules: ReactNode }> = {
   tyre: {
@@ -94,7 +96,7 @@ export default function GameHub({
   const leave = () => {
     game.leave();
     setError(null);
-    router.replace(path, { scroll: false });
+    router.replace(`${path}?tab=online`, { scroll: false });
   };
   const share = async () => {
     if (!room) return;
@@ -115,80 +117,69 @@ export default function GameHub({
   if (!room) {
     // games played alone, on the phone: they don't wait for the game server
     const solo = <SoloGameCards />;
-    if (fatal) {
-      return (
-        <div className="space-y-4">
-          {solo}
-          <Alert>{fatal}</Alert>
+    let online: ReactNode;
+    if (fatal) online = <Alert>{fatal}</Alert>;
+    else if (status !== "online")
+      online = (
+        <div className="space-y-3 rounded-2xl bg-surface p-6 text-center ring-1 ring-line">
+          <p className="animate-bounce text-5xl">{status === "waking" ? "😴" : "🎮"}</p>
+          <p className="font-semibold">{status === "waking" ? "Máy chủ đang ngủ say vì chưa có ai chơi" : "Đang kết nối…"}</p>
+          {status === "waking" && <p className="text-sm text-dim">Chờ đánh thức máy chủ trong giây lát nhé…</p>}
         </div>
       );
-    }
-    if (status !== "online") {
-      return (
-        <div className="space-y-4">
-          {solo}
-          <div className="space-y-3 rounded-2xl bg-surface p-6 text-center ring-1 ring-line">
-            <p className="animate-bounce text-5xl">{status === "waking" ? "😴" : "🎮"}</p>
-            <p className="font-semibold">{status === "waking" ? "Máy chủ đang ngủ say vì chưa có ai chơi" : "Đang kết nối…"}</p>
-            {status === "waking" && <p className="text-sm text-dim">Chờ đánh thức máy chủ trong giây lát nhé…</p>}
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="space-y-4">
-        {/* kept in view while scrolling down the games (just under the page's header) */}
-        <div className="sticky top-[4.25rem] z-[9] space-y-2 rounded-2xl bg-surface p-4 shadow-lg shadow-black/40 ring-1 ring-line">
-          <p className="text-sm font-semibold">Vào phòng của bạn bè</p>
-          <div className="flex gap-2">
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
-              onKeyDown={(e) => e.key === "Enter" && code.length === 4 && join()}
-              inputMode="numeric"
-              placeholder="Mã phòng 4 số"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2.5 text-center text-lg tracking-[0.4em] outline-none placeholder:text-base placeholder:tracking-normal focus:border-ember"
-            />
-            <Button variant="secondary" disabled={code.length !== 4} onClick={join}>
-              Vào
-            </Button>
-          </div>
-        </div>
-        {solo}
-        {(Object.keys(GAMES) as GameId[]).map((id) => {
-          const g = GAMES[id];
-          return (
-            <div key={id} className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
-              <div className="flex items-start gap-3">
-                <span className="text-4xl">{g.icon}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-lg font-bold">
-                    {g.name} <span className="text-sm font-normal text-dim">· {g.players}</span>
-                  </p>
-                  <p className="text-sm text-dim">{g.pitch}</p>
-                </div>
-              </div>
-              <Button className="w-full" onClick={() => create(id)}>
-                Tạo phòng {g.name}
+    else
+      online = (
+        <>
+          <div className="space-y-2 rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <p className="text-sm font-semibold">Vào phòng của bạn bè</p>
+            <div className="flex gap-2">
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                onKeyDown={(e) => e.key === "Enter" && code.length === 4 && join()}
+                inputMode="numeric"
+                placeholder="Mã phòng 4 số"
+                className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2.5 text-center text-lg tracking-[0.4em] outline-none placeholder:text-base placeholder:tracking-normal focus:border-ember"
+              />
+              <Button variant="secondary" disabled={code.length !== 4} onClick={join}>
+                Vào
               </Button>
-              <details className="text-sm">
-                <summary className="cursor-pointer text-dim">Luật chơi</summary>
-                <div className="pt-2">{g.rules}</div>
-              </details>
             </div>
-          );
-        })}
-        {error && <Alert>{error}</Alert>}
-      </div>
-    );
+          </div>
+          {(Object.keys(GAMES) as GameId[]).map((id) => {
+            const g = GAMES[id];
+            return (
+              <div key={id} className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+                <div className="flex items-start gap-3">
+                  <GameIcon id={id} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-lg font-bold">
+                      {g.name} <span className="text-sm font-normal text-dim">· {g.players}</span>
+                    </p>
+                    <p className="text-sm text-dim">{g.pitch}</p>
+                  </div>
+                </div>
+                <Button className="w-full" onClick={() => create(id)}>
+                  Tạo phòng {g.name}
+                </Button>
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-dim">Luật chơi</summary>
+                  <div className="pt-2">{g.rules}</div>
+                </details>
+              </div>
+            );
+          })}
+          {error && <Alert>{error}</Alert>}
+        </>
+      );
+    return <GameTabs offline={solo} online={online} />;
   }
 
-  const g = GAMES[room.game];
   const props: GameProps = { room, me, game, setError };
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 rounded-2xl bg-surface px-3 py-2 ring-1 ring-line">
-        <span className="text-xl">{g.icon}</span>
+        <GameIcon id={room.game} size={28} />
         <span className="text-sm text-dim">Phòng</span>
         <span className="text-xl font-black tracking-widest text-gold">{room.code}</span>
         {status !== "online" && <span className="text-xs text-danger">mất kết nối…</span>}

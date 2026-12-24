@@ -151,9 +151,7 @@ export default function MomentComposer({
         {items.length}/{MAX_MOMENT_IMAGES} ảnh · ít nhất 1 ảnh
       </p>
       {notice && <p className="text-sm text-gold">{notice}</p>}
-      {failed > 0 && (
-        <p className="text-sm text-danger">{failed} ảnh tải lên bị lỗi. Bấm × để bỏ ảnh đó (có thể chọn lại) rồi mới đăng được.</p>
-      )}
+      {failed > 0 && <p className="text-sm text-danger">{failed} ảnh tải lên bị lỗi: bỏ ảnh đó rồi mới đăng được.</p>}
       <input
         ref={input}
         type="file"
