@@ -3730,15 +3730,15 @@ export default function ThuDeoGame({
         <button
           disabled={!unlocked(SHOP_LEVEL.n) || !thumbUrls.length}
           onClick={() => open(SHOP_LEVEL.n)}
-          className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-gold/40 disabled:opacity-55 disabled:ring-line"
+          className="flex w-full items-center gap-3 rounded-2xl bg-gradient-to-br from-ember to-ember-deep p-3 text-left shadow-lg shadow-ember/30 ring-1 ring-white/15 active:scale-[0.99] disabled:from-surface disabled:to-surface disabled:opacity-55 disabled:shadow-none disabled:ring-line"
         >
           <span className="relative text-3xl">
             {unlocked(SHOP_LEVEL.n) ? "🛒" : "🔒"}
             <Faces people={at(SHOP_LEVEL.n)} />
           </span>
           <span className="flex-1">
-            <span className="block text-sm font-bold text-gold">♾️ Đèo vô tận: Chợ xe</span>
-            <span className="block text-xs text-dim">
+            <span className="block text-sm font-bold text-white">♾️ Đèo vô tận: Chợ xe</span>
+            <span className="block text-xs text-white/80">
               {unlocked(SHOP_LEVEL.n)
                 ? `Mua xe ở chợ, 3 chiếc giống nhau lên 1 sao. Lều 1 máu, hạ quái tính điểm. Kỷ lục: ${progress.killsCho ? `${progress.killsCho.toLocaleString("vi-VN")} điểm` : "chưa có"}`
                 : "Mở sau khi qua màn 20"}
