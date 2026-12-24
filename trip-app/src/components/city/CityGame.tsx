@@ -3,6 +3,8 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { holdMusic } from "@/lib/bg-music";
 import { Phone } from "./Phone";
+import { BuildingPanel } from "./BuildingPanel";
+import { TIRELESS_MS } from "@/lib/city/shops";
 import { Still } from "./merge";
 import { Crowd } from "./crowd";
 import { DEBUG, PHONE, Q, setQuality } from "@/lib/city/quality";
@@ -22,6 +24,7 @@ import {
   BLOCK,
   BOUNDS,
   BUILDINGS,
+  type BuildingId,
   COASTER,
   FAIR,
   FAIR_PATHS,
@@ -238,7 +241,7 @@ function Player({
   /** they stood up by moving or jumping */
   onStand: () => void;
   /** breath for running (0–1), and whether it ran out (then resting till some is back) */
-  stamina: MutableRefObject<{ v: number; out: boolean }>;
+  stamina: MutableRefObject<{ v: number; out: boolean; free?: number }>;
   /** the run button turned itself off (the stick let go, or out of breath) */
   onRun: (on: boolean) => void;
 }) {
@@ -317,7 +320,8 @@ function Player({
     if (stamina.current.out && stamina.current.v >= RUN_AGAIN) stamina.current.out = false;
     const running = moving && (input.current.run || input.current.runBtn) && !stamina.current.out;
     const st0 = stamina.current;
-    if (running) {
+    // (a coffee: running doesn't tire for a while)
+    if (running && !(st0.free && st0.free > performance.now())) {
       st0.v = Math.max(0, st0.v - dt / RUN_FOR);
       if (st0.v === 0) {
         st0.out = true;
@@ -1091,7 +1095,7 @@ function MiniMap({
 }
 
 /** The breath bar beside the run button: shown while not full (red once run out, till it's back enough). */
-function Breath({ stamina }: { stamina: MutableRefObject<{ v: number; out: boolean }> }) {
+function Breath({ stamina }: { stamina: MutableRefObject<{ v: number; out: boolean; free?: number }> }) {
   const box = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1277,7 +1281,7 @@ export default function CityGame({
   const [locked, setLocked] = useState(false);
   const [mouseKind] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches);
   const input = useRef<Input>({ x: 0, y: 0, run: false, runBtn: false, jump: false });
-  const stamina = useRef({ v: 1, out: false });
+  const stamina = useRef<{ v: number; out: boolean; free?: number }>({ v: 1, out: false });
   const [running, setRunning] = useState(false);
   const [phone, setPhone] = useState(false);
   const sky = useRef<Sky>({ night: 0 });
@@ -1348,6 +1352,8 @@ export default function CityGame({
   const view = useRef<View>({ faded: new Set(), version: 0 });
   const [near, setNear] = useState<Talk | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
+  // inside a building (its panel open)
+  const [inside, setInside] = useState<BuildingId | null>(null);
   const now = useCallback(() => fixedHour ?? hourNow(), [fixedHour]);
   const [clock, setClock] = useState(() => clockText(now()));
   const [started, setStarted] = useState(false);
@@ -1470,7 +1476,7 @@ export default function CityGame({
     if (!(await enterFull())) setFsHelp(true);
   };
 
-  const busy = !started || phone || dressing || building || chatOpen || stage !== null || talk !== null;
+  const busy = !started || phone || dressing || building || chatOpen || inside !== null || stage !== null || talk !== null;
   /** A click on the game itself (not a button, the map, a field or the phone): the mouse is held, to look round with. */
   const lockMouse = (e: React.MouseEvent) => {
     if (!mouseKind || e.button !== 0 || busy || document.pointerLockElement) return;
@@ -1865,13 +1871,39 @@ export default function CityGame({
         </button>
       )}
       {near && !talk && (
-        <button
-          type="button"
-          onClick={() => setTalk(near)}
-          className="absolute bottom-9 right-[calc(max(1.5rem,env(safe-area-inset-right))+88px)] rounded-full bg-ember px-5 py-3 text-base font-bold shadow-lg shadow-black/40 active:scale-95"
-        >
-          💬 {near.npc}
-        </button>
+        <div className="absolute bottom-9 right-[calc(max(1.5rem,env(safe-area-inset-right))+88px)] flex gap-2">
+          {/* at a building's door: go in (its own panel) */}
+          {near.id in BUILDINGS && (
+            <button
+              type="button"
+              onClick={() => setInside(near.id as BuildingId)}
+              className="rounded-full bg-sky-600 px-5 py-3 text-base font-bold shadow-lg shadow-black/40 active:scale-95"
+            >
+              🚪 Vào
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setTalk(near)}
+            className="rounded-full bg-ember px-5 py-3 text-base font-bold shadow-lg shadow-black/40 active:scale-95"
+          >
+            💬 {near.npc}
+          </button>
+        </div>
+      )}
+      {inside && (
+        <BuildingPanel
+          id={inside}
+          guest={guest}
+          owners={plotOwners}
+          homes={myHomes}
+          mine={guest ? null : myPlot || null}
+          close={() => setInside(null)}
+          onEffect={(e) => {
+            if (e === "refill") stamina.current = { ...stamina.current, v: 1, out: false };
+            if (e === "tireless") stamina.current = { ...stamina.current, v: 1, out: false, free: performance.now() + TIRELESS_MS };
+          }}
+        />
       )}
       {talk && (
         <div className="absolute bottom-4 left-1/2 w-[min(92vw,30rem)] -translate-x-1/2 space-y-2 rounded-2xl bg-black/75 p-4 ring-1 ring-white/15 backdrop-blur">

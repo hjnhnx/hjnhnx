@@ -9,7 +9,11 @@ import { findUserById, listUsers, type UserRow } from "./users";
 // of the plot that is theirs for good (drawn at random on the first visit), `home`, what they built on it. The rides, the
 // quests come later.
 
-type Stored = { look?: CityLook; plot?: number; home?: Home };
+/** A line in their town wallet's history: when (ms), how much (bá khí, − spent), what for. */
+export type CityLogEntry = { t: number; d: number; r: string };
+const LOG_MAX = 40;
+
+type Stored = { look?: CityLook; plot?: number; home?: Home; log?: CityLogEntry[] };
 
 const PLOTS = WORLD.plots.length;
 const isPlot = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= PLOTS;
@@ -23,6 +27,13 @@ const read = (raw: string | undefined): Stored => {
     if (isPlot(v?.plot)) out.plot = v.plot;
     const home = parseHome(v?.home);
     if (home) out.home = home;
+    if (Array.isArray(v?.log))
+      out.log = v.log
+        .filter((e: unknown): e is CityLogEntry => {
+          const x = e as CityLogEntry;
+          return !!x && Number.isFinite(x.t) && Number.isFinite(x.d) && typeof x.r === "string";
+        })
+        .slice(-LOG_MAX);
     return out;
   } catch {
     return {};
@@ -110,4 +121,20 @@ export async function buildCityHome(userId: string, home: Home): Promise<{ ok: t
     return { city: JSON.stringify({ ...now, home }) };
   });
   return plot ? { ok: true, plot } : { error: "Bạn chưa có ô đất" };
+}
+
+/** Add a line to their town wallet's history (the last LOG_MAX kept). */
+export async function addCityLog(userId: string, d: number, r: string) {
+  const u = await findUserById(userId);
+  if (!u) return;
+  await updateRowWith("Users", u, (live) => {
+    const now = read(live.city);
+    const log = [...(now.log ?? []), { t: Date.now(), d, r: r.slice(0, 60) }].slice(-LOG_MAX);
+    return { city: JSON.stringify({ ...now, log }) };
+  });
+}
+
+/** Their town wallet's history, newest first. */
+export function cityLogOf(row: Pick<UserRow, "city"> | null | undefined): CityLogEntry[] {
+  return [...(read(row?.city).log ?? [])].reverse();
 }
