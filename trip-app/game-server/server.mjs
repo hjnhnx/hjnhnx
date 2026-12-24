@@ -17,6 +17,7 @@ import { jwtVerify } from "jose";
 import tyre from "./games/tyre.mjs";
 import werewolf from "./games/werewolf.mjs";
 import duel from "./games/duel.mjs";
+import { attachCity } from "./city.mjs";
 
 const GAMES = Object.fromEntries([tyre, werewolf, duel].map((g) => [g.id, g]));
 
@@ -143,6 +144,8 @@ const http = createServer((req, res) => {
 });
 
 const io = new Server(http, { cors: { origin: ORIGINS.length ? ORIGINS : true } });
+// Ride or Die City: who is in town, where (its own namespace, see city.mjs)
+attachCity(io, key);
 
 io.use(async (socket, next) => {
   try {

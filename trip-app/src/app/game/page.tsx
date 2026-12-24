@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Avatar from "@/components/Avatar";
 import BackLink from "@/components/BackLink";
-import GameHub from "@/components/game/GameHub";
+import GameHub, { CityCard } from "@/components/game/GameHub";
 import GameTabs from "@/components/game/GameTabs";
 import SoloGameCards from "@/components/game/SoloGameCards";
 import { Alert, PageHeader } from "@/components/ui";
@@ -25,17 +25,22 @@ export default async function GamePage() {
             <GameTabs
               offline={<SoloGameCards />}
               online={
-                <Link
-                  href="/login?next=%2Fgame%3Ftab%3Donline"
-                  className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line active:bg-raised"
-                >
-                  <span className="text-4xl">🔑</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-lg font-bold">Chơi cùng nhóm</p>
-                    <p className="text-sm text-dim">Đăng nhập để vào phòng Chuyền lốp, Ma sói và lên bảng xếp hạng.</p>
-                  </div>
-                  <span className="text-xl text-ember">›</span>
-                </Link>
+                <div className="space-y-3">
+                  <CityCard />
+                  <Link
+                    href="/login?next=%2Fgame%3Ftab%3Donline"
+                    className="flex items-center gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line active:bg-raised"
+                  >
+                    <span className="text-4xl">🔑</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-lg font-bold">Chơi cùng nhóm</p>
+                      <p className="text-sm text-dim">
+                        Đăng nhập để có nhân vật, ô đất riêng ở City, vào phòng Chuyền lốp, Ma sói và lên bảng xếp hạng.
+                      </p>
+                    </div>
+                    <span className="text-xl text-ember">›</span>
+                  </Link>
+                </div>
               }
             />
           </Suspense>
@@ -50,7 +55,15 @@ export default async function GamePage() {
         <PageHeader title="🎮 Trò chơi" back={<BackLink href="/" />} />
         <div className="p-4">
           <Suspense>
-            <GameTabs offline={<SoloGameCards />} online={<Alert kind="info">Máy chủ game chưa được cài đặt.</Alert>} />
+            <GameTabs
+              offline={<SoloGameCards />}
+              online={
+                <div className="space-y-3">
+                  <CityCard />
+                  <Alert kind="info">Máy chủ game chưa được cài đặt.</Alert>
+                </div>
+              }
+            />
           </Suspense>
         </div>
       </>

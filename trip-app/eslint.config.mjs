@@ -5,6 +5,12 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Ride or Die City (three.js): each frame moves things by writing to refs and three.js objects, outside React's
+  // render, as react-three-fiber is meant to be used; React's immutability rules don't fit that loop.
+  {
+    files: ["src/components/city/**"],
+    rules: { "react-hooks/immutability": "off", "react-hooks/use-memo": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

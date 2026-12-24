@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // `next dev` opened from a phone on the same Wi‑Fi (by this Mac's address): let it load the dev scripts (dev only).
+  allowedDevOrigins: ["192.168.1.20"],
   async headers() {
     return [
       {

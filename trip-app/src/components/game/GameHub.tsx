@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button } from "@/components/ui";
+import Link from "next/link";
 import { holdMusic } from "@/lib/bg-music";
 import DuelGame, { DuelRules } from "./DuelGame";
 import TyreGame, { TyreRules } from "./TyreGame";
@@ -172,7 +173,17 @@ export default function GameHub({
           {error && <Alert>{error}</Alert>}
         </>
       );
-    return <GameTabs offline={solo} online={online} />;
+    return (
+      <GameTabs
+        offline={solo}
+        online={
+          <>
+            <CityCard />
+            {online}
+          </>
+        }
+      />
+    );
   }
 
   const props: GameProps = { room, me, game, setError };
@@ -198,5 +209,22 @@ export default function GameHub({
       {room.game === "tyre" && tyreBoards && <div className="space-y-6 pt-2">{tyreBoards}</div>}
       {room.game === "duel" && room.state !== "playing" && duelBoards && <div className="space-y-6 pt-2">{duelBoards}</div>}
     </div>
+  );
+}
+
+/** Ride or Die City: always open (no room, no code), on the Online tab. */
+export function CityCard() {
+  return (
+    <Link
+      href="/game/city"
+      className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-ember to-ember-deep p-4 shadow-lg shadow-ember/25 ring-1 ring-white/15 active:scale-[0.99]"
+    >
+      <span className="text-4xl">🏙️</span>
+      <div className="min-w-0 flex-1">
+        <p className="text-lg font-bold text-white">Ride or Die City</p>
+        <p className="text-sm text-white/80">Thành phố 3D của cả nhóm, luôn mở. Xoay ngang điện thoại để chơi.</p>
+      </div>
+      <span className="text-xl text-white">›</span>
+    </Link>
   );
 }
