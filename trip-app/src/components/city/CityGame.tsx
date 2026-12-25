@@ -509,9 +509,13 @@ function Player({
         seat.current = null;
         onStand();
       }
+      // (not the step off the seat after it, below: that would put them back by it)
+      wasSeated.current = null;
       pos.set(tp.x, 0, tp.z);
       eye.copy(pos);
       heading.current = tp.h;
+      // (out of a car on the way, where one's not drawn: seen again)
+      g.current!.visible = true;
     }
     // up high (the tower's deck, the balloon's basket): held there, the camera far back and the fog pushed out to see the
     // whole town; the balloon down again: out beside it
@@ -1812,7 +1816,7 @@ function ZoomSlider({ value, onChange }: { value: number; onChange: (v: number) 
   return (
     <div
       data-nolock
-      className="pointer-events-auto absolute right-[calc(max(1.5rem,env(safe-area-inset-right))+74px)] top-[4.4rem] flex flex-col items-center gap-1"
+      className="pointer-events-auto absolute right-[calc(max(1.5rem,env(safe-area-inset-right))+94px)] top-[4.4rem] flex flex-col items-center gap-1"
     >
       <span className="text-[11px] font-bold text-white/80 drop-shadow">🔍</span>
       <div
@@ -1831,11 +1835,13 @@ function ZoomSlider({ value, onChange }: { value: number; onChange: (v: number) 
         onPointerMove={(e) => {
           if (e.buttons || e.pointerType === "touch") if ((e.target as HTMLElement).hasPointerCapture(e.pointerId)) at(e);
         }}
-        className="relative h-28 w-7 touch-none rounded-full bg-black/40 ring-1 ring-white/30"
+        className="relative h-28 w-7 touch-none"
       >
-        <div className="pointer-events-none absolute inset-x-[11px] bottom-2 top-2 rounded-full bg-white/25" />
+        {/* (drawn half as wide as it's touched: the bar 14 px, the finger's room 28) */}
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 w-3.5 -translate-x-1/2 rounded-full bg-black/40 ring-1 ring-white/30" />
+        <div className="pointer-events-none absolute bottom-2 left-1/2 top-2 w-1 -translate-x-1/2 rounded-full bg-white/25" />
         <div
-          className="pointer-events-none absolute left-1/2 h-5 w-5 -translate-x-1/2 translate-y-1/2 rounded-full bg-white shadow ring-2 ring-sky-400"
+          className="pointer-events-none absolute left-1/2 h-3.5 w-3.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-white shadow ring-2 ring-sky-400"
           style={{ bottom: `calc(${value * 100}% * 0.86 + 7%)` }}
         />
       </div>
@@ -2465,6 +2471,8 @@ export default function CityGame({
     teleportTo.current = spot;
   };
   const goTeleport = async (spot: { x: number; z: number; h: number }, force = false) => {
+    // (on a funfair ride: off it first)
+    if (fairRef.current) return say("🎡 Đang chơi trò: bấm Xuống rồi mới teleport được nhé");
     if (!TELEPORT_LIMIT) {
       jumpTo(spot);
       return;
