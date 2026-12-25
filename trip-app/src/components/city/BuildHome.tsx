@@ -5,6 +5,7 @@ import { buildHome } from "@/app/actions/city";
 import {
   BUILD_COST,
   costOf,
+  homeChanged,
   EDIT_COST,
   HOME_DOORS_PAINT,
   HOME_KINDS,
@@ -62,8 +63,9 @@ export function BuildHome({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const cost = costOf(now, { kind, sign: sign.trim(), wall, roof, door });
+  const changed = homeChanged(now, { kind, sign: sign.trim(), wall, roof, door });
   const save = async () => {
-    if (cost === 0) return cancel();
+    if (!changed) return cancel();
     const h: Home = { kind, sign: sign.trim(), wall, roof, door };
     if (!h.sign) return setError("Hãy ghi tên trên biển nhà");
     setBusy(true);
@@ -128,7 +130,11 @@ export function BuildHome({
             disabled={busy}
             className="flex-1 rounded-full bg-ember px-4 py-2 text-sm font-bold active:scale-95 disabled:opacity-60"
           >
-            {busy ? "Đang xây…" : cost === 0 ? "Không có gì thay đổi" : `${now?.kind === kind ? "Sửa nhà" : "Xây"} · ${cost} ${BK}`}
+            {busy
+              ? "Đang xây…"
+              : !changed
+                ? "Không có gì thay đổi"
+                : `${now?.kind === kind ? "Sửa nhà" : "Xây"} · ${cost ? `${cost} ${BK}` : "Miễn phí"}`}
           </button>
         </div>
       </div>

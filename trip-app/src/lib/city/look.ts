@@ -2,18 +2,35 @@
 // account (Users.city, JSON). Pure: shared by the page, the game and the server's check.
 
 export type Gender = "m" | "f";
+/** The faces one can wear (drawn in a few strokes on the head's front). */
+export const FACES = [
+  { id: "plain", name: "Bình thường", emoji: "😐" },
+  { id: "smile", name: "Cười", emoji: "😄" },
+  { id: "cool", name: "Ngầu", emoji: "😎" },
+  { id: "sleepy", name: "Buồn ngủ", emoji: "😴" },
+  { id: "angry", name: "Tức giận", emoji: "😡" },
+  { id: "crazy", name: "Lầy", emoji: "🤪" },
+  { id: "smirk", name: "Đểu", emoji: "😏" },
+  { id: "cry", name: "Khóc", emoji: "😭" },
+] as const;
+export type FaceId = (typeof FACES)[number]["id"];
+const FACE_IDS = FACES.map((f) => f.id);
 export type CityLook = {
   g: Gender;
   /** the top: long-sleeved, or (a woman's) a crop top */
   top: "long" | "crop";
   /** below: trousers, or (a woman's) a long skirt or a short one */
   bottom: "trousers" | "skirt" | "miniskirt";
-  /** a man's hair is short; a woman's long or in two braids */
-  hairdo: "short" | "long" | "braids";
+  /** a man's hair is short, or he's bald; a woman's long or in two braids */
+  hairdo: "short" | "bald" | "long" | "braids";
   shirt: string;
   pants: string;
   hair: string;
   skin: string;
+  /** the face (none picked yet: plain) */
+  face?: FaceId;
+  /** (in town only, never kept with the look: the title worn over the name) */
+  title?: string;
 };
 
 /** A change of clothes, after the first pick (free): bá khí. */
@@ -39,16 +56,18 @@ export function parseLook(raw: unknown): CityLook | null {
   const g = one(v.g, ["m", "f"] as const);
   const top = one(v.top, ["long", "crop"] as const);
   const bottom = one(v.bottom, ["trousers", "skirt", "miniskirt"] as const);
-  const hairdo = one(v.hairdo, ["short", "long", "braids"] as const);
+  const hairdo = one(v.hairdo, ["short", "bald", "long", "braids"] as const);
   const shirt = one(v.shirt, SHIRTS);
   const pants = one(v.pants, PANTS);
   const hair = one(v.hair, HAIRS);
   const skin = one(v.skin, SKINS);
   if (!g || !top || !bottom || !hairdo || !shirt || !pants || !hair || !skin) return null;
-  // (a man: long sleeves, trousers, short hair; a woman: long or braided hair)
-  if (g === "m" && (top !== "long" || bottom !== "trousers" || hairdo !== "short")) return null;
-  if (g === "f" && hairdo === "short") return null;
-  return { g, top, bottom, hairdo, shirt, pants, hair, skin };
+  // (a man: long sleeves, trousers, short hair or none; a woman: long or braided hair)
+  if (g === "m" && (top !== "long" || bottom !== "trousers" || (hairdo !== "short" && hairdo !== "bald"))) return null;
+  if (g === "f" && (hairdo === "short" || hairdo === "bald")) return null;
+  // (the face: one of the list, else none (plain))
+  const face = one(v.face, FACE_IDS);
+  return { g, top, bottom, hairdo, shirt, pants, hair, skin, ...(face ? { face } : {}) };
 }
 
 function safeJson(s: string): unknown {

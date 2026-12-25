@@ -30,7 +30,10 @@ type Props = {
   me: string | null;
   gameUrl: string | null;
   token: string | null;
+  /** the race track's leaderboard */
+  board: { name: string; ms: number }[];
   fixedHour?: number;
+  testRide?: boolean;
 };
 
 export default function CityLoader(props: Props) {

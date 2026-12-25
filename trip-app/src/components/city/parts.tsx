@@ -7,8 +7,32 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BK } from "@/lib/moto-shop";
 import { Still } from "./merge";
+import { bodyPlace, stepEmote, type EmoteId, type Pose } from "./emotes";
+import {
+  BUMPER_AT,
+  CAROUSEL_TURN,
+  COASTER_AT,
+  coasterCurve,
+  DROP_N,
+  DROP_Y,
+  fairT,
+  HORSE_N,
+  HORSE_Y,
+  SHIP_PIVOT,
+  SHIP_SWING,
+  SWING_CHAIN,
+  SWING_N,
+  SWING_TURN,
+  WHEEL_HUB,
+  WHEEL_N,
+  WHEEL_TURN,
+} from "./rideMath";
 import { CrowdMember, useCrowd } from "./crowd";
 import { Q } from "@/lib/city/quality";
+import { honk } from "./honk";
+import { FaceOnHead } from "./Face";
+import type { FaceId } from "@/lib/city/look";
+import { FUEL_PRICES } from "@/lib/city/vehicles";
 import {
   FENCE_IN,
   HOME_BACK,
@@ -16,6 +40,7 @@ import {
   HOME_DOORS_PAINT,
   HOME_ROOFS_PAINT,
   HOME_WALLS_PAINT,
+  STEP_UP,
   homeBox,
   homeSpot,
   kindOf as homeKind,
@@ -57,6 +82,8 @@ import {
   lakeWalkAt,
   WORLD,
   carAt,
+  nearestTownRoad,
+  townRoute,
   doorOf,
   edgeX,
   edgeZ,
@@ -65,6 +92,7 @@ import {
   CORNERS,
   FIRE_SIGNS,
   fireOf,
+  LOG_OUT,
   FILLETS,
   FILLET_R,
   LAKE_FENCE_POSTS,
@@ -129,20 +157,62 @@ function textTexture(lines: string[], { bg = "rgba(15,23,42,0.85)", fg = "#fff",
 }
 
 /** A label that always faces the camera (a sprite), `height` m tall. */
-export function Label({ text, y, height = 0.5, bg, fg }: { text: string; y: number; height?: number; bg?: string; fg?: string }) {
+/** How far (m) a sign or label's still drawn: further, its writing's too small to read (one draw call less each). */
+const SIGN_FAR = Q.high ? 150 : 80;
+/** Hidden while it's further than SIGN_FAR from the camera. */
+function useFarHide(ref: React.RefObject<THREE.Object3D | null>) {
+  const at = useMemo(() => new THREE.Vector3(), []);
+  useFrame((st) => {
+    const o = ref.current;
+    if (!o) return;
+    // (its own place, whether it's shown or not: the parents' matrices are kept up to date by the scene anyway)
+    at.setFromMatrixPosition(o.matrixWorld);
+    o.visible = at.distanceToSquared(st.camera.position) < SIGN_FAR * SIGN_FAR;
+  });
+}
+
+export function Label({
+  text,
+  y,
+  height = 0.5,
+  bg,
+  fg,
+  steady,
+}: {
+  text: string;
+  y: number;
+  height?: number;
+  bg?: string;
+  fg?: string;
+  /** (a name over someone's head) not growing as the camera's drawn in: nearer than LABEL_REF m, smaller to match */
+  steady?: boolean;
+}) {
   const { t, aspect } = useMemo(() => textTexture([text], { bg, fg }), [text, bg, fg]);
+  const s = useRef<THREE.Sprite>(null);
+  const at = useMemo(() => new THREE.Vector3(), []);
+  useFarHide(s);
+  useFrame((st) => {
+    if (!steady || !s.current) return;
+    s.current.getWorldPosition(at);
+    const k = THREE.MathUtils.clamp(at.distanceTo(st.camera.position) / LABEL_REF, 0.2, 1);
+    s.current.scale.set(height * aspect * k, height * k, 1);
+  });
   return (
-    <sprite position={[0, y, 0]} scale={[height * aspect, height, 1]}>
+    <sprite ref={s} position={[0, y, 0]} scale={[height * aspect, height, 1]}>
       <spriteMaterial map={t} depthWrite={false} transparent />
     </sprite>
   );
 }
+/** How far (m) the camera usually is from the player: a steady label's at its own size there, smaller nearer. */
+const LABEL_REF = 12;
 
 /** A flat sign (a plane), `height` m tall: shop names over doors. */
 function Sign({ lines, height, bg, fg }: { lines: string[]; height: number; bg?: string; fg?: string }) {
   const { t, aspect } = useMemo(() => textTexture(lines, { bg, fg }), [lines, bg, fg]);
+  const m = useRef<THREE.Mesh>(null);
+  useFarHide(m);
   return (
-    <mesh>
+    <mesh ref={m} userData={{ noMerge: true }}>
       <planeGeometry args={[height * aspect, height]} />
       <meshBasicMaterial map={t} transparent toneMapped={false} />
     </mesh>
@@ -161,8 +231,10 @@ function Sign2({ lines, height, bg, fg, gap }: { lines: string[]; height: number
     back.dispose();
     return g;
   }, [height, aspect, gap]);
+  const m = useRef<THREE.Mesh>(null);
+  useFarHide(m);
   return (
-    <mesh geometry={geo}>
+    <mesh ref={m} geometry={geo} userData={{ noMerge: true }}>
       <meshBasicMaterial map={t} transparent toneMapped={false} />
     </mesh>
   );
@@ -222,7 +294,9 @@ export type Look = {
   /** below: trousers (the default), a long skirt, or a short one (bare legs) */
   bottom?: "trousers" | "skirt" | "miniskirt";
   /** hair: short (the default), long down the back, two braids, or none at all (the guest's blank figure) */
-  hairdo?: "short" | "long" | "braids" | "none";
+  hairdo?: "short" | "long" | "braids" | "bald" | "none";
+  /** a face drawn on the head's front (a player's; none: no face, as the townsfolk) */
+  face?: FaceId;
   /** the braids' ties */
   tie?: string;
   /** a cap (its colour), for those whose job has one */
@@ -249,7 +323,15 @@ function stripes() {
   return stripeTex;
 }
 /** A person's motion, read each frame: how fast they go (m/s, 0 standing), how high off the ground (m, jumping), sitting. */
-export type Motion = { speed: number; air?: number; sit?: boolean };
+export type Motion = {
+  speed: number;
+  air?: number;
+  sit?: boolean;
+  emote?: EmoteId | null;
+  emoteT?: number;
+  /** held in a pose (on a funfair ride): over everything else */
+  pose?: Pose | null;
+};
 
 /**
  * A person made of blocks (no face): a torso, a head and hair, two arms and two legs swinging from the shoulders and
@@ -273,6 +355,35 @@ function PersonSelf({ look, motion, phase = 0 }: { look: Look; motion: MutableRe
     step.current += dt * (v > 0.05 ? 4 + v * 1.6 : 0);
     const swing = v > 0.05 ? Math.min(0.9, 0.35 + v * 0.12) : 0;
     const s = Math.sin(step.current) * swing;
+    // (a move going on: its pose, over everything else)
+    const pose = motion.current.pose ?? stepEmote(motion.current, dt);
+    const limbs: [React.RefObject<THREE.Group | null>, number][] = [
+      [armL, -1],
+      [armR, 1],
+      [legL, -1],
+      [legR, 1],
+    ];
+    for (const [r] of limbs)
+      if (r.current) {
+        r.current.rotation.order = "ZYX";
+        r.current.rotation.z = 0;
+      }
+    if (body.current) body.current.rotation.set(0, 0, 0, "YXZ");
+    if (pose) {
+      const ang = [pose.aL, pose.aR, pose.lL, pose.lR];
+      limbs.forEach(([r, side], i) => {
+        if (!r.current) return;
+        r.current.rotation.x = ang[i][0];
+        r.current.rotation.z = ang[i][1] * side;
+      });
+      if (body.current) {
+        const at = bodyPlace(pose);
+        body.current.position.set(at.x, at.y, at.z);
+        body.current.rotation.set(pose.rx, pose.ry, 0, "YXZ");
+      }
+      return;
+    }
+    if (body.current) body.current.position.set(0, body.current.position.y, 0);
     // (sitting: thighs forward, hands on the lap, lowered onto the seat)
     if (motion.current.sit) {
       if (armL.current) armL.current.rotation.x = -0.55;
@@ -322,6 +433,14 @@ function PersonSelf({ look, motion, phase = 0 }: { look: Look; motion: MutableRe
           {look.stripes ? <meshStandardMaterial map={stripes()} {...cloth} /> : <meshStandardMaterial color={look.shirt} {...cloth} />}
         </mesh>
       )}
+      {/* (a woman: a bust under the top, in its colour) */}
+      {she &&
+        [-1, 1].map((x) => (
+          <mesh key={x} position={[x * 0.072, crop ? 1.39 : 1.37, crop ? 0.098 : 0.112]} scale={[1, 0.88, 0.8]} castShadow>
+            <sphereGeometry args={[0.075, 12, 10]} />
+            <meshStandardMaterial color={look.stripes ? "#ffffff" : look.shirt} roughness={0.75} />
+          </mesh>
+        ))}
       {bottom === "trousers" ? (
         <mesh position={[0, 0.9, 0]} scale={[1.15, 0.7, 0.75]} castShadow>
           <sphereGeometry args={[0.22, 16, 12]} />
@@ -343,7 +462,8 @@ function PersonSelf({ look, motion, phase = 0 }: { look: Look; motion: MutableRe
         <sphereGeometry args={[0.21, 20, 16]} />
         <meshStandardMaterial color={skin} roughness={0.6} />
       </mesh>
-      {hairdo !== "none" && (
+      {look.face && <FaceOnHead face={look.face} she={she} />}
+      {hairdo !== "none" && hairdo !== "bald" && (
         <mesh position={[0, 1.86, -0.015]} scale={she ? 0.95 : 1} castShadow>
           <sphereGeometry args={[0.222, 20, 10, 0, Math.PI * 2, 0, Math.PI / 1.9]} />
           <meshStandardMaterial color={hair} roughness={0.9} />
@@ -980,7 +1100,7 @@ function Lotus() {
         <meshStandardMaterial color="#f472b6" side={THREE.DoubleSide} flatShading />
       </instancedMesh>
       <instancedMesh frustumCulled={false} ref={budRef} args={[undefined, undefined, flowers.length]}>
-        <sphereGeometry args={[0.08, 8, 6]} />
+        <icosahedronGeometry args={[0.08, 0]} />
         <meshStandardMaterial color="#fde68a" />
       </instancedMesh>
     </>
@@ -1393,7 +1513,8 @@ export function Edges() {
       ))}
       {/* the foothills, then the mountains */}
       <instancedMesh frustumCulled={false} ref={hills} args={[undefined, undefined, FOOTHILLS.length]} receiveShadow>
-        <sphereGeometry args={[1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        {/* (the lighter look: fewer facets, far off and flat-shaded anyway) */}
+        <sphereGeometry args={Q.high ? [1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2] : [1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshStandardMaterial color="#ffffff" flatShading />
       </instancedMesh>
       <instancedMesh frustumCulled={false} ref={peaks} args={[undefined, undefined, PEAKS.length]}>
@@ -1654,7 +1775,7 @@ export function Camps({ sky, player }: { sky: MutableRefObject<Sky>; player: Mut
               {[-1, 1].map((e) => (
                 <mesh
                   key={e}
-                  position={[Math.cos(c.rot + Math.PI / 2) * 1.9 * e, 0.22, -Math.sin(c.rot + Math.PI / 2) * 1.9 * e]}
+                  position={[Math.cos(c.rot + Math.PI / 2) * LOG_OUT * e, 0.22, -Math.sin(c.rot + Math.PI / 2) * LOG_OUT * e]}
                   rotation-y={c.rot}
                   rotation-z={Math.PI / 2}
                   castShadow
@@ -1693,14 +1814,15 @@ function FerrisWheel() {
   const { x, z, r } = FAIR.wheel;
   const wheel = useRef<THREE.Group>(null);
   const cars = useRef<(THREE.Group | null)[]>([]);
-  const n = 10;
-  useFrame((_, dt) => {
+  const n = WHEEL_N;
+  useFrame(() => {
     if (!wheel.current) return;
-    wheel.current.rotation.z += dt * 0.12;
+    // (by the funfair's clock: where it is on everyone's screen, and where its riders are)
+    wheel.current.rotation.z = WHEEL_TURN(fairT());
     // (each gondola turned back as much: it stays upright)
     for (const c of cars.current) if (c) c.rotation.z = -wheel.current.rotation.z;
   });
-  const hub = r + 2;
+  const hub = WHEEL_HUB;
   const colours = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"];
   // bulbs all round both rims, just outside them
   const rimBulbs = useMemo(() => {
@@ -1711,57 +1833,63 @@ function FerrisWheel() {
         out.push(new THREE.Vector3(Math.cos((i / k) * Math.PI * 2) * (r + 0.25), Math.sin((i / k) * Math.PI * 2) * (r + 0.25), zz));
     return out;
   }, [r]);
+  // (merged: its legs as one; the wheel's rims, spokes and hub as one, turning; each gondola on its own, kept upright)
   return (
-    <group position={[x, 0, z]}>
-      {[-1.6, 1.6].map((zz) =>
-        [-1, 1].map((sx) => (
-          <mesh key={`${zz}${sx}`} position={[sx * 2.6, hub / 2, zz]} rotation-z={sx * -0.18} castShadow>
-            <boxGeometry args={[0.45, hub + 0.6, 0.45]} />
-            <meshStandardMaterial color="#e5e7eb" metalness={0.5} roughness={0.4} />
-          </mesh>
-        )),
-      )}
-      <group ref={wheel} position={[0, hub, 0]}>
-        <TwinkleBulbs points={rimBulbs} size={0.12} />
-        {[-0.9, 0.9].map((zz) => (
-          <mesh key={zz} position={[0, 0, zz]}>
-            <torusGeometry args={[r, 0.18, 8, 48]} />
-            <meshStandardMaterial color="#e11d48" metalness={0.3} roughness={0.5} />
-          </mesh>
-        ))}
-        {[...Array(n).keys()].map((k) => (
-          <mesh key={k} rotation-z={(k / n) * Math.PI * 2}>
-            <boxGeometry args={[r * 2, 0.12, 0.12]} />
-            <meshStandardMaterial color="#f8fafc" />
-          </mesh>
-        ))}
-        <mesh rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.6, 0.6, 2.2, 16]} />
-          <meshStandardMaterial color="#374151" />
-        </mesh>
-        {[...Array(n).keys()].map((k) => {
-          const a = (k / n) * Math.PI * 2;
-          return (
-            <group key={k} position={[Math.cos(a) * r, Math.sin(a) * r, 0]}>
-              <group
-                ref={(g) => {
-                  cars.current[k] = g;
-                }}
-              >
-                <mesh position={[0, -1, 0]} castShadow>
-                  <boxGeometry args={[1.4, 1.2, 1.5]} />
-                  <meshStandardMaterial color={colours[k % colours.length]} />
-                </mesh>
-                <mesh position={[0, -0.25, 0]}>
-                  <boxGeometry args={[1.5, 0.12, 1.6]} />
-                  <meshStandardMaterial color="#f8fafc" />
-                </mesh>
-              </group>
-            </group>
-          );
-        })}
+    <Still>
+      <group position={[x, 0, z]}>
+        {[-1.6, 1.6].map((zz) =>
+          [-1, 1].map((sx) => (
+            <mesh key={`${zz}${sx}`} position={[sx * 2.6, hub / 2, zz]} rotation-z={sx * -0.18} castShadow>
+              <boxGeometry args={[0.45, hub + 0.6, 0.45]} />
+              <meshStandardMaterial color="#e5e7eb" metalness={0.5} roughness={0.4} />
+            </mesh>
+          )),
+        )}
+        <group ref={wheel} position={[0, hub, 0]} userData={{ noMerge: true }}>
+          <Still>
+            <TwinkleBulbs points={rimBulbs} size={0.12} />
+            {[-0.9, 0.9].map((zz) => (
+              <mesh key={zz} position={[0, 0, zz]}>
+                <torusGeometry args={[r, 0.18, 8, 48]} />
+                <meshStandardMaterial color="#e11d48" metalness={0.3} roughness={0.5} />
+              </mesh>
+            ))}
+            {[...Array(n).keys()].map((k) => (
+              <mesh key={k} rotation-z={(k / n) * Math.PI * 2}>
+                <boxGeometry args={[r * 2, 0.12, 0.12]} />
+                <meshStandardMaterial color="#f8fafc" />
+              </mesh>
+            ))}
+            <mesh rotation-x={Math.PI / 2}>
+              <cylinderGeometry args={[0.6, 0.6, 2.2, 16]} />
+              <meshStandardMaterial color="#374151" />
+            </mesh>
+            {[...Array(n).keys()].map((k) => {
+              const a = (k / n) * Math.PI * 2;
+              return (
+                <group key={k} position={[Math.cos(a) * r, Math.sin(a) * r, 0]}>
+                  <group
+                    ref={(g) => {
+                      cars.current[k] = g;
+                    }}
+                    userData={{ noMerge: true }}
+                  >
+                    <mesh position={[0, -1, 0]} castShadow>
+                      <boxGeometry args={[1.4, 1.2, 1.5]} />
+                      <meshStandardMaterial color={colours[k % colours.length]} />
+                    </mesh>
+                    <mesh position={[0, -0.25, 0]}>
+                      <boxGeometry args={[1.5, 0.12, 1.6]} />
+                      <meshStandardMaterial color="#f8fafc" />
+                    </mesh>
+                  </group>
+                </group>
+              );
+            })}
+          </Still>
+        </group>
       </group>
-    </group>
+    </Still>
   );
 }
 
@@ -1770,11 +1898,12 @@ function Carousel() {
   const { x, z, r } = FAIR.carousel;
   const spin = useRef<THREE.Group>(null);
   const horses = useRef<(THREE.Group | null)[]>([]);
-  const n = 8;
-  useFrame((st, dt) => {
-    if (spin.current) spin.current.rotation.y += dt * 0.5;
+  const n = HORSE_N;
+  useFrame(() => {
+    const t = fairT();
+    if (spin.current) spin.current.rotation.y = CAROUSEL_TURN(t);
     horses.current.forEach((h, k) => {
-      if (h) h.position.y = 1.2 + Math.sin(st.clock.elapsedTime * 2 + k) * 0.25;
+      if (h) h.position.y = HORSE_Y(t, k);
     });
   });
   const roof = useMemo(() => {
@@ -1788,61 +1917,60 @@ function Carousel() {
     }
     return new THREE.CanvasTexture(c);
   }, []);
+  // (merged: its platform; the turning part's poles and roof as one; each horse on its own, going up and down)
   return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.25, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[r, r + 0.2, 0.5, 32]} />
-        <meshStandardMaterial color="#facc15" />
-      </mesh>
-      <group ref={spin}>
-        <mesh position={[0, 2.2, 0]}>
-          <cylinderGeometry args={[0.5, 0.5, 4, 12]} />
-          <meshStandardMaterial color="#f59e0b" metalness={0.4} />
+    <Still>
+      <group position={[x, 0, z]}>
+        <mesh position={[0, 0.25, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[r, r + 0.2, 0.5, 32]} />
+          <meshStandardMaterial color="#facc15" />
         </mesh>
-        {[...Array(n).keys()].map((k) => {
-          const a = (k / n) * Math.PI * 2;
-          return (
-            <group key={k} position={[Math.cos(a) * (r - 1.2), 0, Math.sin(a) * (r - 1.2)]} rotation-y={-a}>
-              <mesh position={[0, 2.2, 0]}>
-                <cylinderGeometry args={[0.05, 0.05, 3.6, 6]} />
-                <meshStandardMaterial color="#e5e7eb" metalness={0.6} />
-              </mesh>
-              <group
-                ref={(g) => {
-                  horses.current[k] = g;
-                }}
-              >
-                <mesh castShadow>
-                  <boxGeometry args={[0.35, 0.5, 1.1]} />
-                  <meshStandardMaterial color={k % 2 ? "#f8fafc" : "#92400e"} />
-                </mesh>
-                <mesh position={[0, 0.35, 0.5]} castShadow>
-                  <boxGeometry args={[0.25, 0.45, 0.3]} />
-                  <meshStandardMaterial color={k % 2 ? "#f8fafc" : "#92400e"} />
-                </mesh>
-              </group>
-            </group>
-          );
-        })}
-        <mesh position={[0, 4.9, 0]} castShadow>
-          <coneGeometry args={[r + 0.6, 2, 16, 1]} />
-          <meshStandardMaterial map={roof} />
-        </mesh>
+        <group ref={spin} userData={{ noMerge: true }}>
+          <Still>
+            <mesh position={[0, 2.2, 0]}>
+              <cylinderGeometry args={[0.5, 0.5, 4, 12]} />
+              <meshStandardMaterial color="#f59e0b" metalness={0.4} />
+            </mesh>
+            {[...Array(n).keys()].map((k) => {
+              const a = (k / n) * Math.PI * 2;
+              return (
+                <group key={k} position={[Math.cos(a) * (r - 1.2), 0, Math.sin(a) * (r - 1.2)]} rotation-y={-a}>
+                  <mesh position={[0, 2.2, 0]}>
+                    <cylinderGeometry args={[0.05, 0.05, 3.6, 6]} />
+                    <meshStandardMaterial color="#e5e7eb" metalness={0.6} />
+                  </mesh>
+                  <group
+                    ref={(g) => {
+                      horses.current[k] = g;
+                    }}
+                    userData={{ noMerge: true }}
+                  >
+                    <mesh castShadow>
+                      <boxGeometry args={[0.35, 0.5, 1.1]} />
+                      <meshStandardMaterial color={k % 2 ? "#f8fafc" : "#92400e"} />
+                    </mesh>
+                    <mesh position={[0, 0.35, 0.5]} castShadow>
+                      <boxGeometry args={[0.25, 0.45, 0.3]} />
+                      <meshStandardMaterial color={k % 2 ? "#f8fafc" : "#92400e"} />
+                    </mesh>
+                  </group>
+                </group>
+              );
+            })}
+            <mesh position={[0, 4.9, 0]} castShadow>
+              <coneGeometry args={[r + 0.6, 2, 16, 1]} />
+              <meshStandardMaterial map={roof} />
+            </mesh>
+          </Still>
+        </group>
       </group>
-    </group>
+    </Still>
   );
 }
 
 /** The roller coaster: its rail on stilts, rising and falling round its loop, a train of three cars running round it. */
 function Coaster() {
-  const curve = useMemo(
-    () =>
-      new THREE.CatmullRomCurve3(
-        COASTER.map((p) => new THREE.Vector3(p.x, p.y, p.z)),
-        true,
-      ),
-    [],
-  );
+  const curve = coasterCurve();
   const rail = useMemo(() => new THREE.TubeGeometry(curve, 320, 0.28, 8, true), [curve]);
   // bulbs along the rail, either side of it, about every 1.5 m
   const railBulbs = useMemo(() => {
@@ -1870,10 +1998,10 @@ function Coaster() {
   }, [curve]);
   const train = useRef<(THREE.Group | null)[]>([]);
   const q = useMemo(() => new THREE.Vector3(), []);
-  useFrame((st) => {
+  useFrame(() => {
     train.current.forEach((g, k) => {
       if (!g) return;
-      const u = (((st.clock.elapsedTime * 0.06 - k * 0.012) % 1) + 1) % 1;
+      const u = COASTER_AT(k);
       const p = curve.getPointAt(u);
       g.position.copy(p).y += 0.45;
       q.copy(curve.getPointAt((u + 0.002) % 1));
@@ -1881,32 +2009,36 @@ function Coaster() {
       g.lookAt(q);
     });
   });
+  // (merged: the rail and its stilts; the train's cars on their own)
   return (
-    <group>
-      <mesh geometry={rail} castShadow>
-        <meshStandardMaterial color="#7c3aed" metalness={0.3} roughness={0.5} />
-      </mesh>
-      <TwinkleBulbs points={railBulbs} size={0.11} speed={5} />
-      {COASTER.filter((_, i) => i % 8 === 0).map((p, i) => (
-        <mesh key={i} position={[p.x, p.y / 2, p.z]} castShadow>
-          <cylinderGeometry args={[0.15, 0.2, p.y, 6]} />
-          <meshStandardMaterial color="#d1d5db" />
+    <Still>
+      <group>
+        <mesh geometry={rail} castShadow>
+          <meshStandardMaterial color="#7c3aed" metalness={0.3} roughness={0.5} />
         </mesh>
-      ))}
-      {[0, 1, 2].map((k) => (
-        <group
-          key={k}
-          ref={(g) => {
-            train.current[k] = g;
-          }}
-        >
-          <mesh castShadow>
-            <boxGeometry args={[1.3, 0.7, 1.8]} />
-            <meshStandardMaterial color={["#ef4444", "#facc15", "#22c55e"][k]} />
+        <TwinkleBulbs points={railBulbs} size={0.11} speed={5} />
+        {COASTER.filter((_, i) => i % 8 === 0).map((p, i) => (
+          <mesh key={i} position={[p.x, p.y / 2, p.z]} castShadow>
+            <cylinderGeometry args={[0.15, 0.2, p.y, 6]} />
+            <meshStandardMaterial color="#d1d5db" />
           </mesh>
-        </group>
-      ))}
-    </group>
+        ))}
+        {[0, 1, 2].map((k) => (
+          <group
+            key={k}
+            ref={(g) => {
+              train.current[k] = g;
+            }}
+            userData={{ noMerge: true }}
+          >
+            <mesh castShadow>
+              <boxGeometry args={[1.3, 0.7, 1.8]} />
+              <meshStandardMaterial color={["#ef4444", "#facc15", "#22c55e"][k]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </Still>
   );
 }
 
@@ -1935,49 +2067,53 @@ function SwingRide() {
   const { x, z, r } = FAIR.swing;
   const top = useRef<THREE.Group>(null);
   const chains = useRef<(THREE.Group | null)[]>([]);
-  const n = 12;
-  useFrame((st, dt) => {
+  const n = SWING_N;
+  useFrame(() => {
     // (it spins up and slows down, over and over: the chairs swing out with it)
-    const speed = 0.6 + 0.6 * Math.max(0, Math.sin(st.clock.elapsedTime * 0.25));
-    if (top.current) top.current.rotation.y += dt * speed * 1.6;
-    for (const c of chains.current) if (c) c.rotation.z = -0.25 - speed * 0.45;
+    const t = fairT();
+    if (top.current) top.current.rotation.y = SWING_TURN(t);
+    const chain = SWING_CHAIN(t);
+    for (const c of chains.current) if (c) c.rotation.z = chain;
   });
+  // (merged: its tower; the spinning top and its swinging chairs on their own)
   return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 4, 0]} castShadow>
-        <cylinderGeometry args={[0.45, 0.7, 8, 12]} />
-        <meshStandardMaterial color="#0ea5e9" />
-      </mesh>
-      <group ref={top} position={[0, 8, 0]}>
-        <mesh castShadow>
-          <coneGeometry args={[r * 0.75, 1.4, 16]} />
-          <meshStandardMaterial color="#f472b6" />
+    <Still>
+      <group position={[x, 0, z]}>
+        <mesh position={[0, 4, 0]} castShadow>
+          <cylinderGeometry args={[0.45, 0.7, 8, 12]} />
+          <meshStandardMaterial color="#0ea5e9" />
         </mesh>
-        {[...Array(n).keys()].map((k) => {
-          const a = (k / n) * Math.PI * 2;
-          return (
-            <group key={k} rotation-y={-a}>
-              <group position={[r * 0.7, -0.6, 0]}>
-                <group
-                  ref={(g) => {
-                    chains.current[k] = g;
-                  }}
-                >
-                  <mesh position={[0, -1.6, 0]}>
-                    <cylinderGeometry args={[0.03, 0.03, 3.2, 4]} />
-                    <meshStandardMaterial color="#d1d5db" />
-                  </mesh>
-                  <mesh position={[0, -3.3, 0]} castShadow>
-                    <boxGeometry args={[0.6, 0.15, 0.6]} />
-                    <meshStandardMaterial color={["#facc15", "#22c55e", "#ef4444"][k % 3]} />
-                  </mesh>
+        <group ref={top} position={[0, 8, 0]} userData={{ noMerge: true }}>
+          <mesh castShadow>
+            <coneGeometry args={[r * 0.75, 1.4, 16]} />
+            <meshStandardMaterial color="#f472b6" />
+          </mesh>
+          {[...Array(n).keys()].map((k) => {
+            const a = (k / n) * Math.PI * 2;
+            return (
+              <group key={k} rotation-y={-a}>
+                <group position={[r * 0.7, -0.6, 0]}>
+                  <group
+                    ref={(g) => {
+                      chains.current[k] = g;
+                    }}
+                  >
+                    <mesh position={[0, -1.6, 0]}>
+                      <cylinderGeometry args={[0.03, 0.03, 3.2, 4]} />
+                      <meshStandardMaterial color="#d1d5db" />
+                    </mesh>
+                    <mesh position={[0, -3.3, 0]} castShadow>
+                      <boxGeometry args={[0.6, 0.15, 0.6]} />
+                      <meshStandardMaterial color={["#facc15", "#22c55e", "#ef4444"][k % 3]} />
+                    </mesh>
+                  </group>
                 </group>
               </group>
-            </group>
-          );
-        })}
+            );
+          })}
+        </group>
       </group>
-    </group>
+    </Still>
   );
 }
 
@@ -1985,42 +2121,45 @@ function SwingRide() {
 function DropTower() {
   const { x, z, h } = FAIR.drop;
   const ring = useRef<THREE.Group>(null);
-  useFrame((st) => {
+  useFrame(() => {
     // 10 s round: 7 s up, a moment at the top, a fast fall, a bounce at the bottom
-    const t = st.clock.elapsedTime % 10;
-    const y = t < 7 ? 1.5 + (t / 7) * (h - 4) : t < 8 ? h - 2.5 : t < 8.8 ? h - 2.5 - ((t - 8) / 0.8) ** 2 * (h - 4) : 1.5;
-    if (ring.current) ring.current.position.y = y;
+    if (ring.current) ring.current.position.y = DROP_Y(fairT());
   });
+  // (merged: its mast, top and base; the seats' ring as one, going up and down)
   return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, h / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.7, 0.9, h, 12]} />
-        <meshStandardMaterial color="#e5e7eb" metalness={0.4} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, h + 0.6, 0]} castShadow>
-        <coneGeometry args={[1.3, 1.6, 12]} />
-        <meshStandardMaterial color="#dc2626" />
-      </mesh>
-      <group ref={ring}>
-        <mesh castShadow>
-          <torusGeometry args={[1.8, 0.35, 8, 24]} />
-          <meshStandardMaterial color="#f59e0b" />
+    <Still>
+      <group position={[x, 0, z]}>
+        <mesh position={[0, h / 2, 0]} castShadow>
+          <cylinderGeometry args={[0.9, 1.2, h, 12]} />
+          <meshStandardMaterial color="#e5e7eb" metalness={0.4} roughness={0.4} />
         </mesh>
-        {[...Array(8).keys()].map((k) => {
-          const a = (k / 8) * Math.PI * 2;
-          return (
-            <mesh key={k} position={[Math.cos(a) * 2.1, -0.5, Math.sin(a) * 2.1]} castShadow>
-              <boxGeometry args={[0.6, 0.8, 0.6]} />
-              <meshStandardMaterial color="#1d4ed8" />
+        <mesh position={[0, h + 0.6, 0]} castShadow>
+          <coneGeometry args={[1.3, 1.6, 12]} />
+          <meshStandardMaterial color="#dc2626" />
+        </mesh>
+        <group ref={ring} userData={{ noMerge: true }}>
+          <Still>
+            <mesh castShadow>
+              <torusGeometry args={[1.8, 0.35, 8, 24]} />
+              <meshStandardMaterial color="#f59e0b" />
             </mesh>
-          );
-        })}
+            {[...Array(DROP_N).keys()].map((k) => {
+              const a = (k / DROP_N) * Math.PI * 2;
+              return (
+                <mesh key={k} position={[Math.cos(a) * 2.1, -0.5, Math.sin(a) * 2.1]} castShadow>
+                  <boxGeometry args={[0.6, 0.8, 0.6]} />
+                  <meshStandardMaterial color="#1d4ed8" />
+                </mesh>
+              );
+            })}
+          </Still>
+        </group>
+        <mesh position={[0, 0.2, 0]} receiveShadow>
+          <cylinderGeometry args={[3, 3, 0.4, 24]} />
+          <meshStandardMaterial color="#9ca3af" />
+        </mesh>
       </group>
-      <mesh position={[0, 0.2, 0]} receiveShadow>
-        <cylinderGeometry args={[3, 3, 0.4, 24]} />
-        <meshStandardMaterial color="#9ca3af" />
-      </mesh>
-    </group>
+    </Still>
   );
 }
 
@@ -2028,59 +2167,64 @@ function DropTower() {
 function PirateShip() {
   const { x, z } = FAIR.ship;
   const swing = useRef<THREE.Group>(null);
-  useFrame((st) => {
-    if (swing.current) swing.current.rotation.z = Math.sin(st.clock.elapsedTime * 0.9) * 0.9;
+  useFrame(() => {
+    if (swing.current) swing.current.rotation.z = SHIP_SWING(fairT());
   });
-  const pivot = 8;
+  const pivot = SHIP_PIVOT;
+  // (merged: its A-frames and axle; the swinging boat as one)
   return (
-    <group position={[x, 0, z]}>
-      {/* the A-frames, either side of the boat */}
-      {[-2.4, 2.4].map((zz) =>
-        [-1, 1].map((sx) => (
-          <mesh key={`${zz}${sx}`} position={[sx * 2.3, pivot / 2, zz]} rotation-z={sx * -0.28} castShadow>
-            <boxGeometry args={[0.35, pivot + 0.6, 0.35]} />
-            <meshStandardMaterial color="#78350f" />
-          </mesh>
-        )),
-      )}
-      <mesh position={[0, pivot, 0]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.2, 0.2, 5.2, 8]} />
-        <meshStandardMaterial color="#374151" />
-      </mesh>
-      <group ref={swing} position={[0, pivot, 0]}>
-        {[-1, 1].map((sx) => (
-          <mesh key={sx} position={[sx * 1.6, -2.8, 0]} rotation-z={sx * 0.35}>
-            <boxGeometry args={[0.18, 5.6, 0.18]} />
-            <meshStandardMaterial color="#9ca3af" />
-          </mesh>
-        ))}
-        {/* the hull: a long box, its ends raised */}
-        <group position={[0, -5.6, 0]}>
-          <mesh castShadow>
-            <boxGeometry args={[9, 1.3, 2.6]} />
-            <meshStandardMaterial color="#7c2d12" />
-          </mesh>
-          {[-1, 1].map((sx) => (
-            <mesh key={sx} position={[sx * 4.6, 0.6, 0]} rotation-z={sx * -0.6} castShadow>
-              <boxGeometry args={[1.6, 1, 2.4]} />
-              <meshStandardMaterial color="#92400e" />
+    <Still>
+      <group position={[x, 0, z]}>
+        {/* the A-frames, either side of the boat */}
+        {[-2.4, 2.4].map((zz) =>
+          [-1, 1].map((sx) => (
+            <mesh key={`${zz}${sx}`} position={[sx * 2.3, pivot / 2, zz]} rotation-z={sx * -0.28} castShadow>
+              <boxGeometry args={[0.35, pivot + 0.6, 0.35]} />
+              <meshStandardMaterial color="#78350f" />
             </mesh>
-          ))}
-          <mesh position={[0, 0.7, 0]}>
-            <boxGeometry args={[8.6, 0.12, 2.2]} />
-            <meshStandardMaterial color="#d6a35c" />
-          </mesh>
-          <mesh position={[0, 2.6, 0]}>
-            <cylinderGeometry args={[0.1, 0.1, 3.8, 6]} />
-            <meshStandardMaterial color="#5b3a24" />
-          </mesh>
-          <mesh position={[0.9, 2.9, 0]}>
-            <planeGeometry args={[1.8, 2.2]} />
-            <meshStandardMaterial color="#111827" side={THREE.DoubleSide} />
-          </mesh>
+          )),
+        )}
+        <mesh position={[0, pivot, 0]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.2, 0.2, 5.2, 8]} />
+          <meshStandardMaterial color="#374151" />
+        </mesh>
+        <group ref={swing} position={[0, pivot, 0]} userData={{ noMerge: true }}>
+          <Still>
+            {[-1, 1].map((sx) => (
+              <mesh key={sx} position={[sx * 1.6, -2.8, 0]} rotation-z={sx * 0.35}>
+                <boxGeometry args={[0.18, 5.6, 0.18]} />
+                <meshStandardMaterial color="#9ca3af" />
+              </mesh>
+            ))}
+            {/* the hull: a long box, its ends raised */}
+            <group position={[0, -5.6, 0]}>
+              <mesh castShadow>
+                <boxGeometry args={[9, 1.3, 2.6]} />
+                <meshStandardMaterial color="#7c2d12" />
+              </mesh>
+              {[-1, 1].map((sx) => (
+                <mesh key={sx} position={[sx * 4.6, 0.6, 0]} rotation-z={sx * -0.6} castShadow>
+                  <boxGeometry args={[1.6, 1, 2.4]} />
+                  <meshStandardMaterial color="#92400e" />
+                </mesh>
+              ))}
+              <mesh position={[0, 0.7, 0]}>
+                <boxGeometry args={[8.6, 0.12, 2.2]} />
+                <meshStandardMaterial color="#d6a35c" />
+              </mesh>
+              <mesh position={[0, 2.6, 0]}>
+                <cylinderGeometry args={[0.1, 0.1, 3.8, 6]} />
+                <meshStandardMaterial color="#5b3a24" />
+              </mesh>
+              <mesh position={[0.9, 2.9, 0]}>
+                <planeGeometry args={[1.8, 2.2]} />
+                <meshStandardMaterial color="#111827" side={THREE.DoubleSide} />
+              </mesh>
+            </group>
+          </Still>
         </group>
       </group>
-    </group>
+    </Still>
   );
 }
 
@@ -2089,73 +2233,74 @@ function BumperCars() {
   const { x, z, w, d } = FAIR.bumper;
   const cars = useRef<(THREE.Group | null)[]>([]);
   const n = 6;
-  useFrame((st) => {
-    const t = st.clock.elapsedTime;
+  useFrame(() => {
+    const t = fairT();
     cars.current.forEach((c, k) => {
       if (!c) return;
       // (each its own lazy figure round the floor)
-      const a = t * (0.35 + k * 0.05) + k * 1.3;
-      const px = Math.sin(a) * (w / 2 - 2) * (0.6 + 0.4 * Math.sin(a * 0.7 + k));
-      const pz = Math.cos(a * 1.3 + k) * (d / 2 - 1.6);
-      const nx = Math.sin(a + 0.05) * (w / 2 - 2) * (0.6 + 0.4 * Math.sin((a + 0.05) * 0.7 + k));
-      const nz = Math.cos((a + 0.05) * 1.3 + k) * (d / 2 - 1.6);
-      c.position.set(px, 0.35, pz);
-      c.rotation.y = Math.atan2(nx - px, nz - pz);
+      const at = BUMPER_AT(t, k);
+      c.position.set(at.x, 0.35, at.z);
+      c.rotation.y = at.h;
     });
   });
+  // (merged: its floor, fence and poles; each car on its own)
   return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.1, 0]} receiveShadow>
-        <boxGeometry args={[w, 0.2, d]} />
-        <meshStandardMaterial color="#334155" />
-      </mesh>
-      {/* the fence */}
-      {[
-        [0, d / 2, w, 0.2],
-        [0, -d / 2, w, 0.2],
-        [w / 2, 0, 0.2, d],
-        [-w / 2, 0, 0.2, d],
-      ].map(([px, pz, sx, sz], i) => (
-        <mesh key={i} position={[px, 0.6, pz]} castShadow>
-          <boxGeometry args={[sx, 0.8, sz]} />
-          <meshStandardMaterial color={i % 2 ? "#facc15" : "#ef4444"} />
+    <Still>
+      <group position={[x, 0, z]}>
+        <mesh position={[0, 0.1, 0]} receiveShadow>
+          <boxGeometry args={[w, 0.2, d]} />
+          <meshStandardMaterial color="#334155" />
         </mesh>
-      ))}
-      {/* the roof on poles */}
-      {[-1, 1].flatMap((sx) =>
-        [-1, 1].map((sz) => (
-          <mesh key={`${sx}${sz}`} position={[(sx * w) / 2, 2.5, (sz * d) / 2]}>
-            <cylinderGeometry args={[0.12, 0.12, 5, 8]} />
-            <meshStandardMaterial color="#e5e7eb" />
+        {/* the fence */}
+        {[
+          [0, d / 2, w, 0.2],
+          [0, -d / 2, w, 0.2],
+          [w / 2, 0, 0.2, d],
+          [-w / 2, 0, 0.2, d],
+        ].map(([px, pz, sx, sz], i) => (
+          <mesh key={i} position={[px, 0.6, pz]} castShadow>
+            <boxGeometry args={[sx, 0.8, sz]} />
+            <meshStandardMaterial color={i % 2 ? "#facc15" : "#ef4444"} />
           </mesh>
-        )),
-      )}
-      <mesh position={[0, 5.1, 0]} castShadow>
-        <boxGeometry args={[w + 0.6, 0.25, d + 0.6]} />
-        <meshStandardMaterial color="#2563eb" />
-      </mesh>
-      {[...Array(n).keys()].map((k) => (
-        <group
-          key={k}
-          ref={(g) => {
-            cars.current[k] = g;
-          }}
-        >
-          <mesh castShadow>
-            <boxGeometry args={[1.2, 0.5, 1.7]} />
-            <meshStandardMaterial color={["#ef4444", "#22c55e", "#3b82f6", "#facc15", "#a855f7", "#f97316"][k]} />
-          </mesh>
-          <mesh position={[0, 0, 0]}>
-            <torusGeometry args={[0.95, 0.12, 6, 16]} />
-            <meshStandardMaterial color="#111" />
-          </mesh>
-          <mesh position={[0, 0.9, -0.5]}>
-            <cylinderGeometry args={[0.03, 0.03, 1.4, 4]} />
-            <meshStandardMaterial color="#d1d5db" />
-          </mesh>
-        </group>
-      ))}
-    </group>
+        ))}
+        {/* the roof on poles */}
+        {[-1, 1].flatMap((sx) =>
+          [-1, 1].map((sz) => (
+            <mesh key={`${sx}${sz}`} position={[(sx * w) / 2, 2.5, (sz * d) / 2]}>
+              <cylinderGeometry args={[0.12, 0.12, 5, 8]} />
+              <meshStandardMaterial color="#e5e7eb" />
+            </mesh>
+          )),
+        )}
+        {/* (its roof see-through: the cars and those on them seen from above) */}
+        <mesh position={[0, 5.1, 0]}>
+          <boxGeometry args={[w + 0.6, 0.25, d + 0.6]} />
+          <meshStandardMaterial color="#2563eb" transparent opacity={0.3} depthWrite={false} />
+        </mesh>
+        {[...Array(n).keys()].map((k) => (
+          <group
+            key={k}
+            ref={(g) => {
+              cars.current[k] = g;
+            }}
+            userData={{ noMerge: true }}
+          >
+            <mesh castShadow>
+              <boxGeometry args={[1.2, 0.5, 1.7]} />
+              <meshStandardMaterial color={["#ef4444", "#22c55e", "#3b82f6", "#facc15", "#a855f7", "#f97316"][k]} />
+            </mesh>
+            <mesh position={[0, 0, 0]}>
+              <torusGeometry args={[0.95, 0.12, 6, 16]} />
+              <meshStandardMaterial color="#111" />
+            </mesh>
+            <mesh position={[0, 0.9, -0.5]}>
+              <cylinderGeometry args={[0.03, 0.03, 1.4, 4]} />
+              <meshStandardMaterial color="#d1d5db" />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </Still>
   );
 }
 
@@ -2652,7 +2797,8 @@ export function FunfairLights({ sky }: { sky: MutableRefObject<Sky> }) {
   return (
     <>
       <instancedMesh frustumCulled={false} ref={bulbRef} args={[undefined, undefined, bulbs.length]}>
-        <sphereGeometry args={[0.09, 8, 6]} />
+        {/* (a bulb's a few cm across: 8 faces look as round as 80) */}
+        <octahedronGeometry args={[0.09, 0]} />
         <meshBasicMaterial ref={bulbMat} toneMapped={false} transparent opacity={0.25} />
       </instancedMesh>
       <instancedMesh frustumCulled={false} ref={postRef} args={[undefined, undefined, posts.length]} castShadow>
@@ -2664,7 +2810,7 @@ export function FunfairLights({ sky }: { sky: MutableRefObject<Sky> }) {
         <meshStandardMaterial color="#1f2937" />
       </instancedMesh>
       <instancedMesh frustumCulled={false} ref={capRef} args={[undefined, undefined, bollards.length]}>
-        <sphereGeometry args={[0.13, 10, 8]} />
+        <sphereGeometry args={Q.high ? [0.13, 10, 8] : [0.13, 7, 5]} />
         <meshStandardMaterial ref={capMat} color="#fff7d6" emissive="#ffd88a" emissiveIntensity={0} />
       </instancedMesh>
       <instancedMesh frustumCulled={false} ref={poolRef} args={[undefined, undefined, bollards.length]}>
@@ -2822,13 +2968,8 @@ function House({ b, groupRef, children }: { b: Building; groupRef: (g: THREE.Gro
           ))}
           {/* roof: a gable, or flat with a ledge */}
           {b.gable ? (
-            // (a four-sided pyramid with a unit square base, turned square to the walls, then stretched to the building, 30 cm
-            // over each side: a square one over a long building hangs far over the short sides and leaves the corners out)
-            <group position={[0, h + 1.2, 0]} scale={[b.w + 0.6, 1, b.d + 0.6]}>
-              <mesh rotation-y={Math.PI / 4} castShadow>
-                <coneGeometry args={[Math.SQRT1_2, 2.4, 4]} />
-                <meshStandardMaterial color={b.roof} flatShading />
-              </mesh>
+            <group position={[0, h, 0]}>
+              <GableRoof w={b.w} d={b.d} rise={2.4} colour={b.roof} wall={b.wall} />
             </group>
           ) : (
             <mesh position={[0, h + 0.2, 0]} castShadow>
@@ -2928,7 +3069,7 @@ function FuelForecourt({ b, sky }: { b: Building; sky: MutableRefObject<Sky> }) 
     };
   }, [b, c]);
   // (the price in bá khí, the town's money)
-  const prices = useMemo(() => [`E10 95-V  5 ${BK}`, `E10 95-III  4 ${BK}`], []);
+  const prices = useMemo(() => FUEL_PRICES.map((f) => `${f.name}  ${f.price} ${BK}`), []);
   return (
     <group>
       {/* the apron: 16 m wide, but kept inside the block's kerb (it mustn't hang out over the road) */}
@@ -3389,7 +3530,69 @@ function HomeFence({
 }
 
 /** How high the villa's landing at its door stands. */
-const STEP_UP = 0.3;
+
+/**
+ * A pitched roof on walls `w` × `d` (its foot at the walls' top, y 0): two sloping slabs meeting at a ridge `rise` m up,
+ * along the longer side, hanging `over` m past the walls all round; the triangle between them at each end (the gable) in
+ * the walls' colour.
+ */
+export function GableRoof({
+  w,
+  d,
+  rise,
+  colour,
+  wall,
+  over = 0.3,
+}: {
+  w: number;
+  d: number;
+  rise: number;
+  colour: string;
+  wall: string;
+  over?: number;
+}) {
+  // (worked out with the ridge along x; turned a quarter when the house is deeper than it's wide)
+  const along = w >= d;
+  const len = along ? w : d;
+  const span = along ? d : w;
+  const half = span / 2;
+  const slope = Math.atan2(rise, half);
+  const t = 0.12;
+  // (a slab's length down the slope: from the ridge to `over` past the wall, where it's that much lower again)
+  const run = Math.hypot(half + over, rise * (1 + over / half));
+  const gable = useMemo(() => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-half, 0);
+    sh.lineTo(half, 0);
+    sh.lineTo(0, rise);
+    sh.lineTo(-half, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false });
+    g.translate(0, 0, -0.025);
+    return g;
+  }, [half, rise]);
+  return (
+    <group rotation-y={along ? 0 : Math.PI / 2}>
+      {[-1, 1].map((side) => (
+        // a slab: from the ridge down and out past the wall's top (by `over`, keeping the slope)
+        <mesh
+          key={side}
+          position={[0, rise / 2 - (over * rise) / half / 2 + t / 2, side * (half / 2 + over / 2)]}
+          rotation-x={side * slope}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[len + 2 * over, t, run]} />
+          <meshStandardMaterial color={colour} />
+        </mesh>
+      ))}
+      {[-1, 1].map((end) => (
+        <mesh key={end} geometry={gable} position={[end * (len / 2), 0, 0]} rotation-y={Math.PI / 2} castShadow>
+          <meshStandardMaterial color={wall} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 
 /** A villa: four floors, the lower two broad with a columned porch, the upper two set back behind glass-railed terraces,
  *  big windows lit at night, flat roofs with planters. Its middle at (0, 0, 0), its front +z. */
@@ -3737,12 +3940,9 @@ function HomeHouse({ plot, home, player }: { plot: Plot; home: Home; player: Mut
                 <meshStandardMaterial color={roof} />
               </mesh>
               {k.floors === 1 ? (
-                // one floor: a gable, a four-sided pyramid square to the walls, stretched to the house (30 cm over each side)
-                <group position={[0, h + 0.9, 0]} scale={[k.w + 0.6, 1, k.d + 0.6]}>
-                  <mesh rotation-y={Math.PI / 4} castShadow>
-                    <coneGeometry args={[Math.SQRT1_2, 1.8, 4]} />
-                    <meshStandardMaterial color={roof} flatShading />
-                  </mesh>
+                // one floor: a pitched roof
+                <group position={[0, h, 0]}>
+                  <GableRoof w={k.w} d={k.d} rise={1.8} colour={roof} wall={wall} />
                 </group>
               ) : (
                 // two or three floors: a flat roof in the roof's colour, a low parapet round it
@@ -4084,7 +4284,7 @@ export function Lamps({ sky, player }: { sky: MutableRefObject<Sky>; player: Mut
         <meshStandardMaterial color="#374151" />
       </instancedMesh>
       <instancedMesh frustumCulled={false} ref={bulbs} args={[undefined, undefined, count]}>
-        <sphereGeometry args={[0.3, 10, 8]} />
+        <sphereGeometry args={Q.high ? [0.3, 10, 8] : [0.3, 7, 5]} />
         <meshStandardMaterial ref={bulbMat} color="#fef9c3" emissive="#ffd27a" emissiveIntensity={0} />
       </instancedMesh>
       {/* the pool of light on the ground under each lamp: wide, soft at the edge */}
@@ -4271,7 +4471,38 @@ export function Park() {
   );
 }
 
-/** Billboards with the logo, by the roads. */
+/** The caption under the picture. */
+const MAYOR_LINES = ["Truy Nã thưởng 500"];
+/** The mayor's picture (`size` m wide, on both faces), framed dark, his title on a strip under it (both faces too). */
+function MayorBoard({ size }: { size: number }) {
+  const tex = useTexture("/city/mayor.jpg");
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const h = size * (997 / 1024);
+  return (
+    <group>
+      <mesh position={[0, 0, -0.06]}>
+        <boxGeometry args={[size + 0.3, h + 0.3, 0.1]} />
+        <meshStandardMaterial color="#111" />
+      </mesh>
+      {/* the picture on both faces (the back one turned round, so it reads the right way from behind) */}
+      {[0, 1].map((back) => (
+        <mesh key={back} position={[0, 0, back ? -0.12 : 0]} rotation-y={back ? Math.PI : 0}>
+          <planeGeometry args={[size, h]} />
+          <meshBasicMaterial map={tex} toneMapped={false} />
+        </mesh>
+      ))}
+      <group position={[0, -h / 2 - 0.65, -0.06]}>
+        <mesh>
+          <boxGeometry args={[size + 0.3, 0.95, 0.1]} />
+          <meshStandardMaterial color="#111" />
+        </mesh>
+        <Sign2 lines={MAYOR_LINES} height={0.75} gap={0.14} bg="#111111" fg="#facc15" />
+      </group>
+    </group>
+  );
+}
+
+/** Billboards by the roads: the logo; the one facing the lake, the mayor. */
 export function Billboards() {
   const spots: [number, number, number][] = [
     [roadX(0) - ROAD / 2 - 3, edgeZ(1) + 10, Math.PI / 2],
@@ -4288,9 +4519,15 @@ export function Billboards() {
               <meshStandardMaterial color="#4b5563" />
             </mesh>
           ))}
-          <group position={[0, 6.6, 0]}>
-            <Logo size={4} />
-          </group>
+          {i === 0 ? (
+            <group position={[0, 7.2, 0]}>
+              <MayorBoard size={4} />
+            </group>
+          ) : (
+            <group position={[0, 6.6, 0]}>
+              <Logo size={4} />
+            </group>
+          )}
         </group>
       ))}
     </>
@@ -4433,11 +4670,12 @@ function Grandstand({ g, seed }: { g: GrandstandT; seed: number }) {
         </mesh>
         {/* the crowd */}
         <instancedMesh frustumCulled={false} ref={bodies} args={[undefined, undefined, people.length]} castShadow>
-          <capsuleGeometry args={[0.17, 0.36, 3, 8]} />
+          {/* (the lighter look: fewer facets, a crowd far off) */}
+          <capsuleGeometry args={Q.high ? [0.17, 0.36, 3, 8] : [0.17, 0.36, 2, 6]} />
           <meshStandardMaterial />
         </instancedMesh>
         <instancedMesh frustumCulled={false} ref={heads} args={[undefined, undefined, people.length]}>
-          <sphereGeometry args={[0.14, 10, 8]} />
+          <sphereGeometry args={Q.high ? [0.14, 10, 8] : [0.14, 7, 5]} />
           <meshStandardMaterial />
         </instancedMesh>
         {/* the roof: on posts at the front, sloping down to the back wall; its fascia carries the name and the logo */}
@@ -4470,7 +4708,11 @@ function Grandstand({ g, seed }: { g: GrandstandT; seed: number }) {
 }
 
 /** The leaderboard's face (for now a mock-up: the rows wait for the time trial). */
-function boardTexture() {
+/** A lap time as m:ss.cc. */
+export const fmtLap = (ms: number) =>
+  `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}.${String(Math.floor((ms % 1000) / 10)).padStart(2, "0")}`;
+
+function boardTexture(rows: { name: string; ms: number }[]) {
   const c = document.createElement("canvas");
   c.width = 520;
   c.height = 640;
@@ -4499,12 +4741,14 @@ function boardTexture() {
     x.fillStyle = medal[i] ?? "#94a3b8";
     x.font = "bold 26px sans-serif";
     x.fillText(`${i + 1}`, 40, y);
-    x.fillStyle = "#64748b";
+    const r = rows[i];
+    x.fillStyle = r ? "#f8fafc" : "#64748b";
     x.font = "24px sans-serif";
-    x.fillText("Chưa có ai", 90, y);
+    x.fillText(r ? (r.name.length > 16 ? `${r.name.slice(0, 15)}…` : r.name) : "Chưa có ai", 90, y);
     x.textAlign = "right";
+    x.fillStyle = r ? "#fde047" : "#64748b";
     x.font = "bold 24px monospace";
-    x.fillText("--:--.--", 480, y);
+    x.fillText(r ? fmtLap(r.ms) : "--:--.--", 480, y);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -4513,8 +4757,8 @@ function boardTexture() {
 }
 
 /** The round podium in the infield, a step up, the leaderboard on it (its back: the logo). */
-export function Podium() {
-  const tex = useMemo(boardTexture, []);
+export function Podium({ rows = [] }: { rows?: { name: string; ms: number }[] }) {
+  const tex = useMemo(() => boardTexture(rows), [rows]);
   // its light, like the plaza's logo: a real one before the board, a warm pool round the podium (no halo: a sprite that close
   // to the board was cut off along its edges)
   const shine = useRef<THREE.PointLight>(null);
@@ -4932,15 +5176,162 @@ export function TrafficLights() {
   );
 }
 
-/** Where every car is now (for bumping the player): written by the cars each frame. */
+/** Where every car is now (for bumping the player), its heading and speed: written by the cars each frame. */
 export const CAR_SPOTS: { x: number; z: number }[] = ROUTES.map(() => ({ x: 1e9, z: 1e9 }));
+export const CAR_HEADS: number[] = ROUTES.map(() => 0);
+export const CAR_SPEEDS: number[] = ROUTES.map(() => 0);
+/** A car held still (a passenger getting out): true while it is. */
+export const CAR_HOLD: boolean[] = ROUTES.map(() => false);
+/**
+ * The player as the traffic sees them: not there at all (`ghost`: asleep, up high, a passenger), on a bike (`riding`:
+ * waited for and honked at, never run into); and the last time a car ran them down (`seq` goes up; which way they're
+ * flung, to the roadside).
+ */
+export const ME_ON_ROAD = { ghost: false, riding: false, car: -1, ranRed: false };
+export const KNOCK = { seq: 0, dx: 0, dz: 0 };
+/**
+ * A delivery: one of the riders (its number), off its round to fetch an order from a shop and bring it to the player
+ * (the nearest road to them): to the shop, two seconds there picking it up, to the player, waiting for them (following
+ * if they move off), then back to its round. The game starts it and hears how it's going (`onStage`), and when the
+ * player's reached it (`onHanded`); it can call it off (`stage = "back"`).
+ */
+export type Errand = {
+  bike: number;
+  stage: "toShop" | "pickup" | "toYou" | "waiting" | "back";
+  shop: { x: number; z: number };
+  path: { x: number; z: number }[];
+  d: number;
+  until: number;
+  /** where round its route it joins again, coming back */
+  rejoin: number;
+  /** where it's heading for the player (to see if they've moved off) */
+  drop: { x: number; z: number };
+  /** the shop's door (it pulls in on that side of the road to pick up) */
+  door: { x: number; z: number };
+};
+export const DELIVERY: { e: Errand | null; onStage?: (stage: Errand["stage"]) => void; onHanded?: () => void } = { e: null };
+/** The riders' numbers (their routes), for picking the one nearest a shop. */
+export const RIDERS = ROUTES.map((r, i) => (r.kind === "bike" ? i : -1)).filter((i) => i >= 0);
+const PICKUP_MS = 2000;
+/** A rider out on a delivery: 25% quicker than on its round, riding this far right of the road's middle (its lane). */
+const ERRAND_SPEED = BIKE_SPEED * 1.25;
+const ERRAND_LANE = 2.5;
+const ERRAND_KERB = 4.3;
+/** A rider stopped at the kerb (picking up an order, or waiting for the player): no one's in its way. */
+const atKerb = (j: number) => DELIVERY.e?.bike === j && (DELIVERY.e.stage === "pickup" || DELIVERY.e.stage === "waiting");
+/** How near (m) the player comes to the rider to take the order; how far they may move off before it follows. */
+const HAND_REACH = 3;
+const FOLLOW_AFTER = 8;
+
+/** A rider's way from where it is to a spot, along the town's roads' middle lines (it rides its lane beside them). */
+export function riderPath(from: { x: number; z: number }, to: { x: number; z: number }) {
+  return roundCorners(townRoute(from, to), TURN_R);
+}
+/** How wide (m) a turn is taken on a way found through the town (its middle line: a lane's ±2.5 m either side). */
+const TURN_R = 6;
+/** A way's corners rounded off: each a curve (a few points) from `r` m before it to `r` m after (less on a short leg). */
+function roundCorners(pts: { x: number; z: number }[], r: number) {
+  if (pts.length < 3) return pts;
+  const out = [pts[0]];
+  for (let k = 1; k < pts.length - 1; k++) {
+    const a = pts[k - 1];
+    const b = pts[k];
+    const c = pts[k + 1];
+    const l1 = Math.hypot(b.x - a.x, b.z - a.z);
+    const l2 = Math.hypot(c.x - b.x, c.z - b.z);
+    const ux = (b.x - a.x) / (l1 || 1);
+    const uz = (b.z - a.z) / (l1 || 1);
+    const wx = (c.x - b.x) / (l2 || 1);
+    const wz = (c.z - b.z) / (l2 || 1);
+    // (straight on: nothing to round)
+    if (ux * wx + uz * wz > 0.99) {
+      out.push(b);
+      continue;
+    }
+    const t = Math.min(r, l1 / 2, l2 / 2);
+    const p1 = { x: b.x - ux * t, z: b.z - uz * t };
+    const p2 = { x: b.x + wx * t, z: b.z + wz * t };
+    for (let q = 0; q <= 8; q++) {
+      const f = q / 8;
+      const m = 1 - f;
+      out.push({ x: m * m * p1.x + 2 * m * f * b.x + f * f * p2.x, z: m * m * p1.z + 2 * m * f * b.z + f * f * p2.z });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/** Along a path (points) `d` m: where, and which way it faces. */
+function along(path: { x: number; z: number }[], d: number) {
+  for (let k = 0; k < path.length - 1; k++) {
+    const a = path[k];
+    const b = path[k + 1];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (d <= len || k === path.length - 2) {
+      const f = len ? Math.max(0, Math.min(1, d / len)) : 1;
+      return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, heading: Math.atan2(b.x - a.x, b.z - a.z) };
+    }
+    d -= len;
+  }
+  const p = path[path.length - 1] ?? { x: 0, z: 0 };
+  return { x: p.x, z: p.z, heading: 0 };
+}
+/**
+ * Riding `lane` m right of a path's middle line, `d` m along: where, and which way it faces. Its heading's taken across
+ * a few metres (not from the one short piece it's on), so round a bend both turn smoothly, not a piece at a time.
+ */
+function laneAt(path: { x: number; z: number }[], d: number, lane: number) {
+  const c = along(path, d);
+  const a = along(path, d - 1.5);
+  const b = along(path, d + 1.5);
+  const h = Math.hypot(b.x - a.x, b.z - a.z) > 0.2 ? Math.atan2(b.x - a.x, b.z - a.z) : c.heading;
+  return { x: c.x - Math.cos(h) * lane, z: c.z + Math.sin(h) * lane, heading: h };
+}
+const pathLen = (path: { x: number; z: number }[]) =>
+  path.slice(1).reduce((t, p, k) => t + Math.hypot(p.x - path[k].x, p.z - path[k].z), 0);
+/** The spot round a route nearest a point (as 0–1 round it). */
+function nearestOnRoute(rt: (typeof ROUTES)[number], x: number, z: number) {
+  let best = 0;
+  let bd = Infinity;
+  const n = Math.ceil(rt.total / 2);
+  for (let k = 0; k < n; k++) {
+    const q = carAt(rt, k / n);
+    const d = (q.x - x) ** 2 + (q.z - z) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = k / n;
+    }
+  }
+  return best;
+}
+
+/** The rider out on a delivery called back to its round (the order taken, or given up on). */
+export function riderGoBack() {
+  const e = DELIVERY.e;
+  if (!e || e.stage === "back") return;
+  const rt = ROUTES[e.bike];
+  const here = CAR_SPOTS[e.bike];
+  e.rejoin = nearestOnRoute(rt, here.x, here.z);
+  e.path = riderPath(here, carAt(rt, e.rejoin));
+  e.d = 0;
+  e.stage = "back";
+}
+
+/** How long (s) a car waits for the player to get out of its way, before driving on. */
+const WAIT_MAX = 5;
+/** How long (ms) its headlights flash at them. */
+const FLASH_MS = 1100;
+/** After that, how long (ms) it drives on, through where they stand. */
+const RAM_MS = 4000;
 const LOOK_AHEAD = 7; // m: how far ahead along its lane a car looks for someone in the road
+const IN_WAY = 2.4; // m: that near its lane is in its way (a little more than the 2.3 m it keeps the player off it)
 const BRAKE = 9; // m/s², slowing down; and speeding up again
 const SIGNAL_AHEAD = 16; // m: how far ahead a car looks for a turn, to put its indicator on
 
 /**
- * A car driving round its route at its own pace: it looks ahead along its lane and, someone standing in the way, slows to
- * a stop and waits for them to get out of the road, then drives on.
+ * A car driving round its route at its own pace: it looks ahead along its lane and, the player standing in the way, slows
+ * to a stop and waits for them to get out of the road (after a second: two honks and a flash of its lights); after WAIT_MAX s it drives on
+ * and knocks them to the roadside. Each phone drives its own traffic (nobody else's player stops it).
  */
 function Car({
   colour,
@@ -4974,6 +5365,19 @@ function Car({
   );
   const s = useRef(at); // where round its route (0–1)
   const v = useRef(CAR_SPEED);
+  // how long the player's been in its way (s), the last second it honked, until when it drives on regardless (ms)
+  const wait = useRef(0);
+  const honked = useRef(0);
+  const ram = useRef(0);
+  // its headlights flashing at them, till when (ms)
+  const flash = useRef(0);
+  // a rider out with the player's order: a tag over it; how far right of the road's middle it rides (its lane, or the
+  // other one, overtaking), and where it's heading for
+  const tag = useRef<THREE.Group>(null);
+  // its heading as drawn (eased with the player aboard)
+  const smooth = useRef(0);
+  const lane = useRef(ERRAND_LANE);
+  const laneTo = useRef(ERRAND_LANE);
   // the indicators: amber, lit in turn (blinking) on the side it's about to turn to
   const blink = useMemo(
     () => ({
@@ -4985,29 +5389,172 @@ function Car({
   useFrame((st, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05);
     const total = rt.total;
-    // is anyone in the way? the player within 1.9 m of the lane, from the car's front out to LOOK_AHEAD m
+    // off on a delivery (a rider only): along its own way, not its round
+    const e = DELIVERY.e;
+    if (e && e.bike === i) {
+      const now = performance.now();
+      const pl = player.current;
+      const here = CAR_SPOTS[i];
+      const go = (to: { x: number; z: number }, stage: Errand["stage"]) => {
+        laneTo.current = ERRAND_LANE;
+        e.path = riderPath(here, to);
+        e.d = 0;
+        e.stage = stage;
+        DELIVERY.onStage?.(stage);
+      };
+      if (e.stage === "pickup" && now > e.until) {
+        const t = nearestTownRoad(pl.x, pl.z);
+        e.drop = { x: t.x, z: t.z };
+        go(e.drop, "toYou");
+      }
+      // (on the way to them, or waiting: they've moved off a good way, after them)
+      if (e.stage === "toYou" || e.stage === "waiting") {
+        const t = nearestTownRoad(pl.x, pl.z);
+        if (Math.hypot(t.x - e.drop.x, t.z - e.drop.z) > FOLLOW_AFTER) {
+          e.drop = { x: t.x, z: t.z };
+          go(e.drop, "toYou");
+        }
+      }
+      // (reached: theirs)
+      if (e.stage === "waiting" && Math.hypot(pl.x - here.x, pl.z - here.z) < HAND_REACH) {
+        DELIVERY.onHanded?.();
+        riderGoBack();
+      }
+      const moving = e.stage === "toShop" || e.stage === "toYou" || e.stage === "back";
+      // (its lane: the right one, beside the road's middle; something slow in it ahead: round it on the other side if
+      // nothing's coming that way, else held behind it; past it, back to the right. Red lights: straight through)
+      const c = along(e.path, e.d);
+      const fx = Math.sin(c.heading);
+      const fz = Math.cos(c.heading);
+      const rx = -Math.cos(c.heading);
+      const rz = Math.sin(c.heading);
+      const inLane = (lat: number, from: number, to: number, width: number) =>
+        CAR_SPOTS.some((q, j) => {
+          if (j === i) return false;
+          const ax = q.x - c.x;
+          const az = q.z - c.z;
+          const f = ax * fx + az * fz;
+          return f > from && f < to && Math.abs(ax * rx + az * rz - lat) < width;
+        });
+      let hold = false;
+      if (moving) {
+        if (Math.abs(laneTo.current) > ERRAND_LANE) laneTo.current = ERRAND_LANE;
+        if (inLane(lane.current, 1.5, 7, 1.4)) {
+          if (!inLane(-ERRAND_LANE, -3, 18, 1.6)) laneTo.current = -ERRAND_LANE;
+          else hold = true;
+        } else if (laneTo.current < 0 && !inLane(ERRAND_LANE, -4, 5, 1.4)) laneTo.current = ERRAND_LANE;
+      } else {
+        // (on the side of the road the shop's on, picking up; the player's side, waiting for them)
+        const t = e.stage === "pickup" ? e.door : pl;
+        laneTo.current = ERRAND_KERB * ((t.x - c.x) * rx + (t.z - c.z) * rz >= 0 ? 1 : -1);
+      }
+      // (stopped, picking up or waiting: pulled in to the kerb, out of everyone's way)
+      lane.current += THREE.MathUtils.clamp(laneTo.current - lane.current, -3 * dt, 3 * dt);
+      v.current = moving && !hold ? Math.min(ERRAND_SPEED, v.current + BRAKE * 0.6 * dt) : Math.max(0, v.current - BRAKE * 1.6 * dt);
+      if (moving) {
+        e.d += v.current * dt;
+        if (e.d >= pathLen(e.path)) {
+          if (e.stage === "toShop") {
+            e.stage = "pickup";
+            e.until = now + PICKUP_MS;
+            DELIVERY.onStage?.("pickup");
+          } else if (e.stage === "toYou") {
+            e.stage = "waiting";
+            DELIVERY.onStage?.("waiting");
+          } else {
+            // back on its round, where it joined it
+            s.current = e.rejoin;
+            DELIVERY.e = null;
+          }
+        }
+      }
+      const p = DELIVERY.e ? laneAt(e.path, e.d, lane.current) : carAt(rt, s.current);
+      g.current!.position.set(p.x, 0.02, p.z);
+      g.current!.rotation.y = p.heading;
+      g.current!.visible = isNear(st.camera, p.x, p.z, near() + 15);
+      if (tag.current) tag.current.visible = !!DELIVERY.e && e.stage !== "back";
+      CAR_SPOTS[i].x = p.x;
+      CAR_SPOTS[i].z = p.z;
+      CAR_HEADS[i] = p.heading;
+      CAR_SPEEDS[i] = v.current;
+      return;
+    }
+    if (tag.current) tag.current.visible = false;
+    // is the player in the way? within IN_WAY m of the lane, from the car's front out to LOOK_AHEAD m, or just in front of
+    // its bonnet (on a bend the lane ahead swings away from where the car's nose is going); not while it's driving on
+    // through them, nor while they're not there at all
     const pl = player.current;
+    const now = performance.now();
     let blocked = false;
-    for (let d = 1.5; d <= LOOK_AHEAD; d += 1) {
-      const q = carAt(rt, s.current + d / total);
-      if (Math.hypot(q.x - pl.x, q.z - pl.z) < 1.9) {
-        blocked = true;
-        break;
+    if (!ME_ON_ROAD.ghost && now > ram.current) {
+      for (let d = 1.5; d <= LOOK_AHEAD; d += 0.75) {
+        const q = carAt(rt, s.current + d / total);
+        if (Math.hypot(q.x - pl.x, q.z - pl.z) < IN_WAY) {
+          blocked = true;
+          break;
+        }
+      }
+      const c0 = carAt(rt, s.current);
+      const ax = pl.x - c0.x;
+      const az = pl.z - c0.z;
+      if (!blocked && Math.hypot(ax, az) < 3 && ax * Math.sin(c0.heading) + az * Math.cos(c0.heading) > 0) blocked = true;
+    }
+    // waited on them: after a second, two honks and a flash of its headlights (once); past WAIT_MAX, on it goes (a rider's
+    // only ever waited for)
+    if (blocked) {
+      wait.current += dt;
+      if (wait.current >= 1 && !honked.current) {
+        honked.current = 1;
+        const here0 = carAt(rt, s.current);
+        const vol = Math.max(0, 1 - Math.hypot(here0.x - pl.x, here0.z - pl.z) / 40);
+        honk(rt.kind, vol);
+        setTimeout(() => honk(rt.kind, vol), 380);
+        flash.current = now + FLASH_MS;
+      }
+      if (wait.current >= WAIT_MAX && !ME_ON_ROAD.riding) {
+        ram.current = now + RAM_MS;
+        blocked = false;
+      }
+    } else if (now > ram.current) {
+      wait.current = 0;
+      honked.current = 0;
+    }
+    // driving on through them: reaching them, a car knocks them to the roadside (to the side of the lane they're on); a
+    // motorbike only shoves them along out of its way
+    if (now < ram.current && !ME_ON_ROAD.ghost && rt.kind === "car") {
+      const h0 = carAt(rt, s.current);
+      // (within reach of its bumper: the player's kept 2.3 m off a car's middle, so a little more than that)
+      if (Math.hypot(h0.x - pl.x, h0.z - pl.z) < 2.8) {
+        const rx = -Math.cos(h0.heading);
+        const rz = Math.sin(h0.heading);
+        const side = (pl.x - h0.x) * rx + (pl.z - h0.z) * rz >= 0 ? 1 : -1;
+        Object.assign(KNOCK, { seq: KNOCK.seq + 1, dx: rx * side, dz: rz * side });
+        ram.current = now + 900;
       }
     }
+    // a passenger getting out: held still
+    if (CAR_HOLD[i]) blocked = true;
     // a car ahead in its lane (queueing at the lights, or just slower): keep back from it
     if (!blocked)
       for (let d = 3; d <= 6.5 && !blocked; d += 0.7) {
         const q = carAt(rt, s.current + d / total);
         for (let j = 0; j < CAR_SPOTS.length; j++)
-          if (j !== i && Math.hypot(CAR_SPOTS[j].x - q.x, CAR_SPOTS[j].z - q.z) < 1.6) {
+          if (j !== i && !atKerb(j) && Math.hypot(CAR_SPOTS[j].x - q.x, CAR_SPOTS[j].z - q.z) < 1.6) {
             blocked = true;
             break;
           }
       }
-    // the traffic lights: not yet in the crossroads, about to drive into it, its way not green: stop at the line
+    // the traffic lights: not yet in the crossroads, about to drive into it, its way not green: stop at the line (not
+    // with the player aboard: they're in a hurry, it runs the red)
     const here = carAt(rt, s.current);
-    if (!blocked && !inLights(here.x, here.z)) {
+    const aboard = ME_ON_ROAD.car === i;
+    // (with the player aboard: crossing on a red, noted (a once-only quest))
+    if (aboard && inLights(here.x, here.z)) {
+      const lamps = lightsAt(st.clock.elapsedTime);
+      const ns = Math.abs(Math.cos(here.heading)) > Math.abs(Math.sin(here.heading));
+      if ((ns ? lamps.ns : lamps.ew) === "red") ME_ON_ROAD.ranRed = true;
+    }
+    if (!blocked && !aboard && !inLights(here.x, here.z)) {
       const lamps = lightsAt(st.clock.elapsedTime);
       for (let d = 2.2; d <= 5; d += 0.4) {
         const q = carAt(rt, s.current + d / total);
@@ -5019,23 +5566,32 @@ function Car({
         }
       }
     }
-    const top = rt.kind === "bike" ? BIKE_SPEED : CAR_SPEED;
+    const top = (rt.kind === "bike" ? BIKE_SPEED : CAR_SPEED) * (aboard ? 1.25 : 1);
     v.current = blocked ? Math.max(0, v.current - BRAKE * 1.6 * dt) : Math.min(top, v.current + BRAKE * 0.5 * dt);
     s.current = (s.current + (v.current * dt) / total) % 1;
     const p = carAt(rt, s.current);
+    // (with the player aboard: its heading eased round the bends, not turned a corner piece at a time)
+    if (aboard) {
+      const dh = Math.atan2(Math.sin(p.heading - smooth.current), Math.cos(p.heading - smooth.current));
+      smooth.current += dh * Math.min(1, dt * 6);
+    } else smooth.current = p.heading;
     g.current!.position.set(p.x, 0.02, p.z);
-    g.current!.rotation.y = p.heading;
+    g.current!.rotation.y = smooth.current;
     g.current!.visible = isNear(st.camera, p.x, p.z, near() + 15);
     CAR_SPOTS[i].x = p.x;
     CAR_SPOTS[i].z = p.z;
+    CAR_HEADS[i] = smooth.current;
+    CAR_SPEEDS[i] = v.current;
     // a turn coming up (its heading swinging by more than ~35° in the next 16 m): blink that side
     const ahead = carAt(rt, s.current + SIGNAL_AHEAD / total).heading;
     const turn = Math.atan2(Math.sin(ahead - p.heading), Math.cos(ahead - p.heading));
     // (its heading growing turns it towards +x on the map: its left, as it faces +z at heading 0)
     const on = Math.floor(st.clock.elapsedTime * 3) % 2 === 0;
     const n = sky.current.night;
-    head.emissiveIntensity = 1 + n * 3;
-    beam.opacity = n * 0.6;
+    // (flashing at the player: on full and off, a few times)
+    const flashing = now < flash.current && Math.floor((flash.current - now) / 170) % 2 === 0;
+    head.emissiveIntensity = flashing ? 9 : 1 + n * 3;
+    beam.opacity = flashing ? 0.9 : n * 0.6;
     blink.left.emissiveIntensity = turn > 0.6 && on ? 2.2 : 0;
     blink.right.emissiveIntensity = turn < -0.6 && on ? 2.2 : 0;
   });
@@ -5043,6 +5599,9 @@ function Car({
     return (
       <group ref={g}>
         <DeliveryBike box={colour} blink={blink} head={head} beam={beam} />
+        <group ref={tag} visible={false}>
+          <Label text="🛵 Đơn của bạn" y={2.3} height={0.5} bg="#16a34a" fg="#ffffff" />
+        </group>
       </group>
     );
   return (
@@ -5085,11 +5644,194 @@ function Car({
   );
 }
 
+/** How many police cars patrol the town (each with its spot after the route cars' in CAR_SPOTS). */
+const PATROLS = 2;
+for (let k = 0; k < PATROLS; k++) {
+  CAR_SPOTS.push({ x: 1e9, z: 1e9 });
+  CAR_HEADS.push(0);
+  CAR_SPEEDS.push(0);
+  CAR_HOLD.push(false);
+}
+/** The town's crossroads (where a patrol may head for next). */
+const CROSSROADS = Array.from({ length: (GRID_C + 1) * (GRID_R + 1) }, (_, k) => ({
+  x: roadX(k % (GRID_C + 1)),
+  z: roadZ(Math.floor(k / (GRID_C + 1))),
+}));
+
+/** The police cars' numbers (in CAR_SPOTS), for giving the player a lift too. */
+export const PATROL_IDS = Array.from({ length: PATROLS }, (_, k) => ROUTES.length + k);
+
+/**
+ * A police car on patrol: white with a blue stripe, its light bar flashing red and blue; off to one crossroads after
+ * another (picked at random: in time, every street). Always by the rules: in its lane, queueing behind whatever's ahead,
+ * stopping at red lights, waiting for the player if they're in the road. It gives the player a lift (held still for
+ * them to get out), never any quicker for it.
+ */
+function Patrol({ k, player, sky }: { k: number; player: MutableRefObject<THREE.Vector3>; sky: MutableRefObject<Sky> }) {
+  const i = ROUTES.length + k;
+  const g = useRef<THREE.Group>(null);
+  const start = CROSSROADS[(k * 7 + 3) % CROSSROADS.length];
+  const path = useRef<{ x: number; z: number }[]>([start, start]);
+  const d = useRef(0);
+  const v = useRef(0);
+  const lane = useRef(ERRAND_LANE);
+  const red = useMemo(() => new THREE.MeshStandardMaterial({ color: "#7f1d1d", emissive: "#ff1a1a", emissiveIntensity: 0 }), []);
+  const blue = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1e3a8a", emissive: "#2f6bff", emissiveIntensity: 0 }), []);
+  // headlights (dipped beams on the road at night) and indicators, as every car has
+  const head = useMemo(() => new THREE.MeshStandardMaterial({ color: "#fffbe6", emissive: "#fff3c4", emissiveIntensity: 1 }), []);
+  const beam = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map: beamTexture(),
+        color: "#fff1c9",
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [],
+  );
+  const blink = useMemo(
+    () => ({
+      left: new THREE.MeshStandardMaterial({ color: "#7c4a03", emissive: "#ffb020", emissiveIntensity: 0 }),
+      right: new THREE.MeshStandardMaterial({ color: "#7c4a03", emissive: "#ffb020", emissiveIntensity: 0 }),
+    }),
+    [],
+  );
+  useFrame((st, dtRaw) => {
+    const dt = Math.min(dtRaw, 0.05);
+    // (there: off to another crossroads)
+    if (d.current >= pathLen(path.current)) {
+      const here = CAR_SPOTS[i].x < 1e8 ? CAR_SPOTS[i] : start;
+      let next = CROSSROADS[Math.floor(Math.random() * CROSSROADS.length)];
+      if (Math.hypot(next.x - here.x, next.z - here.z) < 20) next = CROSSROADS[(CROSSROADS.indexOf(next) + 5) % CROSSROADS.length];
+      path.current = roundCorners(townRoute(here, next), TURN_R);
+      d.current = 0;
+    }
+    const c = along(path.current, d.current);
+    const fx = Math.sin(c.heading);
+    const fz = Math.cos(c.heading);
+    const rx = -Math.cos(c.heading);
+    const rz = Math.sin(c.heading);
+    const inLane = (lat: number, from: number, to: number, width: number) =>
+      CAR_SPOTS.some((q, j) => {
+        if (j === i) return false;
+        const ax = q.x - c.x;
+        const az = q.z - c.z;
+        const f = ax * fx + az * fz;
+        return f > from && f < to && Math.abs(ax * rx + az * rz - lat) < width;
+      });
+    // the player in the road ahead: waited for
+    const pl = player.current;
+    const ax = pl.x - c.x;
+    const az = pl.z - c.z;
+    const pf = ax * fx + az * fz;
+    let hold = !ME_ON_ROAD.ghost && pf > 0 && pf < 7 && Math.abs(ax * rx + az * rz - ERRAND_LANE) < IN_WAY;
+    // (something ahead in its lane: behind it; a passenger getting out: held still)
+    if (!hold && inLane(ERRAND_LANE, 1.5, 7, 1.4)) hold = true;
+    if (CAR_HOLD[i]) hold = true;
+    // (the lights: not yet in the crossroads, about to drive into it, its way not green: stop at the line)
+    if (!hold && !inLights(c.x, c.z)) {
+      const lamps = lightsAt(st.clock.elapsedTime);
+      for (let dd = 2.2; dd <= 5; dd += 0.4) {
+        const q = along(path.current, d.current + dd);
+        if (inLights(q.x, q.z)) {
+          const ns = Math.abs(Math.cos(c.heading)) > Math.abs(Math.sin(c.heading));
+          if ((ns ? lamps.ns : lamps.ew) !== "green") hold = true;
+          break;
+        }
+      }
+    }
+    v.current = hold ? Math.max(0, v.current - BRAKE * 1.6 * dt) : Math.min(CAR_SPEED, v.current + BRAKE * 0.5 * dt);
+    d.current += v.current * dt;
+    const p = laneAt(path.current, d.current, lane.current);
+    const { x, z } = p;
+    const grp = g.current!;
+    grp.rotation.y = p.heading;
+    grp.position.set(x, 0.02, z);
+    grp.visible = isNear(st.camera, x, z, near() + 15);
+    CAR_SPOTS[i].x = x;
+    CAR_SPOTS[i].z = z;
+    CAR_HEADS[i] = grp.rotation.y;
+    CAR_SPEEDS[i] = v.current;
+    // the light bar: red and blue by turns, quick; brighter at night
+    const on = Math.floor(st.clock.elapsedTime * 4) % 2 === 0;
+    const n = sky.current.night;
+    const glow = 2.5 + n * 4;
+    red.emissiveIntensity = on ? glow : 0.2;
+    blue.emissiveIntensity = on ? 0.2 : glow;
+    // headlights; a turn coming up along its way (its heading swinging by more than ~35° in the next 16 m): that side blinks
+    head.emissiveIntensity = 1 + n * 3;
+    beam.opacity = n * 0.6;
+    const ahead = along(path.current, d.current + SIGNAL_AHEAD).heading;
+    const turn = Math.atan2(Math.sin(ahead - p.heading), Math.cos(ahead - p.heading));
+    const tick = Math.floor(st.clock.elapsedTime * 3) % 2 === 0;
+    blink.left.emissiveIntensity = turn > 0.6 && tick ? 2.2 : 0;
+    blink.right.emissiveIntensity = turn < -0.6 && tick ? 2.2 : 0;
+  });
+  return (
+    <group ref={g}>
+      <RoundedBox args={[1.8, 0.7, 4.2]} radius={0.26} smoothness={3} position={[0, 0.65, 0]} castShadow>
+        <meshStandardMaterial color="#f8fafc" metalness={0.3} roughness={0.45} />
+      </RoundedBox>
+      {/* the blue stripe down each side */}
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * 0.905, 0.62, 0]}>
+          <boxGeometry args={[0.02, 0.16, 3.6]} />
+          <meshStandardMaterial color="#1d4ed8" />
+        </mesh>
+      ))}
+      <RoundedBox args={[1.6, 0.62, 2.1]} radius={0.24} smoothness={3} position={[0, 1.22, -0.2]} castShadow>
+        <meshStandardMaterial color="#1e293b" roughness={0.2} />
+      </RoundedBox>
+      {/* the light bar on the roof: red on one side, blue on the other */}
+      <mesh position={[0, 1.58, -0.2]}>
+        <boxGeometry args={[1.2, 0.08, 0.32]} />
+        <meshStandardMaterial color="#111827" />
+      </mesh>
+      <mesh position={[-0.32, 1.7, -0.2]} material={red}>
+        <boxGeometry args={[0.52, 0.16, 0.3]} />
+      </mesh>
+      <mesh position={[0.32, 1.7, -0.2]} material={blue}>
+        <boxGeometry args={[0.52, 0.16, 0.3]} />
+      </mesh>
+      {[-0.85, 0.85].flatMap((x) =>
+        [-1.3, 1.3].map((z) => (
+          <mesh key={`${x}${z}`} position={[x, 0.35, z]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.35, 0.35, 0.3, 12]} />
+            <meshStandardMaterial color="#111" />
+          </mesh>
+        )),
+      )}
+      {/* the indicators at its four corners (left: +x, as it faces +z) */}
+      {[1, -1].flatMap((side) =>
+        [2.11, -2.11].map((z) => (
+          <mesh key={`${side}${z}`} position={[side * 0.78, 0.72, z]} material={side === 1 ? blink.left : blink.right}>
+            <boxGeometry args={[0.22, 0.14, 0.06]} />
+          </mesh>
+        )),
+      )}
+      {/* headlights (front: +z), the dipped beams on the road ahead at night */}
+      {[-0.6, 0.6].map((x) => (
+        <mesh key={x} position={[x, 0.7, 2.11]} material={head}>
+          <planeGeometry args={[0.4, 0.2]} />
+        </mesh>
+      ))}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.05, 5.3]} material={beam}>
+        <planeGeometry args={[3.4, 6.5]} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Traffic({ player, sky }: { player: MutableRefObject<THREE.Vector3>; sky: MutableRefObject<Sky> }) {
   return (
     <>
       {ROUTES.map((rt, i) => (
         <Car key={i} i={i} colour={rt.colour} at={rt.at} rt={rt} player={player} sky={sky} />
+      ))}
+      {Array.from({ length: PATROLS }, (_, k) => (
+        <Patrol key={`p${k}`} k={k} player={player} sky={sky} />
       ))}
     </>
   );
@@ -5207,21 +5949,58 @@ const HEED = 4.5;
  * turns to face them.
  */
 function Keeper({ b, i, player }: { b: Building; i: number; player: MutableRefObject<THREE.Vector3> }) {
-  const g = useRef<THREE.Group>(null);
-  const motion = useRef<Motion>({ speed: 0 });
   const door = doorOf(b);
   // the patch: along the front (x), from just off the wall out (z: away from the door, the building's face)
   const patch = useMemo(
     () => ({ x0: door.x - PATCH_W / 2, x1: door.x + PATCH_W / 2, z0: door.z + b.face * 0.7, z1: door.z + b.face * (0.7 + PATCH_D) }),
     [door.x, door.z, b.face],
   );
+  return (
+    <Pacer
+      patch={patch}
+      start={door.keeper}
+      heading={b.face === 1 ? 0 : Math.PI}
+      i={i}
+      y={0.16}
+      player={player}
+      look={KEEPER_LOOKS[b.id]}
+      label={BUILDINGS[b.id].npc}
+    />
+  );
+}
+
+/**
+ * Someone strolling about a patch of ground (a keeper at a door, the referee at the track's gate): a few steps to
+ * somewhere else in it, a pause, again; the player near, they stop and face them. Their job over their head.
+ */
+function Pacer({
+  patch,
+  start,
+  heading,
+  i,
+  y,
+  player,
+  look,
+  label,
+}: {
+  patch: { x0: number; x1: number; z0: number; z1: number };
+  start: { x: number; z: number };
+  heading: number;
+  i: number;
+  y: number;
+  player: MutableRefObject<THREE.Vector3>;
+  look: Look;
+  label: string;
+}) {
+  const g = useRef<THREE.Group>(null);
+  const motion = useRef<Motion>({ speed: 0 });
   const st8 = useRef({
-    x: door.keeper.x,
-    z: door.keeper.z,
-    tx: door.keeper.x,
-    tz: door.keeper.z,
+    x: start.x,
+    z: start.z,
+    tx: start.x,
+    tz: start.z,
     wait: 1 + (i % 4),
-    heading: b.face === 1 ? 0 : Math.PI,
+    heading,
     seed: i * 7919 + 17,
   });
   // (its own little random: the same town for everyone, but each keeper strolling its own way)
@@ -5271,29 +6050,30 @@ function Keeper({ b, i, player }: { b: Building; i: number; player: MutableRefOb
     dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     s.heading += dh * Math.min(1, dt * 5);
     motion.current.speed = speed;
-    g.current!.position.set(s.x, 0.16, s.z);
+    g.current!.position.set(s.x, y, s.z);
     g.current!.rotation.y = s.heading;
     g.current!.visible = isNear(camera, s.x, s.z);
   });
   return (
     <group ref={g}>
-      <Person look={KEEPER_LOOKS[b.id]} motion={motion} phase={i} />
-      <Label text={BUILDINGS[b.id].npc} y={2.45} height={0.38} bg="rgba(120,53,15,0.85)" fg="#fde68a" />
+      <Person look={look} motion={motion} phase={i} />
+      <Label text={label} y={2.45} height={0.38} bg="rgba(120,53,15,0.85)" fg="#fde68a" />
     </group>
   );
 }
 
+/** The referee's look, and the patch by the track's gate he strolls about (near enough to talk to anywhere in it). */
+const REFEREE_LOOK: Look = { shirt: "#111", pants: "#111", hair: "#e5e7eb", stripes: true, hat: "#111" };
+// (beside the gate's pillar, never into it: it stands 5 m out from the gate's middle, 0.6 m thick)
+const REFEREE_PATCH = { x0: TRACK_GATE.x - 0.6, x1: TRACK_GATE.x + 3.5, z0: TRACK_GATE.z - 1.4, z1: TRACK_GATE.z + 0.3 };
+
 export function Keepers({ player }: { player: MutableRefObject<THREE.Vector3> }) {
-  const still = useRef<Motion>({ speed: 0 });
   return (
     <>
       {WORLD.buildings.map((b, i) => (
         <Keeper key={b.id} b={b} i={i} player={player} />
       ))}
-      <group position={[TRACK_GATE.x, 0.05, TRACK_GATE.z]}>
-        <Person look={{ shirt: "#111", pants: "#111", hair: "#e5e7eb", stripes: true, hat: "#111" }} motion={still} phase={3} />
-        <Label text="Trọng tài" y={2.45} height={0.38} bg="rgba(120,53,15,0.85)" fg="#fde68a" />
-      </group>
+      <Pacer patch={REFEREE_PATCH} start={TRACK_GATE} heading={0} i={41} y={0.05} player={player} look={REFEREE_LOOK} label="Trọng tài" />
     </>
   );
 }
@@ -5378,7 +6158,8 @@ function TwinkleBulbs({ points, size = 0.1, speed = 4 }: { points: THREE.Vector3
   });
   return (
     <instancedMesh frustumCulled={false} ref={ref} args={[undefined, undefined, points.length]}>
-      <sphereGeometry args={[size, 8, 6]} />
+      {/* (a bulb's a few cm across: 8 faces look as round as 80) */}
+      <octahedronGeometry args={[size, 0]} />
       <meshBasicMaterial ref={mat} toneMapped={false} transparent opacity={0.25} />
     </instancedMesh>
   );

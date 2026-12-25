@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 import CityLoader from "@/components/city/CityLoader";
 import { getCurrentUserRow } from "@/lib/auth";
-import { cityLookOf, cityPlotOf, plotHomes, plotOwners } from "@/lib/db/city";
+import { cityLookOf, cityPlotOf, lapBoard, plotHomes, plotOwners } from "@/lib/db/city";
 import { isTrue, toPublicUser } from "@/lib/db/users";
 import { gameConfigured, signGameToken } from "@/lib/game-token";
 
@@ -31,6 +31,7 @@ export default async function CityPage() {
       plot={row ? cityPlotOf(row) : null}
       owners={await plotOwners()}
       homes={await plotHomes()}
+      board={await lapBoard()}
       me={row?.id ?? null}
       gameUrl={process.env.NEXT_PUBLIC_GAME_URL ?? null}
       token={row && gameConfigured() ? await signGameToken(toPublicUser(row)) : null}

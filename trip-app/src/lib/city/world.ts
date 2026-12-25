@@ -75,7 +75,7 @@ export const BUILDINGS: Record<BuildingId, { name: string; icon: string; npc: st
     greet: "Chào mừng đến Ride or Die City! Mỗi thành viên mới được 1 lượt quay thưởng 1 ô đất ở khu dân cư, sở hữu vĩnh viễn để xây nhà.",
     floors: 3,
   },
-  arcade: { name: "Khu trò chơi", icon: "🕹️", npc: "Chủ khu game", greet: "Bốc Đầu, Thủ Đèo, Lên Đời… chơi gì cũng có.", logo: true },
+  arcade: { name: "Khu trò chơi", icon: "🕹️", npc: "Chủ khu game", greet: "Bốc Đầu, Lên Đời… chơi gì cũng có.", logo: true },
   clinic: { name: "Trạm y tế", icon: "🏥", npc: "Y tá", greet: "Gặp sự cố trên đường thì bấm SOS nhé." },
   fuel: { name: "Cây xăng", icon: "⛽", npc: "Nhân viên cây xăng", greet: "Đổ đầy bình trước khi lên đèo!", logo: true },
   garage: { name: "Garage sửa xe", icon: "🔧", npc: "Thợ máy", greet: "Xe kêu lạ là mang qua đây.", logo: true },
@@ -151,6 +151,10 @@ export const CAMPS = [
   { x: 172, z: -96, s: 0.8, rot: 2.6, colour: "#16a34a", food: "chicken" as const },
   { x: 192, z: -140, s: 1.2, rot: -2.2, colour: "#ca8a04", food: "meat" as const },
 ];
+/** How far a campfire's logs lie from it (either side, along the tent's line). */
+export const LOG_OUT = 1.9;
+/** How many sleep in a tent at once. */
+export const TENT_CAP = 2;
 /** Where each campsite's fire is: in front of the tent's door. */
 export const fireOf = (c: (typeof CAMPS)[number]) => ({
   x: c.x + Math.sin(c.rot) * (3 + c.s * 1.5),
@@ -166,6 +170,10 @@ export const FIRE_SIGNS = [
 export const FUNFAIR: Box = { x0: edgeX(0), x1: edgeX(GRID_C) - ROAD, z0: RING.z0 + ROAD / 2, z1: roadZ(0) - ROAD / 2 };
 // (the forest runs right up to the funfair's wall: no strip of bare grass between them)
 export const FOREST: Box = { x0: edgeX(GRID_C) - ROAD, x1: RING.x1 - ROAD / 2, z0: RING.z0 + ROAD / 2, z1: roadZ(0) - ROAD / 2 };
+/** The hot-air balloon's pad on the grass south-east of the lake (its basket in the middle), the clear ground round it. */
+export const BALLOON = { x: -125, z: 48, r: 6 };
+/** The observation tower north-east of the lake: its foot's middle and width, its deck's height (where one stands). */
+export const TOWER = { x: -108, z: -138, w: 6, deck: 36 };
 /** The lake: its water (an ellipse), the road round it (its centre line, an ellipse too), west of the town. */
 export const LAKE = { x: -170, z: -48, rx: 38, rz: 62, road: { off: 12, w: 8 } };
 /** How far out the lake's shore reaches at angle a, as a share of (rx, rz): wavy, so it looks like a real lake, not an oval. */
@@ -364,7 +372,7 @@ export const FAIR = {
   carousel: { x: FX + 16, z: FZ + 17, r: 6 },
   coaster: { x: FX + 55, z: FZ - 4 },
   swing: { x: FX - 18, z: FZ - 24, r: 6 },
-  drop: { x: FUNFAIR.x0 + 9, z: FUNFAIR.z1 - 24, h: 22 },
+  drop: { x: FUNFAIR.x0 + 9, z: FUNFAIR.z1 - 24, h: 44 },
   ship: { x: FX - 30, z: FZ + 15 },
   bumper: { x: FX + 16, z: FZ - 31, w: 22, d: 12 },
   /** the mascot (a teddy bear suit) by the gate */
@@ -411,6 +419,7 @@ export const FLOWER_BEDS: { x: number; z: number; w: number; d: number; round?: 
   { x: 16, z: -131, w: 18, d: 11 },
   { x: 45, z: -150, w: 18, d: 10 },
   { x: 70, z: -151, w: 18, d: 10 },
+  { x: -56, z: -88, w: 14, d: 7 }, // (the empty paving between the drop tower, that bed and the red stall)
 ];
 
 /** A zone's hedge, as boxes: its four sides, the gate's side in two pieces (a 3 m gap). */
@@ -498,6 +507,8 @@ function build() {
       // between it and the street: see fuelLayout)
       if (id === "fuel")
         Object.assign(b, { w: 8, d: 4.2, floors: 1, gable: false, wall: "#f8fafc", roof: "#b91c1c", z: z + 0.5 * face - face * 5 });
+      // the phở shop: two floors, a flat roof (set after the draws, so every other building keeps its looks)
+      if (id === "pho") Object.assign(b, { floors: 2, gable: false });
       buildings.push(b);
     }
   });
@@ -577,6 +588,8 @@ function build() {
       const edge = lakeAt(a, LAKE.road.off + LAKE.road.w / 2 + 3);
       if (Math.hypot(x - LAKE.x, z - LAKE.z) < Math.hypot(edge.x - LAKE.x, edge.z - LAKE.z)) continue;
       if (Math.abs(z - LAKE.z) < ROAD / 2 + 3 && x > LAKE.x) continue;
+      // (clear round the balloon's pad and the tower; the dice still rolled, so every other tree stays where it was)
+      if (Math.hypot(x - BALLOON.x, z - BALLOON.z) < BALLOON.r + 5 || Math.hypot(x - TOWER.x, z - TOWER.z) < TOWER.w + 5) continue;
       trees.push({ x, z });
     }
   }
@@ -635,6 +648,15 @@ function build() {
   walls.push({ x0: BOARD.x - BOARD.w / 2, x1: BOARD.x + BOARD.w / 2, z0: BOARD.z - 0.3, z1: BOARD.z + 0.3 });
   for (const zone of FAIR_ZONES) walls.push(...hedgesOf(zone));
   for (const f of FLOWER_BEDS) walls.push({ x0: f.x - f.w / 2, x1: f.x + f.w / 2, z0: f.z - f.d / 2, z1: f.z + f.d / 2 });
+  // the plaza's plinth (an octagon 3 m out at its foot: a box just inside its corners)
+  {
+    const px = edgeX(PLAZA[0]) + BLOCK / 2;
+    const pz = edgeZ(PLAZA[1]) + BLOCK / 2;
+    walls.push({ x0: px - 2.8, x1: px + 2.8, z0: pz - 2.8, z1: pz + 2.8 });
+  }
+  // the balloon's basket on its pad, the tower's foot
+  walls.push({ x0: BALLOON.x - 0.9, x1: BALLOON.x + 0.9, z0: BALLOON.z - 0.9, z1: BALLOON.z + 0.9 });
+  walls.push({ x0: TOWER.x - TOWER.w / 2, x1: TOWER.x + TOWER.w / 2, z0: TOWER.z - TOWER.w / 2, z1: TOWER.z + TOWER.w / 2 });
   // the tents (a box round each, turned or not: near enough)
   for (const c of CAMPS) {
     const h = 1.9 * c.s;
@@ -665,6 +687,22 @@ export function fuelLayout(b: Building) {
 }
 
 export const WORLD = build();
+
+/** How far round a building or plot (m) a tap on the map still picks it. */
+const TAP_SLACK = 1;
+/**
+ * The lane in front of a building's or plot's door: out from the middle of its front (the way it faces) to the first road,
+ * then a quarter of that road in from its near edge (the lane on the door's side); facing the door. Null with no road in front.
+ */
+function laneBefore(c: { x: number; z: number; d: number; face: 1 | -1 }) {
+  const front = c.z + c.face * (c.d / 2);
+  for (let s = 0; s <= 40; s += 0.5) {
+    const z = front + c.face * s;
+    const r = ROADS.find((r) => c.x >= r.x0 && c.x <= r.x1 && z >= r.z0 && z <= r.z1);
+    if (r) return { x: c.x, z: (c.face > 0 ? r.z0 : r.z1) + c.face * (ROAD / 4), h: c.face > 0 ? Math.PI : 0 };
+  }
+  return null;
+}
 
 /** Where a building's door is (on its facing side), and where its keeper stands (beside the door, a step out). */
 export function doorOf(b: Building) {
@@ -699,10 +737,25 @@ export const BENCHES: Bench[] = (() => {
   return out;
 })();
 
-/** Each bench seats two: its left and right halves (a seat is where a person's hips go, facing the bench's way). */
-export const SEATS: Bench[] = BENCHES.flatMap((b) =>
-  [-0.48, 0.48].map((o) => ({ x: b.x + Math.cos(b.rot) * o, z: b.z - Math.sin(b.rot) * o, rot: b.rot, y: b.y })),
-);
+/**
+ * The logs round each campfire (two: one between the tent and the fire, one beyond it), a person each, sitting facing
+ * the fire (see Camps, which draws them there).
+ */
+export const LOG_SEATS: Bench[] = CAMPS.flatMap((c) => {
+  const f = fireOf(c);
+  const dx = Math.sin(c.rot);
+  const dz = Math.cos(c.rot);
+  return [
+    { x: f.x - dx * LOG_OUT, z: f.z - dz * LOG_OUT, rot: c.rot, y: 0 },
+    { x: f.x + dx * LOG_OUT, z: f.z + dz * LOG_OUT, rot: c.rot + Math.PI, y: 0 },
+  ];
+});
+
+/** Each bench seats two: its left and right halves (a seat is where a person's hips go, facing the bench's way); each log one. */
+export const SEATS: Bench[] = [
+  ...BENCHES.flatMap((b) => [-0.48, 0.48].map((o) => ({ x: b.x + Math.cos(b.rot) * o, z: b.z - Math.sin(b.rot) * o, rot: b.rot, y: b.y }))),
+  ...LOG_SEATS,
+];
 
 /** The lake's water lies this far below the ground; its fence stands this far out past the shore (the beach outside it). */
 export const LAKE_LEVEL = -0.9;
@@ -883,6 +936,12 @@ export const ROUTES: Route[] = [
   rectRoute(roadX(0), roadZ(1), roadX(3), roadZ(3), true, "#16a34a", 0.35, "bike"),
   rectRoute(roadX(1), roadZ(0), roadX(4), roadZ(2), false, "#ea580c", 0.8, "bike"),
   rectRoute(roadX(2), roadZ(1), roadX(4), roadZ(3), true, "#16a34a", 0.05, "bike"),
+  // two more delivery riders: round the west blocks, and the north ones
+  rectRoute(roadX(0), roadZ(0), roadX(1), roadZ(3), false, "#ea580c", 0.25, "bike"),
+  rectRoute(roadX(2), roadZ(0), roadX(4), roadZ(1), true, "#16a34a", 0.7, "bike"),
+  // a second car on each of the two longest (the ring road, both ways), half a lap behind the first
+  rectRoute(RING.x0, RING.z0, RING.x1, RING.z1, true, "#0f766e", 0.6),
+  rectRoute(RING.x0, RING.z0, RING.x1, RING.z1, false, "#be123c", 0.05),
 ];
 /** Where a car on a route is at `s` (0–1 round it), and its heading (radians about y). */
 export function carAt(rt: Route, s: number) {
@@ -979,6 +1038,102 @@ export function onPavement(x: number, z: number) {
   const r = Math.floor((z - edgeZ(0)) / STEP);
   if (c < 0 || r < 0 || c >= GRID_C || r >= GRID_R) return false;
   return x - edgeX(c) <= BLOCK && z - edgeZ(r) <= BLOCK;
+}
+
+/* ------------------------------------------------------------------ getting about the town's roads ------------------------------------------------------------------ */
+
+// The town's roads are a full grid (every road west–east crosses every one north–south): its crossroads, the road
+// lines between them. A way between two crossroads is along one road then the other.
+const GX = Array.from({ length: GRID_C + 1 }, (_, i) => roadX(i));
+const GZ = Array.from({ length: GRID_R + 1 }, (_, j) => roadZ(j));
+type Node = [number, number];
+/** The nearest spot on the town's roads (their middle lines), and the crossroads at either end of that stretch. */
+export function nearestTownRoad(x: number, z: number): { x: number; z: number; ends: [Node, Node] } {
+  let best = {
+    x,
+    z,
+    d: Infinity,
+    ends: [
+      [0, 0],
+      [0, 0],
+    ] as [Node, Node],
+  };
+  const clampTo = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+  // along each west–east road (a row), and each north–south one (a column)
+  GZ.forEach((rz, j) => {
+    const px = clampTo(x, GX[0], GX[GRID_C]);
+    const d = Math.hypot(px - x, rz - z);
+    if (d < best.d) {
+      let i = 0;
+      while (i < GRID_C - 1 && GX[i + 1] <= px) i++;
+      best = {
+        x: px,
+        z: rz,
+        d,
+        ends: [
+          [i, j],
+          [i + 1, j],
+        ],
+      };
+    }
+  });
+  GX.forEach((rx, i) => {
+    const pz = clampTo(z, GZ[0], GZ[GRID_R]);
+    const d = Math.hypot(rx - x, pz - z);
+    if (d < best.d) {
+      let j = 0;
+      while (j < GRID_R - 1 && GZ[j + 1] <= pz) j++;
+      best = {
+        x: rx,
+        z: pz,
+        d,
+        ends: [
+          [i, j],
+          [i, j + 1],
+        ],
+      };
+    }
+  });
+  return { x: best.x, z: best.z, ends: best.ends };
+}
+/** The way along the town's roads from one spot to another (each first brought onto its nearest road): the points to go by. */
+export function townRoute(from: Pt, to: Pt): Pt[] {
+  const a = nearestTownRoad(from.x, from.z);
+  const b = nearestTownRoad(to.x, to.z);
+  const at = (n: Node): Pt => ({ x: GX[n[0]], z: GZ[n[1]] });
+  const same = (m: Node, n: Node) => m[0] === n[0] && m[1] === n[1];
+  // (both on the one stretch: straight along it)
+  if ((same(a.ends[0], b.ends[0]) && same(a.ends[1], b.ends[1])) || Math.hypot(a.x - b.x, a.z - b.z) < 0.5)
+    return [
+      { x: a.x, z: a.z },
+      { x: b.x, z: b.z },
+    ];
+  let best: Pt[] = [];
+  let bestLen = Infinity;
+  for (const m of a.ends)
+    for (const n of b.ends) {
+      // m → along its row to n's column → down that column to n
+      const corner: Node = [n[0], m[1]];
+      const pts = [{ x: a.x, z: a.z }, at(m), at(corner), at(n), { x: b.x, z: b.z }];
+      const len = pts.slice(1).reduce((t, p, k) => t + Math.hypot(p.x - pts[k].x, p.z - pts[k].z), 0);
+      if (len < bestLen) {
+        bestLen = len;
+        best = pts;
+      }
+    }
+  // (no standing still at a corner twice)
+  return best.filter((p, k) => k === 0 || Math.hypot(p.x - best[k - 1].x, p.z - best[k - 1].z) > 0.01);
+}
+
+/** The lake road's middle line, as points (for telling whether one stands on it). */
+let lakeRoadPts: Pt[] | null = null;
+/** On a road (the town's streets, or the one round the lake), or a metre off its edge: where one's own bike may be got on. */
+export function onRoad(x: number, z: number) {
+  const m = 1;
+  if (ROADS.some((r) => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m)) return true;
+  lakeRoadPts ??= Array.from({ length: 240 }, (_, k) => lakeAt((k / 240) * Math.PI * 2, LAKE.road.off));
+  const half = LAKE.road.w / 2 + m;
+  return lakeRoadPts.some((p) => Math.abs(p.x - x) < half + 2 && Math.abs(p.z - z) < half + 2 && Math.hypot(p.x - x, p.z - z) < half);
 }
 
 /* ------------------------------------------------------------------ the race track ------------------------------------------------------------------ */
@@ -1196,8 +1351,26 @@ const TRACK_LAMP_OUT = TRACK_W / 2 + 2.2;
  * anywhere else, the middle of the nearest road (the town's, the ring, the lake's), facing along it. `place`: what to
  * call it.
  */
-export function teleportSpot(x: number, z: number): { x: number; z: number; h: number; place: string } {
+export function teleportSpot(x: number, z: number): { x: number; z: number; h: number; place: string; plot?: number } {
   const inside = (b: Box) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1;
+  // a building or a plot (a tap on it, or a metre round it): the lane of the road in front of its door, facing the door
+  const around = (c: { x: number; z: number; w: number; d: number }) =>
+    Math.abs(x - c.x) <= c.w / 2 + TAP_SLACK && Math.abs(z - c.z) <= c.d / 2 + TAP_SLACK;
+  const b = WORLD.buildings.find(around);
+  if (b) {
+    const lane = laneBefore(b);
+    if (lane) return { ...lane, place: BUILDINGS[b.id].name };
+  }
+  const pl = WORLD.plots.find(around);
+  if (pl) {
+    const lane = laneBefore(pl);
+    if (lane) return { ...lane, place: `Ô đất ${pl.n}`, plot: pl.n };
+  }
+  // the balloon's pad, the tower: beside them
+  if (Math.hypot(x - BALLOON.x, z - BALLOON.z) < BALLOON.r + 2)
+    return { x: BALLOON.x + BALLOON.r - 1, z: BALLOON.z + 1.5, h: 0, place: "Khinh khí cầu" };
+  if (Math.hypot(x - TOWER.x, z - TOWER.z) < TOWER.w + 2)
+    return { x: TOWER.x, z: TOWER.z + TOWER.w / 2 + 1.5, h: 0, place: "Đài quan sát" };
   if (inside(FUNFAIR)) return { x: FAIR.gate.x, z: FUNFAIR.z1 + 1.2, h: Math.PI, place: "Cổng khu vui chơi" };
   if (inside(TRACK_AREA)) return { x: TRACK_GATE_AT.x, z: TRACK_AREA.z1 + 1.5, h: Math.PI, place: "Cổng trường đua" };
   let best = { x, z, h: 0, d: Infinity };

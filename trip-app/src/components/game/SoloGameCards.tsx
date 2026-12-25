@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SOLO_GAMES, type SoloGameId } from "@/lib/solo-games";
 import GameIcon from "./GameIcon";
-import InviteButton from "./InviteButton";
+import ShareGameButton from "./ShareGameButton";
 
 /** The games played alone (no server, no login needed), as cards. */
 export default function SoloGameCards() {
@@ -21,7 +21,13 @@ export default function SoloGameCards() {
               </div>
             </Link>
             {/* the link opens without a login: easy to send to friends */}
-            <InviteButton game={id} short className="shrink-0" />
+            <ShareGameButton
+              title={g.name}
+              text={`${g.icon} Chơi ${g.name} với mình nhé! Không cần đăng nhập, bấm là chơi:`}
+              path={g.url}
+              iconOnly
+              className="shrink-0"
+            />
           </div>
         );
       })}

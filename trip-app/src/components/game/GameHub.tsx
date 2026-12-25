@@ -12,6 +12,7 @@ import WerewolfGame, { WerewolfRules } from "./WerewolfGame";
 import SoloGameCards from "./SoloGameCards";
 import GameIcon from "./GameIcon";
 import GameTabs from "./GameTabs";
+import ShareGameButton from "./ShareGameButton";
 
 export const GAMES: Record<GameId, { icon: string; name: string; players: string; pitch: string; rules: ReactNode }> = {
   tyre: {
@@ -159,6 +160,13 @@ export default function GameHub({
                     </p>
                     <p className="text-sm text-dim">{g.pitch}</p>
                   </div>
+                  <ShareGameButton
+                    title={g.name}
+                    text={`${g.icon} Vào chơi ${g.name} cùng nhóm trên Ride or Die nhé!`}
+                    path="/game?tab=online"
+                    iconOnly
+                    className="shrink-0"
+                  />
                 </div>
                 <Button className="w-full" onClick={() => create(id)}>
                   Tạo phòng {g.name}
@@ -215,16 +223,22 @@ export default function GameHub({
 /** Ride or Die City: always open (no room, no code), on the Online tab. */
 export function CityCard() {
   return (
-    <Link
-      href="/game/city"
-      className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-ember to-ember-deep p-4 shadow-lg shadow-ember/25 ring-1 ring-white/15 active:scale-[0.99]"
-    >
-      <span className="text-4xl">🏙️</span>
-      <div className="min-w-0 flex-1">
-        <p className="text-lg font-bold text-white">Ride or Die City</p>
-        <p className="text-sm text-white/80">Thành phố 3D của cả nhóm, luôn mở. Xoay ngang điện thoại để chơi.</p>
-      </div>
-      <span className="text-xl text-white">›</span>
-    </Link>
+    <div className="flex items-center gap-2 rounded-2xl bg-gradient-to-br from-ember to-ember-deep p-4 shadow-lg shadow-ember/25 ring-1 ring-white/15">
+      <Link href="/game/city" className="flex min-w-0 flex-1 items-center gap-3 active:opacity-80">
+        <span className="text-4xl">🏙️</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-bold text-white">Ride or Die City</p>
+          <p className="text-sm text-white/80">Thành phố 3D của cả nhóm, luôn mở. Xoay ngang điện thoại để chơi.</p>
+        </div>
+      </Link>
+      <ShareGameButton
+        title="Ride or Die City"
+        text="🏙️ Vào Ride or Die City chơi cùng mình nhé! Thành phố 3D của cả nhóm:"
+        path="/game/city"
+        light
+        iconOnly
+        className="shrink-0"
+      />
+    </div>
   );
 }

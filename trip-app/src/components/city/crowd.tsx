@@ -4,6 +4,9 @@ import { useFrame } from "@react-three/fiber";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import * as THREE from "three";
 import type { Look, Motion } from "./parts";
+import { bodyMatrix, stepEmote } from "./emotes";
+import { FaceOnHead } from "./Face";
+import { Q } from "@/lib/city/quality";
 
 // The town's people drawn together: each body part (a torso, a head, an arm…, in each of its shapes) is one instanced
 // mesh for everyone who has it, coloured per person, its pose worked out every frame from each person's motion (the same
@@ -33,15 +36,18 @@ const m4 = (x: number, y: number, z: number, s: [number, number, number] | numbe
     sc,
   );
 };
-const capsule = (r: number, l: number, cs: number, rs: number) => () => new THREE.CapsuleGeometry(r, l, cs, rs);
+// (the lighter look ("đồ họa nhẹ"): the crowd's rounded parts with fewer facets, 60% as many each way; too small on
+// screen to tell)
+const lod = (n: number, min: number) => (Q.high ? n : Math.max(min, Math.round(n * 0.6)));
+const capsule = (r: number, l: number, cs: number, rs: number) => () => new THREE.CapsuleGeometry(r, l, lod(cs, 2), lod(rs, 6));
 const sphere =
   (r: number, w: number, h: number, ...rest: number[]) =>
   () =>
-    new THREE.SphereGeometry(r, w, h, ...rest);
+    new THREE.SphereGeometry(r, lod(w, 6), lod(h, 4), ...rest);
 const cyl =
   (a: number, b: number, h: number, seg: number, open = false) =>
   () =>
-    new THREE.CylinderGeometry(a, b, h, seg, 1, open);
+    new THREE.CylinderGeometry(a, b, h, lod(seg, 6), 1, open);
 
 /** Every part a look has: the same shapes, sizes and places as Person draws. */
 function partsOf(look: Look): PartDef[] {
@@ -83,6 +89,17 @@ function partsOf(look: Look): PartDef[] {
       striped: !!look.stripes,
     });
   }
+  // (a woman: a bust under the top, in its colour)
+  if (she)
+    for (const x of [-1, 1])
+      add({
+        key: "bust",
+        geo: sphere(0.075, 12, 10),
+        bone: "body",
+        local: m4(x * 0.072, crop ? 1.39 : 1.37, crop ? 0.098 : 0.112, [1, 0.88, 0.8]),
+        colour: look.stripes ? "#ffffff" : look.shirt,
+        roughness: 0.75,
+      });
   if (bottom === "trousers")
     add({
       key: "hips",
@@ -112,7 +129,7 @@ function partsOf(look: Look): PartDef[] {
     shadow: false,
   });
   add({ key: "head", geo: sphere(0.21, 20, 16), bone: "body", local: m4(0, 1.82, 0, she ? 0.94 : 1), colour: skin, roughness: 0.6 });
-  if (hairdo !== "none")
+  if (hairdo !== "none" && hairdo !== "bald")
     add({
       key: "hair",
       geo: sphere(0.222, 20, 10, 0, Math.PI * 2, 0, Math.PI / 1.9),
@@ -228,7 +245,16 @@ function bonesOf(look: Look) {
 }
 
 type Use = { member: Member; def: PartDef; colour: THREE.Color };
-type Member = { id: number; anchor: THREE.Object3D; motion: MutableRefObject<Motion>; look: Look; phase: number; step: number };
+/** (`out`: where the crowd tells the member how far its body's bobbed or sunk this frame, for its face) */
+type Member = {
+  id: number;
+  anchor: THREE.Object3D;
+  motion: MutableRefObject<Motion>;
+  look: Look;
+  phase: number;
+  step: number;
+  out?: { m: THREE.Matrix4 };
+};
 type Registry = { add: (m: Omit<Member, "id" | "step">) => number; remove: (id: number) => void };
 const CrowdContext = createContext<Registry | null>(null);
 
@@ -239,11 +265,13 @@ export const useCrowd = () => useContext(CrowdContext);
 export function CrowdMember({ look, motion, phase = 0 }: { look: Look; motion: MutableRefObject<Motion>; phase?: number }) {
   const crowd = useContext(CrowdContext)!;
   const anchor = useRef<THREE.Group>(null);
+  const lift = useRef({ m: new THREE.Matrix4() });
   useLayoutEffect(() => {
-    const id = crowd.add({ anchor: anchor.current!, motion, look, phase });
+    const id = crowd.add({ anchor: anchor.current!, motion, look, phase, out: lift.current });
     return () => crowd.remove(id);
   }, [crowd, motion, look, phase]);
-  return <group ref={anchor} />;
+  // (its face, if it has one: drawn on its own, lifted with the body the crowd moves)
+  return <group ref={anchor}>{look.face && <FaceOnHead face={look.face} she={look.body === "female"} lift={lift} />}</group>;
 }
 
 let stripeTex: THREE.CanvasTexture | null = null;
@@ -311,7 +339,13 @@ const poses = new WeakMap<
 /** Works out every member's pose each frame (before the parts are placed: it comes first in the crowd's frame). */
 function CrowdPose({ members }: { members: Member[] }) {
   const tmp = useMemo(
-    () => ({ q: new THREE.Quaternion(), x: new THREE.Vector3(1, 0, 0), m: new THREE.Matrix4(), t: new THREE.Matrix4() }),
+    () => ({
+      q: new THREE.Quaternion(),
+      x: new THREE.Vector3(1, 0, 0),
+      m: new THREE.Matrix4(),
+      t: new THREE.Matrix4(),
+      b: new THREE.Matrix4(),
+    }),
     [],
   );
   useFrame((st, dt) => {
@@ -340,8 +374,15 @@ function CrowdPose({ members }: { members: Member[] }) {
       const swing = v > 0.05 ? Math.min(0.9, 0.35 + v * 0.12) : 0;
       const s = Math.sin(mb.step) * swing;
       const up = (mo.air ?? 0) > 0.05;
+      // (a move going on: its pose, over everything else)
+      const pose = mo.pose ?? stepEmote(mo, dt);
       let aL: number, aR: number, lL: number, lR: number, y: number;
-      if (mo.sit) [aL, aR, lL, lR, y] = [-0.55, -0.55, -1.45, -1.45, -0.31];
+      let zs = [0, 0, 0, 0];
+      if (pose) {
+        [aL, aR, lL, lR] = [pose.aL[0], pose.aR[0], pose.lL[0], pose.lR[0]];
+        zs = [-pose.aL[1], pose.aR[1], -pose.lL[1], pose.lR[1]];
+        y = 0;
+      } else if (mo.sit) [aL, aR, lL, lR, y] = [-0.55, -0.55, -1.45, -1.45, -0.31];
       else {
         aL = up ? -2.5 : s;
         aR = up ? -2.5 : -s;
@@ -349,17 +390,19 @@ function CrowdPose({ members }: { members: Member[] }) {
         lR = up ? 0.25 : s;
         y = v > 0.05 ? Math.abs(Math.cos(mb.step)) * 0.06 : Math.sin(st.clock.elapsedTime * 1.6 + mb.phase) * 0.012;
       }
-      p.body.copy(mb.anchor.matrixWorld).multiply(tmp.t.makeTranslation(0, y, 0));
+      bodyMatrix(tmp.b, pose, y);
+      if (mb.out) mb.out.m.copy(tmp.b);
+      p.body.copy(mb.anchor.matrixWorld).multiply(tmp.b);
       const b = bonesOf(mb.look);
-      const bone = (out: THREE.Matrix4, at: THREE.Vector3, angle: number) =>
-        out
-          .copy(p!.body)
-          .multiply(tmp.t.makeTranslation(at.x, at.y, at.z))
-          .multiply(tmp.m.makeRotationX(angle));
-      bone(p.armL, b.armL, aL);
-      bone(p.armR, b.armR, aR);
-      bone(p.legL, b.legL, lL);
-      bone(p.legR, b.legR, lR);
+      const bone = (out: THREE.Matrix4, at: THREE.Vector3, angle: number, spread: number) => {
+        out.copy(p!.body).multiply(tmp.t.makeTranslation(at.x, at.y, at.z));
+        if (spread) out.multiply(tmp.m.makeRotationZ(spread));
+        return out.multiply(tmp.m.makeRotationX(angle));
+      };
+      bone(p.armL, b.armL, aL, zs[0]);
+      bone(p.armR, b.armR, aR, zs[1]);
+      bone(p.legL, b.legL, lL, zs[2]);
+      bone(p.legR, b.legR, lR, zs[3]);
     }
   });
   return null;

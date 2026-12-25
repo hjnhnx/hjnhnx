@@ -1,10 +1,12 @@
 "use client";
 
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type * as THREE from "three";
 import { saveLook } from "@/app/actions/city";
-import { HAIRS, LOOK_COST, PANTS, SHIRTS, SKINS, START_LOOK, type CityLook, type Gender } from "@/lib/city/look";
+import { FACES, HAIRS, LOOK_COST, PANTS, SHIRTS, SKINS, START_LOOK, type CityLook, type FaceId, type Gender } from "@/lib/city/look";
+import { drawFace } from "./faces";
+import { achievementForFace } from "@/lib/city/achievements";
 import { BK } from "@/lib/moto-shop";
 import { Person, type Look, type Motion } from "./parts";
 
@@ -22,6 +24,7 @@ export function lookOf(l: CityLook): Look {
     pants: l.pants,
     hair: l.hair,
     skin: l.skin,
+    face: l.face ?? "plain",
   };
 }
 
@@ -63,6 +66,59 @@ function Pick({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
+/** A face to pick: drawn on a disc in the skin's colour, its name under it. */
+function FaceButton({
+  id,
+  name,
+  skin,
+  on,
+  trying,
+  locked,
+  onClick,
+}: {
+  id: FaceId;
+  name: string;
+  skin: string;
+  on: boolean;
+  /** a locked one being tried on (seen on the figure, not picked) */
+  trying?: boolean;
+  /** not yet unlocked: the quest that opens it */
+  locked?: string;
+  onClick: () => void;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const g = c.getContext("2d")!;
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillStyle = skin;
+    g.beginPath();
+    g.arc(c.width / 2, c.height / 2, c.width / 2 - 2, 0, Math.PI * 2);
+    g.fill();
+    g.save();
+    g.translate(c.width * 0.12, c.height * 0.16);
+    drawFace(g, id, c.width * 0.76);
+    g.restore();
+  }, [id, skin]);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={locked ? `${name} (khoá: ${locked})` : name}
+      title={locked ? `Làm nhiệm vụ "${locked}" để mở khoá` : name}
+      onClick={onClick}
+      className={`relative flex w-14 flex-col items-center gap-0.5 rounded-xl p-1 text-[10px] font-semibold ring-1 active:scale-95 ${
+        on ? "bg-ember ring-white/70" : trying ? "bg-white/10 ring-0 outline-dashed outline-2 outline-gold" : "bg-white/10 ring-white/20"
+      }`}
+    >
+      <canvas ref={ref} width={88} height={88} className={`h-11 w-11 ${locked && !trying ? "opacity-35 grayscale" : ""}`} />
+      {locked && <span className={`absolute text-lg ${trying ? "right-0 top-0 text-sm" : "left-1/2 top-4 -translate-x-1/2"}`}>🔒</span>}
+      {name}
+    </button>
+  );
+}
+
 function Swatches({ list, value, set, label }: { list: string[]; value: string; set: (c: string) => void; label: string }) {
   return (
     <Row label={label}>
@@ -83,11 +139,14 @@ function Swatches({ list, value, set, label }: { list: string[]; value: string; 
 
 export function CharacterCreator({
   initial,
+  faces,
   done,
   cancel,
 }: {
   /** what they wear now (null: the first visit) */
   initial: CityLook | null;
+  /** the faces they've unlocked (the rest shown locked, with the quest that opens each) */
+  faces: FaceId[];
   done: (l: CityLook) => void;
   /** (only when changing: the first visit must pick) */
   cancel?: () => void;
@@ -95,6 +154,8 @@ export function CharacterCreator({
   const [l, setL] = useState<CityLook>(initial ?? START_LOOK.f);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // a locked face tried on: seen on the figure to see what it's like, but what's picked (and saved) stays as it was
+  const [trying, setTrying] = useState<FaceId | null>(null);
   const set = (p: Partial<CityLook>) => setL((v) => ({ ...v, ...p }));
   // a man: long sleeves, trousers, short hair (his colours carry over)
   const gender = (g: Gender) =>
@@ -102,6 +163,7 @@ export function CharacterCreator({
   const save = async () => {
     setBusy(true);
     setError("");
+    setTrying(null);
     const r = await saveLook(l).catch(() => ({ error: "Không lưu được, thử lại nhé" }));
     setBusy(false);
     if ("error" in r) setError(r.error);
@@ -114,7 +176,7 @@ export function CharacterCreator({
         <Canvas camera={{ position: [0, 0.05, 4.6], fov: 36 }} dpr={[1, 2]}>
           <ambientLight intensity={1.2} />
           <directionalLight position={[2, 4, 3]} intensity={1.6} />
-          <Turning look={lookOf(l)} />
+          <Turning look={lookOf(trying ? { ...l, face: trying } : l)} />
         </Canvas>
         <div className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto h-3 w-28 rounded-full bg-black/50 blur-sm" />
       </div>
@@ -133,18 +195,61 @@ export function CharacterCreator({
             👩 Nữ
           </Pick>
         </Row>
-        {she && (
-          <Row label="Kiểu tóc">
-            <Pick on={l.hairdo === "long"} onClick={() => set({ hairdo: "long" })}>
-              Tóc dài
-            </Pick>
-            <Pick on={l.hairdo === "braids"} onClick={() => set({ hairdo: "braids" })}>
-              Tóc 2 bím
-            </Pick>
-          </Row>
-        )}
-        <Swatches label="Màu tóc" list={HAIRS} value={l.hair} set={(hair) => set({ hair })} />
+        <Row label="Kiểu tóc">
+          {she ? (
+            <>
+              <Pick on={l.hairdo === "long"} onClick={() => set({ hairdo: "long" })}>
+                Tóc dài
+              </Pick>
+              <Pick on={l.hairdo === "braids"} onClick={() => set({ hairdo: "braids" })}>
+                Tóc 2 bím
+              </Pick>
+            </>
+          ) : (
+            <>
+              <Pick on={l.hairdo === "short"} onClick={() => set({ hairdo: "short" })}>
+                Tóc ngắn
+              </Pick>
+              <Pick on={l.hairdo === "bald"} onClick={() => set({ hairdo: "bald" })}>
+                Đầu trọc
+              </Pick>
+            </>
+          )}
+        </Row>
+        {l.hairdo !== "bald" && <Swatches label="Màu tóc" list={HAIRS} value={l.hair} set={(hair) => set({ hair })} />}
         <Swatches label="Màu da" list={SKINS} value={l.skin} set={(skin) => set({ skin })} />
+        <Row label="Biểu cảm">
+          {FACES.map((f) => {
+            const open = f.id === "plain" || faces.includes(f.id);
+            return (
+              <FaceButton
+                key={f.id}
+                id={f.id}
+                name={f.name}
+                skin={l.skin}
+                on={(l.face ?? "plain") === f.id}
+                trying={trying === f.id}
+                locked={open ? undefined : achievementForFace(f.id)?.name}
+                onClick={() => {
+                  if (open) {
+                    setTrying(null);
+                    setError("");
+                    set({ face: f.id });
+                  } else {
+                    // (tried on again: off)
+                    const again = trying === f.id;
+                    setTrying(again ? null : f.id);
+                    setError(
+                      again
+                        ? ""
+                        : `👀 Đang xem thử "${f.name}" (chưa mở khoá): hoàn thành nhiệm vụ "${achievementForFace(f.id)?.name}" để dùng`,
+                    );
+                  }
+                }}
+              />
+            );
+          })}
+        </Row>
         {she && (
           <Row label="Áo">
             <Pick on={l.top === "long"} onClick={() => set({ top: "long" })}>
