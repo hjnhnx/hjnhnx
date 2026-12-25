@@ -2254,6 +2254,34 @@ export default function CityGame({
   // on a computer: a click on the game (on nothing else: no button, the map, the phone) holds the mouse, which then turns
   // the view; TAB (or Esc) lets it go
   const root = useRef<HTMLDivElement>(null);
+  // a button touched by a second finger (a thumb already on the stick): a phone sends it no click, so it's pressed here
+  // at once; a click the browser sends after all is let go, not to press it twice
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const pressed = new WeakMap<Element, number>();
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || e.isPrimary) return;
+      const b = (e.target as Element | null)?.closest?.("button");
+      if (!b || b.disabled) return;
+      pressed.set(b, Date.now());
+      b.click();
+    };
+    const click = (e: MouseEvent) => {
+      const b = (e.target as Element | null)?.closest?.("button");
+      if (!b || !e.isTrusted) return;
+      if (Date.now() - (pressed.get(b) ?? 0) < 800) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    el.addEventListener("pointerdown", down, true);
+    el.addEventListener("click", click, true);
+    return () => {
+      el.removeEventListener("pointerdown", down, true);
+      el.removeEventListener("click", click, true);
+    };
+  }, []);
   const [locked, setLocked] = useState(false);
   const [mouseKind] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches);
   const input = useRef<Input>({ x: 0, y: 0, run: false, runBtn: false, jump: false });
@@ -3666,7 +3694,7 @@ export default function CityGame({
         <button
           type="button"
           onClick={() => {
-            const on = !wheelieOn;
+            const on = !input.current.wheelieBtn;
             input.current.wheelieBtn = on;
             setWheelieOn(on);
           }}
