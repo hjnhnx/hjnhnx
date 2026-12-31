@@ -9,7 +9,7 @@ import type { ChatMessage } from "@/lib/assistant";
 const KEEP = "assistant-chat"; // the conversation, for this visit (tab)
 const ZALO_GROUP = "https://zalo.me/g/mufhgq507"; // the group's Zalo, when the questions run out for today
 const ASK_MAX = 300;
-const HIDDEN = ["/game", "/login", "/register", "/onboarding"]; // (games: the button would be in the way)
+const HIDDEN = ["/game", "/login", "/register", "/onboarding", "/chat"]; // (games, the group chat: the button would be in the way)
 const SUGGEST = ["Tôi còn nợ ai bao nhiêu?", "Bốc Đầu chơi thế nào?", "Thêm khoản chi ở đâu?", "Kể chuyện vui về đi phượt đi"];
 
 /** "Trợ lý Ride or Die": a chat bubble over the pages (not the games), the conversation in a sheet. */

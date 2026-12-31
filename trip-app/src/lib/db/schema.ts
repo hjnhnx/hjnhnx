@@ -182,6 +182,8 @@ export const SCHEMA = {
     "undoneBy",
     "undoneAt",
   ],
+  // The group chat ("Nhắn tin" in the bottom nav): plain text only, everyone in it.
+  ChatMessages: ["id", "userId", "text", "createdAt", "deletedAt"],
 } as const;
 
 export type TableName = keyof typeof SCHEMA;

@@ -6,6 +6,8 @@ import { listTours } from "@/lib/db/tours";
 import { listUsers } from "@/lib/db/users";
 import SosButton from "@/components/sos/SosButton";
 import { sosButtonProps } from "@/components/sos/SosLauncher";
+import ChatNavButton from "@/components/chat/ChatNavButton";
+import { listChat } from "@/lib/db/chat";
 import BottomNavClient, { type NavItem } from "./BottomNavClient";
 
 export default async function BottomNav() {
@@ -50,5 +52,14 @@ export default async function BottomNav() {
   items.push({ href: "/profile", label: "Hồ sơ", icon: "profile" });
 
   const sos = await sosButtonProps(user);
-  return <BottomNavClient items={items} center={sos && <SosButton {...sos} />} nudge={!user.isFirstLogin} />;
+  // the group chat in the middle (a dot while there's something new from someone else); SOS floating over the pages
+  const last = (await listChat()).filter((m) => m.userId !== user.id).at(-1);
+  return (
+    <BottomNavClient
+      items={items}
+      center={!user.isFirstLogin && <ChatNavButton lastAt={last?.createdAt ?? ""} />}
+      floating={sos && <SosButton {...sos} />}
+      nudge={!user.isFirstLogin}
+    />
+  );
 }

@@ -26,11 +26,22 @@ const ICONS = {
 };
 
 /**
- * `center`: something put between the two halves of the tabs (the SOS button).
+ * `center`: something put between the two halves of the tabs (the group chat's button).
  * `nudge`: logged in, so show the "install the app / turn on notifications" line above the menu
  * and play the background music.
  */
-export default function BottomNavClient({ items, center, nudge = false }: { items: NavItem[]; center?: ReactNode; nudge?: boolean }) {
+export default function BottomNavClient({
+  items,
+  center,
+  floating,
+  nudge = false,
+}: {
+  items: NavItem[];
+  center?: ReactNode;
+  /** over the pages, not in the bar (the SOS button): hidden with the bar */
+  floating?: ReactNode;
+  nudge?: boolean;
+}) {
   const path = usePathname();
   if (HIDDEN_ON.some((p) => path.startsWith(p))) return null;
   if (FULLSCREEN.some((p) => path === p || path.startsWith(`${p}/`))) return nudge ? <BgMusic /> : null;
@@ -88,6 +99,7 @@ export default function BottomNavClient({ items, center, nudge = false }: { item
           })}
         </ul>
       </nav>
+      {floating}
     </>
   );
 }

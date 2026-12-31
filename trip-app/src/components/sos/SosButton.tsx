@@ -21,7 +21,7 @@ const LOCATE_ERRORS: Record<number, string> = {
 };
 
 /**
- * The SOS button in the middle of the bottom nav: pick what happened, the phone's GPS position is taken, and the tour's people
+ * The SOS button, floating over the pages just above the assistant's 🤖 (and as big):  pick what happened, the phone's GPS position is taken, and the tour's people
  * and admins get an urgent notification with the map. SMS / 115 stay at hand when there is
  * no signal for the notification.
  */
@@ -104,12 +104,16 @@ export default function SosButton({
 
   return (
     <>
-      {/* The middle cell of the bottom nav: a red circle standing out above the bar. */}
+      {/* A red circle over the pages, right above the assistant's 🤖 (the same size, the same right edge). */}
       <button
         type="button"
         onClick={openSheet}
         aria-label="SOS: báo sự cố cho cả đoàn"
-        className="absolute left-1/2 top-0 z-10 flex h-14 w-14 -translate-x-1/2 -translate-y-1/3 items-center justify-center rounded-full bg-danger text-base font-black text-white shadow-lg shadow-danger/40 ring-4 ring-bg active:scale-95"
+        className="fixed z-30 flex h-12 w-12 items-center justify-center rounded-full bg-danger text-sm font-black text-white shadow-lg shadow-danger/40 ring-2 ring-white/10 active:scale-95"
+        style={{
+          bottom: "calc(5.25rem - 10px + 3rem + 0.75rem + env(safe-area-inset-bottom))",
+          right: "max(0.75rem, calc((100vw - 28rem) / 2 + 0.75rem))",
+        }}
       >
         {alerts.length > 0 && <span className="absolute inset-0 animate-ping rounded-full bg-danger/60" />}
         <span className="relative">SOS</span>

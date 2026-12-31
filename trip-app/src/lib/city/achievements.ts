@@ -156,6 +156,7 @@ const COUNTERS: {
     faces: { 10: "crazy" },
     title: "Trẻ Mãi Không Già",
   },
+  { id: "rides", group: "Tham quan", icon: "🎢", say: "Chơi trò ở khu vui chơi {n} lần", steps: COUNT, base: 4, title: "Vua Trò Chơi" },
   {
     id: "sea",
     group: "Tham quan",
